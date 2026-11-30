@@ -113,6 +113,12 @@ export const ENDPOINTS = {
     attendanceMonthly: '/hr/attendance/monthly',
     /** `GET` the signed-in person's own attendance for a date range, with their current punch state. */
     attendanceMe: '/hr/attendance/me',
+    /** `GET` the whole HRMS settings page in one call (`?year=` picks the holidays). Admins only. */
+    settings: '/hr/settings',
+    /** `PUT` one role's working days and hours. */
+    settingsRole: (role: string) => `/hr/settings/roles/${encodeURIComponent(role)}`,
+    /** `PUT` the overtime and short-hours grace. */
+    settingsGeneral: '/hr/settings/general',
   },
   activity: {
     list: '/activity',
@@ -1015,6 +1021,103 @@ export interface MonthlyAttendanceParams {
   /** 1–100 (the API's default is 20). */
   page_size?: number
 }
+
+// `GET /hr/settings`: each role's working days and hours, the overtime rules, a year's holidays and
+// the fixed rules. All read only. With `ready: false` the settings are not set up yet, so every
+// other part may be missing.
+const hrRoleSettingsSchema = z.object({
+  role: z.string(),
+  role_label: z.string().nullish(),
+  employees: z.number().nullish(),
+  working_days: z.array(z.string()).nullish(),
+  week_off_days: z.array(z.string()).nullish(),
+  working_days_label: z.string().nullish(),
+  daily_hours: z.number().nullish(),
+  daily: z.string().nullish(),
+  weekly: z.string().nullish(),
+  shift_start: z.string().nullish(),
+  late_grace_minutes: z.number().nullish(),
+  configured: z.boolean().nullish(),
+  updated_at: z.string().nullish(),
+  updated_by: z.unknown(),
+})
+
+const hrGeneralSettingsSchema = z.object({
+  overtime_grace_minutes: z.number().nullish(),
+  short_hours_grace_minutes: z.number().nullish(),
+  updated_at: z.string().nullish(),
+  updated_by: z.unknown(),
+})
+
+const hrSettingsSchema = z.object({
+  message: z.string().nullish(),
+  ready: z.boolean(),
+  general: hrGeneralSettingsSchema.nullish(),
+  roles: z.array(hrRoleSettingsSchema).nullish(),
+  holidays: z
+    .object({
+      year: z.number().nullish(),
+      week_off_days: z.string().nullish(),
+      items: z.array(
+        z.object({
+          date: z.string(),
+          weekday: z.string().nullish(),
+          name: z.string(),
+        }),
+      ),
+      total: z.number().nullish(),
+    })
+    .nullish(),
+  fixed: z
+    .object({
+      security_pin_length: z.number().nullish(),
+      pin_max_attempts: z.number().nullish(),
+      pin_lock_minutes: z.number().nullish(),
+      max_open_shift_hours: z.number().nullish(),
+      time_zone: z.string().nullish(),
+      flow: z.string().nullish(),
+    })
+    .nullish(),
+})
+
+export type HrSettings = z.infer<typeof hrSettingsSchema>
+export type HrRoleSettings = z.infer<typeof hrRoleSettingsSchema>
+
+// The two saves. The server has applied the change by the time it answers, so a block that is
+// missing or in another shape is read as null (the page then reads the settings again).
+const hrRoleSavedSchema = z.object({
+  message: z.string().nullish(),
+  role: hrRoleSettingsSchema.nullish().catch(null),
+})
+
+const hrGeneralSavedSchema = z.object({
+  message: z.string().nullish(),
+  general: hrGeneralSettingsSchema.nullish().catch(null),
+})
+
+export type HrGeneralSettings = z.infer<typeof hrGeneralSettingsSchema>
+export type HrRoleSaved = z.infer<typeof hrRoleSavedSchema>
+export type HrGeneralSaved = z.infer<typeof hrGeneralSavedSchema>
+
+/** Body of `PUT /hr/settings/roles/{role}`. */
+export interface HrRoleScheduleBody {
+  working_days: string[]
+  /** In quarter hours. */
+  daily_hours: number
+  /** "HH:MM"; null clears it, left out it is not sent. */
+  shift_start?: string | null
+  late_grace_minutes: number
+}
+
+/** Body of `PUT /hr/settings/general`. */
+export interface HrGeneralBody {
+  overtime_grace_minutes: number
+  short_hours_grace_minutes: number
+}
+
+/** The years `GET /hr/settings?year=` accepts. */
+export const HR_SETTINGS_YEAR_MIN = 2000
+export const HR_SETTINGS_YEAR_MAX = 2100
 
 /** Query parameters of `GET /hr/attendance/me`. */
 export interface MyAttendanceParams {
@@ -5047,6 +5150,24 @@ export const api = {
     ): Promise<MonthlyAttendanceResponse> {
       const data = await apiClient.get(ENDPOINTS.hr.attendanceMonthly, { params })
       return monthlyAttendanceResponseSchema.parse(data)
+    },
+
+    /** The HRMS settings page (`GET /hr/settings`); `year` picks the holidays. */
+    async settings(year: number): Promise<HrSettings> {
+      const data = await apiClient.get(ENDPOINTS.hr.settings, { params: { year } })
+      return hrSettingsSchema.parse(data)
+    },
+
+    /** Saves one role's schedule (`PUT /hr/settings/roles/{role}`). Never retried. */
+    async saveRoleSchedule(role: string, body: HrRoleScheduleBody): Promise<HrRoleSaved> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.hr.settingsRole(role), body)
+      return hrRoleSavedSchema.parse(data)
+    },
+
+    /** Saves the overtime rules (`PUT /hr/settings/general`). Never retried. */
+    async saveHrGeneral(body: HrGeneralBody): Promise<HrGeneralSaved> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.hr.settingsGeneral, body)
+      return hrGeneralSavedSchema.parse(data)
     },
 
     /** The signed-in person's own days (`GET /hr/attendance/me`). */

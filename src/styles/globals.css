@@ -37,6 +37,10 @@
   --color-info-bg: #e3ecfd;
   --color-violet: #7c3aed;
   --color-violet-bg: #ece5fb;
+  /* HRMS → Settings: its design’s deeper green, darker grey and pale tile. */
+  --color-hr-accent: #46684f;
+  --color-hr-muted: #5c5c5c;
+  --color-hr-soft: #f6faf6;
 
   /* 'Neue Haas Unica Pro' is a commercially licensed font and isn't
      bundled with this project — if you have a licensed webfont file,
@@ -90,6 +94,9 @@
     --color-info-bg: #1c2a44;
     --color-violet: #a78bfa;
     --color-violet-bg: #2b2350;
+    --color-hr-accent: #8fb59a;
+    --color-hr-muted: #9ca3af;
+    --color-hr-soft: #1c1e24;
   }
 }
 
@@ -118,6 +125,9 @@
   --color-info-bg: #1c2a44;
   --color-violet: #a78bfa;
   --color-violet-bg: #2b2350;
+  --color-hr-accent: #8fb59a;
+  --color-hr-muted: #9ca3af;
+  --color-hr-soft: #1c1e24;
 }
 
 /* One size for every page: text and spacing are in rem, so this scales them all together (15px, not 16px). */

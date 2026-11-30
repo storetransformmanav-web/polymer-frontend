@@ -12,6 +12,7 @@ import {
   OrdersIcon,
   PoundIcon,
   ProductsIcon,
+  SlidersIcon,
   StoreIcon,
   UserCogIcon,
   UsersIcon,
@@ -43,6 +44,8 @@ export interface NavItem {
    * 403 to a hidden screen opened by hand (see `hooks/useAccess.ts`).
    */
   area?: string
+  /** Only the `admin` role gets this page (see `hooks/useAccess.ts`). */
+  adminOnly?: boolean
   /** A small status note shown beside the link in the sidebar (e.g. "In Progress"). */
   badge?: string
   /** The top bar shows this page's "Sync" button (it re-imports the page's data from Shopify). */
@@ -199,6 +202,13 @@ export const NAV_ENTRIES: NavEntry[] = [
         // administrator reads everyone, anyone else only their own days), so a role's permission
         // list can never hide the page. The "office" role may open it too (OFFICE_PATHS).
         icon: CalendarIcon,
+        fillHeight: true,
+      },
+      {
+        to: '/hrms/settings',
+        label: 'Settings',
+        adminOnly: true,
+        icon: SlidersIcon,
         fillHeight: true,
       },
     ],

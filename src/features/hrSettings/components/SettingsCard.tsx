@@ -1,0 +1,25 @@
+import type { ReactNode } from 'react'
+
+/** The settings page's card: sage border and rounded corners (as in its design). */
+export const CARD = 'bg-bg border-border-strong min-w-0 rounded-[14px] border'
+
+export const CARD_TITLE = 'text-text m-0 text-[15px] font-bold'
+
+export const MUTED = 'text-hr-muted text-[12px]'
+
+export const CHIP =
+  'border-border-strong bg-bg text-hr-accent shrink-0 rounded-full border px-[9px] py-[3px] text-[11px] font-semibold whitespace-nowrap'
+
+export function Tile({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="bg-hr-soft min-w-0 rounded-[10px] px-[11px] py-[9px]">
+      <span className={`${MUTED} block`}>{label}</span>
+      {children}
+    </div>
+  )
+}
+
+/** A tile's headline figure. */
+export function TileValue({ children }: { children: ReactNode }) {
+  return <strong className="text-text block text-[18px] font-bold">{children}</strong>
+}

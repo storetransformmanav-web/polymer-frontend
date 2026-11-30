@@ -21,9 +21,16 @@ const OFFICE_ROLE = 'office'
 export const isOfficeRole = (role?: string | null) =>
   role?.trim().toLowerCase() === OFFICE_ROLE
 
-/** The "office" role may open only the Shopify Management pages; any other role is not limited by role. */
-const roleAllows = (role: string | null | undefined, item: NavItem) =>
-  !isOfficeRole(role) || OFFICE_PATHS.has(item.to)
+const ADMIN_ROLE = 'admin'
+
+/**
+ * An `adminOnly` page is for the `admin` role (any letter case; only a role that is known and is
+ * not admin hides it). The "office" role may open only its own list of pages.
+ */
+const roleAllows = (role: string | null | undefined, item: NavItem) => {
+  if (item.adminOnly && role && role.trim().toLowerCase() !== ADMIN_ROLE) return false
+  return !isOfficeRole(role) || OFFICE_PATHS.has(item.to)
+}
 
 /**
  * The sidebar for these permissions: a page the user may not view is left out, and so is a group
