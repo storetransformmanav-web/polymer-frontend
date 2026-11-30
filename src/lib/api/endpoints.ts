@@ -119,6 +119,10 @@ export const ENDPOINTS = {
     settingsRole: (role: string) => `/hr/settings/roles/${encodeURIComponent(role)}`,
     /** `PUT` the overtime and short-hours grace. */
     settingsGeneral: '/hr/settings/general',
+    /** `POST` a new holiday. */
+    holidays: '/hr/holidays',
+    /** The holiday on this date (`YYYY-MM-DD`): `PUT` renames it, `DELETE` removes it. */
+    holiday: (date: string) => `/hr/holidays/${encodeURIComponent(date)}`,
   },
   activity: {
     list: '/activity',
@@ -1049,6 +1053,12 @@ const hrGeneralSettingsSchema = z.object({
   updated_by: z.unknown(),
 })
 
+const hrHolidaySchema = z.object({
+  date: z.string(),
+  weekday: z.string().nullish(),
+  name: z.string(),
+})
+
 const hrSettingsSchema = z.object({
   message: z.string().nullish(),
   ready: z.boolean(),
@@ -1058,13 +1068,7 @@ const hrSettingsSchema = z.object({
     .object({
       year: z.number().nullish(),
       week_off_days: z.string().nullish(),
-      items: z.array(
-        z.object({
-          date: z.string(),
-          weekday: z.string().nullish(),
-          name: z.string(),
-        }),
-      ),
+      items: z.array(hrHolidaySchema),
       total: z.number().nullish(),
     })
     .nullish(),
@@ -1095,6 +1099,14 @@ const hrGeneralSavedSchema = z.object({
   general: hrGeneralSettingsSchema.nullish().catch(null),
 })
 
+// Read like the saves above: the holiday is already added when the answer arrives.
+const hrHolidaySavedSchema = z.object({
+  message: z.string().nullish(),
+  holiday: hrHolidaySchema.nullish().catch(null),
+})
+
+export type HrHoliday = z.infer<typeof hrHolidaySchema>
+export type HrHolidaySaved = z.infer<typeof hrHolidaySavedSchema>
 export type HrGeneralSettings = z.infer<typeof hrGeneralSettingsSchema>
 export type HrRoleSaved = z.infer<typeof hrRoleSavedSchema>
 export type HrGeneralSaved = z.infer<typeof hrGeneralSavedSchema>
@@ -1113,6 +1125,13 @@ export interface HrRoleScheduleBody {
 export interface HrGeneralBody {
   overtime_grace_minutes: number
   short_hours_grace_minutes: number
+}
+
+/** Body of `POST /hr/holidays`. */
+export interface HrHolidayBody {
+  /** `YYYY-MM-DD`. */
+  date: string
+  name: string
 }
 
 /** The years `GET /hr/settings?year=` accepts. */
@@ -5168,6 +5187,24 @@ export const api = {
     async saveHrGeneral(body: HrGeneralBody): Promise<HrGeneralSaved> {
       const data = await apiClient.put<unknown>(ENDPOINTS.hr.settingsGeneral, body)
       return hrGeneralSavedSchema.parse(data)
+    },
+
+    /** Adds a holiday (`POST /hr/holidays`). Never retried — a repeat could add it twice. */
+    async addHoliday(body: HrHolidayBody): Promise<HrHolidaySaved> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.hr.holidays, body)
+      return hrHolidaySavedSchema.parse(data)
+    },
+
+    /** Renames the holiday on a date (`PUT /hr/holidays/{date}`). Never retried. */
+    async renameHoliday(date: string, name: string): Promise<HrHolidaySaved> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.hr.holiday(date), { name })
+      return hrHolidaySavedSchema.parse(data)
+    },
+
+    /** Removes the holiday on a date (`DELETE /hr/holidays/{date}`). Never retried. */
+    async deleteHoliday(date: string): Promise<HrHolidaySaved> {
+      const data = await apiClient.delete<unknown>(ENDPOINTS.hr.holiday(date))
+      return hrHolidaySavedSchema.parse(data)
     },
 
     /** The signed-in person's own days (`GET /hr/attendance/me`). */

@@ -1,6 +1,7 @@
 import type {
   HrGeneralBody,
   HrGeneralSettings,
+  HrHoliday,
   HrRoleScheduleBody,
   HrRoleSettings,
 } from '../../../lib/api/endpoints.ts'
@@ -92,6 +93,22 @@ export function roleBody(draft: RoleDraft, role: HrRoleSettings): HrRoleSchedule
   else if (role.shift_start) body.shift_start = null
   return body
 }
+
+// --- A holiday's name ---------------------------------------------------------------------------
+
+export interface RenameDraft {
+  name: string
+}
+
+export const renameDraft = (holiday: HrHoliday): RenameDraft => ({ name: holiday.name })
+
+export const renameErrors = (draft: RenameDraft): FieldErrors =>
+  draft.name.trim() ? {} : { name: 'Enter the holiday name.' }
+
+export const renameChanges = (draft: RenameDraft, holiday: HrHoliday): SettingChange[] =>
+  draft.name.trim() === holiday.name.trim()
+    ? []
+    : [{ label: 'Holiday name', from: holiday.name, to: draft.name.trim() || DASH }]
 
 // --- Overtime rules -----------------------------------------------------------------------------
 
