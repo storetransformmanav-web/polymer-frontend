@@ -140,7 +140,7 @@ export function MemberFilter({
         : `${members.length} members`
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1 [&>div>button]:h-8 [&>div>button]:w-full [&>div>button]:overflow-hidden [&>div>button]:text-[0.76rem] [&>div>button]:whitespace-nowrap [&>div>button>svg]:shrink-0 [&>div>button>svg:last-child]:ml-auto">
       <PopoverButton label={label} icon={UsersIcon}>
         {() => <MemberList members={members} onChange={onChange} />}
       </PopoverButton>

@@ -1,9 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
+  ArrowUpDownIcon,
+  CalendarIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
-  FilterIcon,
   SearchIcon,
+  SlidersIcon,
+  UserCogIcon,
+  UsersIcon,
   XIcon,
 } from '../../../components/ui/icons.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
@@ -27,8 +32,7 @@ const SORT_LABELS: Record<MonthlyAttendanceSort, string> = {
 
 const SQUARE_BUTTON =
   'border-border bg-bg text-text hover:border-accent inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors disabled:pointer-events-none disabled:opacity-40'
-const TOOL_BUTTON =
-  'flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
+const FIELD_LABEL = 'text-text flex items-center gap-1.5 text-[0.72rem] font-semibold'
 
 /** The previous / next arrows around the month dropdown. */
 function MonthPicker({
@@ -81,16 +85,20 @@ function MonthPicker({
 function RoleSelect({
   value,
   rows,
+  enabled,
   onChange,
 }: {
   value: string
   rows: MonthRow[]
+  /** The filters are open (the grid is always drawn, so it must not ask before that). */
+  enabled: boolean
   onChange: (role: string) => void
 }) {
   const roles = useQuery({
     queryKey: ['attendance', 'roles'],
     queryFn: () => api.roles.list(),
     staleTime: 5 * 60_000,
+    enabled,
   })
   const choices = new Map<string, string>()
   for (const role of roles.data ?? []) choices.set(role.name, role.label)
@@ -105,6 +113,7 @@ function RoleSelect({
     <SelectField
       id="attendance-role"
       label="Role"
+      icon={UserCogIcon}
       compact
       value={value}
       options={[
@@ -128,8 +137,10 @@ interface MonthlyToolbarProps {
 }
 
 /**
- * The grid's toolbar: the month, then — for someone who sees the team — the search by name or
- * employee ID, the Member filter and the collapsed Filters grid (role and sorting).
+ * The grid's toolbar, laid out like the Orders page's: one card whose top row has the search box,
+ * the **Date** (the month), the Filters button and Clear All, over a collapsible grid with the
+ * Member filter, the role and the sorting. Someone who sees only their own row has no search and
+ * no filters, just the month.
  */
 export function MonthlyToolbar({
   filters,
@@ -139,104 +150,133 @@ export function MonthlyToolbar({
   onChange,
   onReset,
 }: MonthlyToolbarProps) {
+  // Collapsed by default on every screen size; the Filters button reveals the grid.
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [search, setSearch] = useDebouncedField(filters.search, (value) =>
     onChange({ search: value }),
   )
+  const clearable = hasFilters || search !== ''
 
   return (
     <section
       aria-label="Attendance filters"
-      className="border-border bg-bg flex flex-col gap-3 rounded-2xl border p-3 sm:px-4"
+      className="border-border bg-bg flex flex-col gap-4 rounded-2xl border p-4 sm:p-5"
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <MonthPicker month={filters.month} onChange={(month) => onChange({ month })} />
-
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         {isTeam ? (
-          <>
-            <div className="border-border bg-surface focus-within:border-accent flex h-11 min-w-56 flex-1 items-center gap-2 rounded-lg border px-3">
-              <SearchIcon width={17} height={17} className="text-text-muted shrink-0" />
-              <input
-                type="search"
-                aria-label="Search by name or employee ID"
-                placeholder="Search by name or employee ID…"
-                maxLength={80}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="text-text placeholder:text-text-muted min-w-0 flex-1 border-none bg-transparent text-[0.9rem] outline-none [&::-webkit-search-cancel-button]:hidden"
-              />
-            </div>
-            <MemberFilter
-              members={filters.members}
-              onChange={(members) => onChange({ members })}
+          <div className="border-border bg-surface focus-within:border-accent focus-within:outline-accent-tint flex h-11 min-w-0 items-center gap-2.5 rounded-lg border px-3.5 transition-colors focus-within:outline-2 lg:flex-1">
+            <SearchIcon className="text-text-muted shrink-0" />
+            <input
+              type="search"
+              aria-label="Search by name or employee ID"
+              placeholder="Search by name or employee ID…"
+              maxLength={80}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="text-text placeholder:text-text-muted min-w-0 flex-1 border-none bg-transparent text-[0.9rem] outline-none [&::-webkit-search-cancel-button]:hidden"
             />
-            <button
-              type="button"
-              aria-expanded={filtersOpen}
-              onClick={() => setFiltersOpen((open) => !open)}
-              className={`${TOOL_BUTTON} ${
-                filtersOpen
-                  ? 'border-accent bg-accent-tint text-accent'
-                  : 'border-border bg-bg text-text hover:border-accent'
-              }`}
-            >
-              <FilterIcon width={16} height={16} />
-              Filters
-            </button>
-          </>
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch('')}
+                className="text-text-muted hover:text-text cursor-pointer border-none bg-none p-0.5"
+              >
+                <XIcon width={16} height={16} />
+              </button>
+            )}
+          </div>
         ) : (
-          <p className="text-text-muted flex-1 text-[0.85rem]">
+          <p className="text-text-muted m-0 text-[0.85rem] lg:flex-1">
             Your own attendance for the chosen month.
           </p>
         )}
 
-        <button
-          type="button"
-          onClick={() => {
-            setSearch('')
-            onReset()
-          }}
-          disabled={!hasFilters && search === ''}
-          className={`${TOOL_BUTTON} bg-bg ${
-            hasFilters
-              ? 'border-danger text-danger hover:bg-danger-bg'
-              : 'border-border text-text-muted hover:border-danger hover:text-danger'
-          }`}
-        >
-          <XIcon width={14} height={14} />
-          Clear All
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-text flex items-center gap-1.5 text-[0.82rem] font-semibold whitespace-nowrap">
+            <CalendarIcon width={16} height={16} className="text-text-muted" />
+            Date
+          </span>
+          <MonthPicker month={filters.month} onChange={(month) => onChange({ month })} />
+          {isTeam && (
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls="attendance-filter-grid"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+              className="border-border bg-bg text-text hover:border-accent flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-semibold transition-colors"
+            >
+              <SlidersIcon width={16} height={16} />
+              Filters
+              <ChevronDownIcon
+                width={14}
+                height={14}
+                className={`transition-transform duration-200 ${filtersOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('')
+              onReset()
+            }}
+            disabled={!clearable}
+            className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+              hasFilters
+                ? 'border-danger text-danger hover:bg-danger-bg'
+                : 'border-border text-text-muted hover:border-danger hover:text-danger'
+            }`}
+          >
+            <XIcon width={14} height={14} />
+            Clear All
+          </button>
+        </div>
       </div>
 
-      {isTeam && filtersOpen && (
-        <div className="border-border grid grid-cols-1 gap-3 border-t pt-3 sm:grid-cols-3 xl:grid-cols-5">
-          <RoleSelect
-            value={filters.role}
-            rows={rows}
-            onChange={(role) => onChange({ role })}
-          />
-          <SelectField
-            id="attendance-sort"
-            label="Sort by"
-            compact
-            value={filters.sort}
-            options={MONTHLY_ATTENDANCE_SORTS.map((value) => ({
-              value,
-              label: SORT_LABELS[value],
-            }))}
-            onChange={(sort) => onChange({ sort: sort as MonthlyAttendanceSort })}
-          />
-          <SelectField
-            id="attendance-order"
-            label="Order"
-            compact
-            value={filters.order}
-            options={[
-              { value: 'asc', label: 'Ascending' },
-              { value: 'desc', label: 'Descending' },
-            ]}
-            onChange={(order) => onChange({ order: order as 'asc' | 'desc' })}
-          />
+      {isTeam && (
+        <div
+          id="attendance-filter-grid"
+          inert={!filtersOpen}
+          className={`grid transition-all duration-300 ease-out motion-reduce:transition-none ${
+            filtersOpen
+              ? 'grid-rows-[1fr] opacity-100'
+              : '-mt-4 grid-rows-[0fr] opacity-0'
+          }`}
+        >
+          {/* Clipped only while closed: open, the Member list must reach past the card. */}
+          <div className={`-m-1 p-1 ${filtersOpen ? '' : 'overflow-hidden'}`}>
+            <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className={FIELD_LABEL}>
+                  <UsersIcon width={14} height={14} className="text-text-muted" />
+                  Member
+                </span>
+                <MemberFilter
+                  members={filters.members}
+                  onChange={(members) => onChange({ members })}
+                />
+              </div>
+              <RoleSelect
+                value={filters.role}
+                rows={rows}
+                enabled={filtersOpen}
+                onChange={(role) => onChange({ role })}
+              />
+              <SelectField
+                id="attendance-sort"
+                label="Sort by"
+                icon={ArrowUpDownIcon}
+                compact
+                value={filters.sort}
+                options={MONTHLY_ATTENDANCE_SORTS.map((value) => ({
+                  value,
+                  label: SORT_LABELS[value],
+                }))}
+                onChange={(sort) => onChange({ sort: sort as MonthlyAttendanceSort })}
+              />
+            </div>
+          </div>
         </div>
       )}
     </section>
