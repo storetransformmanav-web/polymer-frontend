@@ -298,7 +298,7 @@ describe('an order’s details page', () => {
     expect(details).toHaveBeenCalledTimes(1)
   })
 
-  it('has the tabs: Overview, Items, Notes & Tracking', async () => {
+  it('has the tabs: Overview, Items, Notes & Tracking, Returns', async () => {
     await openFirst()
     await screen.findByRole('heading', { name: 'Shipping address' })
 
@@ -306,6 +306,7 @@ describe('an order’s details page', () => {
       'Overview',
       'Items3',
       'Notes & Tracking4',
+      'Returns',
     ])
   })
 

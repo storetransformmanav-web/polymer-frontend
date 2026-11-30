@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLinkedState } from '../../../hooks/useLinkedState.ts'
@@ -18,8 +19,17 @@ import {
   StoreIcon,
   UsersIcon,
 } from '../../../components/ui/icons.tsx'
+import { useAccess } from '../../../hooks/useAccess.ts'
 import { formatDateTime } from '../../../lib/format.ts'
+import {
+  OrderReturnsPanel,
+  orderReturnStatus,
+  RETURN_LIST_SCREEN,
+  useOrderReturns,
+  type ReturnScreen,
+} from '../../returns/index.ts'
 import { useOrderDetails } from '../hooks/useOrderDetails.ts'
+import { useRefreshOrderList } from '../hooks/useRefreshOrderList.ts'
 import {
   customerPath,
   humanize,
@@ -27,13 +37,14 @@ import {
   orderLabel,
   financialTone,
 } from '../utils/format.ts'
+import { returnOrderOf } from '../utils/returnOrder.ts'
 import { notesCount } from '../utils/tracking.ts'
 import { OrderDetailsPanel } from './OrderDetailsPanel.tsx'
 import { OrderItemsSummary } from './OrderItemsPanel.tsx'
 import { OrderNotesPanel } from './OrderNotesPanel.tsx'
 import { OrderTimelinePanel } from './OrderTimelinePanel.tsx'
 
-type TabId = 'details' | 'items' | 'attributes' | 'events'
+type TabId = 'details' | 'items' | 'attributes' | 'returns' | 'events'
 
 interface OrderDetailsViewProps {
   /** The order number from the address (17516). */
@@ -49,8 +60,8 @@ interface OrderDetailsViewProps {
  * An order's full details, shown in place of the list (same page, no overlay). A header card —
  * the order number and its payment and fulfillment status (a pill each, and Cancelled when it is), then its date, customer and store, and under them a
  * summary strip: payment status, fulfillment status, payment method, total items, number of
- * fulfillments and shipping charged — then the tabs **Details**, **Notes & Tracking** and
- * **Timeline**. The header and summary draw straight from the list row while the full record
+ * fulfillments and shipping charged — then the tabs **Details**, **Notes & Tracking**,
+ * **Returns** and **Timeline**, with **Return** and **Refund** buttons in the header. The header and summary draw straight from the list row while the full record
  * loads, so nothing waits on the network when you come from the list.
  */
 export function OrderDetailsView({
@@ -62,7 +73,34 @@ export function OrderDetailsView({
   const details = useOrderDetails(reference, shop)
   const { order, preview } = details
   const [tab, setTab] = useState<TabId>('details')
+  // Returns and refunds: who may see the tab and press the two header buttons, and which screen
+  // of the tab is showing.
+  const returnAccess = useAccess('returns')
+  const canRefund = useAccess('refunds').canManage
+  const showReturns = returnAccess.canView || canRefund
+  const [returnScreen, setReturnScreen] = useState<ReturnScreen>(RETURN_LIST_SCREEN)
+  // The tab's count: asked for only once the tab has been opened.
+  const [returnsOpened, setReturnsOpened] = useState(false)
+  const returns = useOrderReturns(
+    order?.id ?? '',
+    order?.shop?.key ?? shop,
+    Boolean(order) && returnsOpened && returnAccess.canView,
+  )
+  const openReturns = (screen?: ReturnScreen) => {
+    if (screen) setReturnScreen(screen)
+    setReturnsOpened(true)
+    setTab('returns')
+  }
+  // After a return or refund Shopify has changed the order too: payment status, items, timeline.
+  const queryClient = useQueryClient()
+  const refreshList = useRefreshOrderList()
+  const orderChanged = () => {
+    void details.retry()
+    refreshList(true)
+    void queryClient.invalidateQueries({ queryKey: ['order-summary'] })
+  }
   const known = order ?? preview
+  const returnStatus = orderReturnStatus(known?.return_status)
   const title = known ? orderLabel(known) : reference
   const created = known?.shopify_created_at
   // Who it is for: the customer's name — a link to their page when they are in the CRM — and,
@@ -91,6 +129,15 @@ export function OrderDetailsView({
             id: 'attributes' as const,
             label: 'Notes & Tracking',
             count: notesCount(order) || undefined,
+          },
+        ]
+      : []),
+    ...(order && showReturns
+      ? [
+          {
+            id: 'returns' as const,
+            label: 'Returns',
+            count: returns.data?.length || undefined,
           },
         ]
       : []),
@@ -143,6 +190,13 @@ export function OrderDetailsView({
               <StatusPill
                 label={`Payment: ${humanize(known.financial_status)}`}
                 tone={financialTone(known.financial_status)}
+              />
+            )}
+
+            {returnStatus && (
+              <StatusPill
+                label={`Return: ${returnStatus.label}`}
+                tone={returnStatus.tone}
               />
             )}
 
@@ -207,6 +261,30 @@ export function OrderDetailsView({
             </>
           )
         }
+        actions={
+          order && (
+            <>
+              {canRefund && (
+                <button
+                  type="button"
+                  onClick={() => openReturns({ kind: 'refund' })}
+                  className="border-border bg-bg text-text hover:border-accent cursor-pointer rounded-full border px-4 py-2 text-[0.85rem] font-semibold transition-colors"
+                >
+                  Refund
+                </button>
+              )}
+              {returnAccess.canManage && (
+                <button
+                  type="button"
+                  onClick={() => openReturns({ kind: 'return' })}
+                  className="bg-accent text-accent-contrast hover:bg-accent-hover cursor-pointer rounded-full border border-transparent px-4 py-2 text-[0.85rem] font-semibold transition-colors"
+                >
+                  Return
+                </button>
+              )}
+            </>
+          )
+        }
         onBack={onBack}
         backLabel={backLabel}
       />
@@ -226,7 +304,7 @@ export function OrderDetailsView({
               type="button"
               aria-selected={selected}
               aria-controls="order-tabpanel"
-              onClick={() => setTab(item.id)}
+              onClick={() => (item.id === 'returns' ? openReturns() : setTab(item.id))}
               className={`-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-0 border-b-2 bg-transparent px-3 py-3 text-[0.85rem] font-semibold whitespace-nowrap transition-colors ${
                 selected
                   ? 'border-accent text-text'
@@ -252,6 +330,18 @@ export function OrderDetailsView({
       >
         {tab === 'details' && <OrderDetailsPanel order={order} preview={preview} />}
         {tab !== 'details' && !order && <DetailSkeleton />}
+        {/* A half-filled Return or Refund screen stays (hidden) while another tab is looked at. */}
+        {order && (tab === 'returns' || returnScreen.kind !== 'list') && (
+          <div className={tab === 'returns' ? undefined : 'hidden'}>
+            <OrderReturnsPanel
+              key={order.id}
+              order={returnOrderOf(order, shop)}
+              screen={returnScreen}
+              onScreen={setReturnScreen}
+              onChanged={orderChanged}
+            />
+          </div>
+        )}
         {order && tab === 'items' && (
           <OrderItemsSummary
             items={order.line_items}

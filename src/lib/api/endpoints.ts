@@ -12,6 +12,28 @@ import {
 } from './collectionMetafields.ts'
 import { readOrderSummary, type OrderSummary } from './orderSummary.ts'
 import {
+  readCalculation,
+  readOrderReturns,
+  readReturn,
+  readReturnable,
+  readReturnList,
+  readReturnWrite,
+  RETURN_ASK_TIMEOUT_MS,
+  RETURN_WRITE_TIMEOUT_MS,
+  type Calculation,
+  type RefundBody,
+  type ReturnCreateBody,
+  type ReturnDeclineBody,
+  type ReturnLabelBody,
+  type ReturnLineAction,
+  type ReturnListParams,
+  type ReturnListResult,
+  type ReturnProcessBody,
+  type ReturnRecord,
+  type Returnable,
+  type ReturnWriteResult,
+} from './returns.ts'
+import {
   readInvoiceList,
   type InvoiceListParams,
   type InvoiceListResponse,
@@ -174,6 +196,40 @@ export const ENDPOINTS = {
     export: '/orders/export',
     /** `GET` the figures for the cards above the list (`summary.cards`, `statuses`, `channels`), for the same filters as the list. */
     summary: '/orders/summary',
+    /** `GET` the order's returns (`refresh=true` re-reads Shopify first); `POST` creates a return. */
+    returns: (ref: string) => `/orders/${encodeURIComponent(ref)}/returns`,
+    /** `GET` what can still be returned, with Shopify's return reasons. */
+    returnable: (ref: string) => `/orders/${encodeURIComponent(ref)}/returnable`,
+    /** `POST` Shopify's figures for a return that isn't created yet. Saves nothing. */
+    returnsCalculate: (ref: string) =>
+      `/orders/${encodeURIComponent(ref)}/returns/calculate`,
+    /** `POST` a refund without a return. **Moves money**; needs an `Idempotency-Key` header. */
+    refunds: (ref: string) => `/orders/${encodeURIComponent(ref)}/refunds`,
+    /** `POST` Shopify's figures for such a refund. Saves nothing. */
+    refundsCalculate: (ref: string) =>
+      `/orders/${encodeURIComponent(ref)}/refunds/calculate`,
+  },
+  returns: {
+    /** `GET` every return (paged, filtered, with `counts` per status). */
+    list: '/returns',
+    /** `GET` one return. `ref`: the return's id, its Shopify id or its name ("18375-R1"). */
+    detail: (ref: string) => `/returns/${encodeURIComponent(ref)}`,
+    /** The buttons: one `POST` each. */
+    action: (
+      ref: string,
+      action:
+        | 'approve'
+        | 'decline'
+        | 'label'
+        | 'restock'
+        | 'process'
+        | 'cancel'
+        | 'close'
+        | 'reopen',
+    ) => `/returns/${encodeURIComponent(ref)}/${action}`,
+    /** `POST` the refund Shopify would make when processing. Saves nothing. */
+    processCalculate: (ref: string) =>
+      `/returns/${encodeURIComponent(ref)}/process/calculate`,
   },
   customers: {
     list: '/customers',
@@ -4222,6 +4278,14 @@ function readAnswer<T>(schema: z.ZodType<T>, data: unknown, what: string): T {
   )
 }
 
+/** One of a return's buttons: one `POST`, never retried. */
+async function returnButton(path: string, body: object): Promise<ReturnWriteResult> {
+  const data = await apiClient.post<unknown>(path, body, {
+    timeout: RETURN_WRITE_TIMEOUT_MS,
+  })
+  return readReturnWrite(data)
+}
+
 /** The write answers: `result.adjustments[]`, plus the backend's own `message` when it sent one. */
 function readStockWrite(data: unknown): StockWriteResult {
   const result = readAnswer(stockWriteResponseSchema, data, 'stock change')
@@ -4519,6 +4583,143 @@ export const api = {
         ENDPOINTS.customers.importStatus(importId),
       )
       return readImportProgress(data)
+    },
+  },
+
+  /**
+   * Returns and refunds (`lib/api/returns.ts` has the types and readers). The CRM is a remote
+   * control for Shopify: each change is one Shopify call and then a re-read. **No change is ever
+   * retried.** `order` is the order's CRM id (or its number, with `shop`).
+   */
+  returns: {
+    async list(params: ReturnListParams): Promise<ReturnListResult> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.returns.list, { params })
+      return readReturnList(data, {
+        page: params.page ?? 1,
+        pageSize: params.page_size ?? 25,
+      })
+    },
+
+    async detail(ref: string): Promise<ReturnRecord> {
+      return readReturn(await apiClient.get<unknown>(ENDPOINTS.returns.detail(ref)))
+    },
+
+    /** The order's returns. `refresh` makes the backend read Shopify again first (a few seconds). */
+    async forOrder(
+      order: string,
+      shop: string | null,
+      refresh = false,
+    ): Promise<ReturnRecord[]> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.orders.returns(order), {
+        params: { ...(shop ? { shop } : {}), ...(refresh ? { refresh: true } : {}) },
+        ...(refresh ? { timeout: RETURN_ASK_TIMEOUT_MS } : {}),
+      })
+      return readOrderReturns(data)
+    },
+
+    async returnable(order: string, shop: string | null): Promise<Returnable> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.orders.returnable(order), {
+        params: shop ? { shop } : {},
+        timeout: RETURN_ASK_TIMEOUT_MS,
+      })
+      return readReturnable(data)
+    },
+
+    async calculateReturn(
+      order: string,
+      shop: string | null,
+      body: ReturnCreateBody,
+    ): Promise<Calculation> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.orders.returnsCalculate(order),
+        body,
+        { params: shop ? { shop } : {}, timeout: RETURN_ASK_TIMEOUT_MS },
+      )
+      return readCalculation(data)
+    },
+
+    async create(
+      order: string,
+      shop: string | null,
+      body: ReturnCreateBody,
+    ): Promise<ReturnWriteResult> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.orders.returns(order), body, {
+        params: shop ? { shop } : {},
+        timeout: RETURN_WRITE_TIMEOUT_MS,
+      })
+      return readReturnWrite(data)
+    },
+
+    async approve(ref: string, notifyCustomer: boolean): Promise<ReturnWriteResult> {
+      return returnButton(ENDPOINTS.returns.action(ref, 'approve'), {
+        notify_customer: notifyCustomer,
+      })
+    },
+
+    async decline(ref: string, body: ReturnDeclineBody): Promise<ReturnWriteResult> {
+      return returnButton(ENDPOINTS.returns.action(ref, 'decline'), body)
+    },
+
+    async addLabel(ref: string, body: ReturnLabelBody): Promise<ReturnWriteResult> {
+      return returnButton(ENDPOINTS.returns.action(ref, 'label'), body)
+    },
+
+    async restock(ref: string, lines: ReturnLineAction[]): Promise<ReturnWriteResult> {
+      return returnButton(ENDPOINTS.returns.action(ref, 'restock'), { lines })
+    },
+
+    async calculateProcess(ref: string, body: ReturnProcessBody): Promise<Calculation> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.returns.processCalculate(ref),
+        body,
+        { timeout: RETURN_ASK_TIMEOUT_MS },
+      )
+      return readCalculation(data)
+    },
+
+    /** Restock and refund. **Moves money.** */
+    async process(ref: string, body: ReturnProcessBody): Promise<ReturnWriteResult> {
+      return returnButton(ENDPOINTS.returns.action(ref, 'process'), body)
+    },
+
+    async cancel(ref: string): Promise<ReturnWriteResult> {
+      return returnButton(ENDPOINTS.returns.action(ref, 'cancel'), {})
+    },
+
+    async close(ref: string): Promise<ReturnWriteResult> {
+      return returnButton(ENDPOINTS.returns.action(ref, 'close'), {})
+    },
+
+    async reopen(ref: string): Promise<ReturnWriteResult> {
+      return returnButton(ENDPOINTS.returns.action(ref, 'reopen'), {})
+    },
+
+    async calculateRefund(
+      order: string,
+      shop: string | null,
+      body: RefundBody,
+    ): Promise<Calculation> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.orders.refundsCalculate(order),
+        body,
+        { params: shop ? { shop } : {}, timeout: RETURN_ASK_TIMEOUT_MS },
+      )
+      return readCalculation(data)
+    },
+
+    /** A refund without a return. **Moves money**: `idempotencyKey` is a new value per click. */
+    async refund(
+      order: string,
+      shop: string | null,
+      body: RefundBody,
+      idempotencyKey: string,
+    ): Promise<ReturnWriteResult> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.orders.refunds(order), body, {
+        params: shop ? { shop } : {},
+        headers: { 'Idempotency-Key': idempotencyKey },
+        timeout: RETURN_WRITE_TIMEOUT_MS,
+      })
+      return readReturnWrite(data)
     },
   },
 
