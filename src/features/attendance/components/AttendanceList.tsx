@@ -23,6 +23,7 @@ import {
   formatMinutes,
   humanize,
   statusTone,
+  tagTone,
 } from '../utils/format.ts'
 
 const TH_BASE =
@@ -66,6 +67,29 @@ function StatusPill({ item }: { item: AttendanceItem }) {
     </Badge>
   )
 }
+
+/** One badge for each of the day's tags, as the backend sends them. */
+function TagBadges({ tags }: { tags: string[] }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {tags.map((tag) => (
+        <Badge key={tag} tone={tagTone(tag)}>
+          {humanize(tag)}
+        </Badge>
+      ))}
+    </span>
+  )
+}
+
+// A day with overtime is marked out: a blue tint and a blue edge at the left.
+const OVERTIME_ROW =
+  'bg-info-bg/60 hover:bg-info-bg [&>td:first-child]:shadow-[inset_3px_0_0_var(--color-info)]'
+const PLAIN_ROW = 'even:bg-surface hover:bg-accent-tint/60'
+
+const overtimeText = (item: AttendanceItem) =>
+  item.is_overtime || (item.overtime_minutes ?? 0) > 0
+    ? (item.overtime ?? formatMinutes(item.overtime_minutes))
+    : null
 
 /** "27 Nov 2026, 10:10 AM" — the day and its check-in time; just the day when there is none. */
 function dateWithTime(item: AttendanceItem): string {
@@ -141,6 +165,18 @@ function ColumnCell({
           {item.worked ?? formatMinutes(item.worked_minutes)}
         </span>
       )
+    case 'expected':
+      return (item.expected_minutes ?? 0) > 0 ? (
+        <>{item.expected ?? formatMinutes(item.expected_minutes)}</>
+      ) : (
+        DASH
+      )
+    case 'overtime': {
+      const overtime = overtimeText(item)
+      return overtime ? <span className="text-info font-bold">{overtime}</span> : DASH
+    }
+    case 'tags':
+      return item.tags?.length ? <TagBadges tags={item.tags} /> : DASH
     case 'late':
       return (
         <span className={item.is_late ? 'text-warning font-semibold' : 'text-text-muted'}>
@@ -409,7 +445,13 @@ export function AttendanceList({
               const expandable = hasLog(item)
               const isOpen = expandable && open.has(key)
               return (
-                <li key={key} className="border-border bg-bg rounded-xl border p-3">
+                <li
+                  key={key}
+                  title={item.is_overtime ? 'Overtime day' : undefined}
+                  className={`rounded-xl border p-3 ${
+                    item.is_overtime ? 'border-info bg-info-bg/60' : 'border-border bg-bg'
+                  }`}
+                >
                   <button
                     type="button"
                     aria-expanded={expandable ? isOpen : undefined}
@@ -428,7 +470,17 @@ export function AttendanceList({
                     <span>
                       Worked {item.worked ?? formatMinutes(item.worked_minutes)}
                     </span>
+                    {overtimeText(item) && (
+                      <span className="text-info font-bold">
+                        Overtime {overtimeText(item)}
+                      </span>
+                    )}
                   </p>
+                  {!!item.tags?.length && (
+                    <div className="mt-2">
+                      <TagBadges tags={item.tags} />
+                    </div>
+                  )}
                   {isOpen && (
                     <div className="border-border mt-3 border-t pt-3">
                       <Details item={item} stacked />
@@ -490,7 +542,12 @@ export function AttendanceList({
                 const Chevron = isOpen ? ChevronDownIcon : ChevronRightIcon
                 return (
                   <Fragment key={key}>
-                    <tr className="border-border even:bg-surface hover:bg-accent-tint/60 border-b transition-colors">
+                    <tr
+                      title={item.is_overtime ? 'Overtime day' : undefined}
+                      className={`border-border border-b transition-colors ${
+                        item.is_overtime ? OVERTIME_ROW : PLAIN_ROW
+                      }`}
+                    >
                       <td className={TD}>
                         {expandable && (
                           <button

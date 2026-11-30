@@ -855,6 +855,15 @@ const attendanceItemSchema = z.object({
   punch_count: z.number().nullish(),
   is_late: z.boolean().nullish(),
   late_minutes: z.number().nullish(),
+  expected_minutes: z.number().nullish(),
+  expected: z.string().nullish(),
+  overtime_minutes: z.number().nullish(),
+  overtime: z.string().nullish(),
+  is_overtime: z.boolean().nullish(),
+  short_minutes: z.number().nullish(),
+  is_short_hours: z.boolean().nullish(),
+  /** late, overtime, short_hours, incomplete, worked_on_week_off, worked_on_holiday. */
+  tags: z.array(z.string()).nullish(),
   log: z.array(attendanceLogSchema).nullish(),
   problems: z.array(z.string()).nullish(),
   employee: attendanceEmployeeSchema.nullish(),
@@ -873,6 +882,11 @@ const attendanceTotalsSchema = z.object({
   worked_minutes: z.number().nullish(),
   worked: z.string().nullish(),
   break_minutes: z.number().nullish(),
+  expected_minutes: z.number().nullish(),
+  overtime_minutes: z.number().nullish(),
+  overtime: z.string().nullish(),
+  overtime_days: z.number().nullish(),
+  short_hours_days: z.number().nullish(),
   working_days_note: z.string().nullish(),
 })
 

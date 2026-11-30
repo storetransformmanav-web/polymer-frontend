@@ -6,7 +6,7 @@ import {
   shownAttendanceColumns,
 } from '../utils/columns.ts'
 
-const STORAGE_KEY = 'polymer-crm:attendance-columns:v3'
+const STORAGE_KEY = 'polymer-crm:attendance-columns:v4'
 
 /**
  * Which columns an employee's attendance table shows, and in what order — chosen in the Columns menu

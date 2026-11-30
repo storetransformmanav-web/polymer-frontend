@@ -70,6 +70,10 @@ const SUMMED = [
   'incomplete_days',
   'worked_minutes',
   'break_minutes',
+  'expected_minutes',
+  'overtime_minutes',
+  'overtime_days',
+  'short_hours_days',
 ] as const
 
 /** The periods' own totals added up. People are counted once, from the rows. */
@@ -85,6 +89,10 @@ function addTotals(periods: Period[]): AttendanceTotals | null {
     sum.worked_minutes === null || sum.worked_minutes === undefined
       ? null
       : formatMinutes(sum.worked_minutes)
+  sum.overtime =
+    sum.overtime_minutes === null || sum.overtime_minutes === undefined
+      ? null
+      : formatMinutes(sum.overtime_minutes)
   const people = periods.flatMap((period) =>
     period.items.flatMap((item) => item.employee?.user_id ?? []),
   )

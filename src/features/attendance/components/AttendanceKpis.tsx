@@ -48,6 +48,16 @@ export function AttendanceKpis({
       icon: ClockIcon,
     },
     {
+      label: 'Overtime',
+      value: totals?.overtime ?? '—',
+      icon: ClockIcon,
+    },
+    {
+      label: 'Overtime Days',
+      value: figure(totals?.overtime_days),
+      icon: CalendarIcon,
+    },
+    {
       label: 'Break Time',
       value:
         totals?.break_minutes === null || totals?.break_minutes === undefined

@@ -113,6 +113,21 @@ export function statusTone(status: string | null | undefined): BadgeTone {
   }
 }
 
+/** The badge colour of a day's tag; a tag the backend adds later is neutral. */
+export function tagTone(tag: string): BadgeTone {
+  switch (tag) {
+    case 'overtime':
+      return 'success'
+    case 'late':
+    case 'incomplete':
+      return 'warning'
+    case 'short_hours':
+      return 'danger'
+    default:
+      return 'neutral'
+  }
+}
+
 /** "not_checked_in" → "Not checked in" — only used when the backend sends no label. */
 export function humanize(value: string | null | undefined): string {
   const text = (value ?? '').replace(/_/g, ' ').trim()

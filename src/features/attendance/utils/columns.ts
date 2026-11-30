@@ -12,6 +12,9 @@ export const ATTENDANCE_COLUMN_IDS = [
   'check_out',
   'breaks',
   'worked',
+  'expected',
+  'overtime',
+  'tags',
   'late',
   'punches',
   'day_type',
@@ -43,6 +46,9 @@ export const ATTENDANCE_COLUMNS: Record<AttendanceColumnId, AttendanceColumnDef>
     column('check_out', 'Check Out', 7),
     column('breaks', 'Breaks', 7.5),
     column('worked', 'Worked', 6),
+    column('expected', 'Expected', 6.5),
+    column('overtime', 'Overtime', 6.5),
+    column('tags', 'Tags', 14),
     column('late', 'Late', 9),
     column('punches', 'Punches', 5.5, 'center'),
     column('day_type', 'Day type', 9),
@@ -56,6 +62,8 @@ export const DEFAULT_VISIBLE_ATTENDANCE_COLUMNS: AttendanceColumnId[] = [
   'check_out',
   'breaks',
   'worked',
+  'overtime',
+  'tags',
   'punches',
 ]
 
