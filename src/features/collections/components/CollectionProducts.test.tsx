@@ -61,6 +61,8 @@ function Landing() {
 }
 
 function renderTab() {
+  // These cases are about the table, the list view.
+  localStorage.setItem('polymer-crm:collection-products-view', 'list')
   return renderWithProviders(
     <Routes>
       <Route path="/collections/product/:id" element={<Landing />} />

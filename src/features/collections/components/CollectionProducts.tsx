@@ -8,12 +8,17 @@ import {
   AlertTriangleIcon,
   ArrowUpDownIcon,
   EyeIcon,
+  GridIcon,
+  ListIcon,
+  RefreshIcon,
+  SpinnerIcon,
   PlusIcon,
   ProductsIcon,
   SearchIcon,
   TrashIcon,
   XIcon,
 } from '../../../components/ui/icons.tsx'
+import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import {
   ROW_ACTION,
@@ -34,7 +39,10 @@ import type {
   CollectionProductsState,
   useCollectionDetails,
 } from '../hooks/useCollections.ts'
-import { isSmart, typeLabel } from '../utils/collectionDraft.ts'
+import { isSmart } from '../utils/collectionDraft.ts'
+import { useProductsView } from '../hooks/useProductsView.ts'
+import { useDragOrder } from '../hooks/useDragOrder.ts'
+import { CollectionProductGrid, MoveHandle } from './CollectionProductGrid.tsx'
 import { CollectionConfirm } from './CollectionConfirm.tsx'
 import { ProductPicker, type PickedProduct } from './CollectionFormParts.tsx'
 import { CollectionImage, Message } from './CollectionParts.tsx'
@@ -60,6 +68,11 @@ const ORDER_OPTIONS: SelectOption[] = [
   { value: 'desc', label: 'Descending' },
 ]
 
+const VIEWS = [
+  { id: 'grid', label: 'Grid view', icon: GridIcon },
+  { id: 'list', label: 'List view', icon: ListIcon },
+] as const
+
 const TH =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-2.5 align-middle text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase'
 const TD = 'px-3 py-2 align-middle whitespace-nowrap'
@@ -79,7 +92,10 @@ type Details = ReturnType<typeof useCollectionDetails>
 
 /**
  * The **Products** tab: one page at a time (`products_page`; the next pages, a search or a sort
- * come from `GET /collections/{id}/products`), searchable by title or SKU and sortable. A manual
+ * come from `GET /collections/{id}/products`), searchable by title or SKU and sortable, shown as a
+ * **grid** of small pictures or a **list** (the table). In the collection's own order, someone who
+ * may manage products can **drag** a product to another place (or use the arrow keys on its
+ * handle): one move, one request. A manual
  * collection can take products in (**Add products** — those already in it are hidden) and give
  * them up (the bin on a row), each after a question; an automated one is filled by its conditions.
  */
@@ -115,14 +131,47 @@ export function CollectionProducts({
   const linkedState = useLinkedState()
   const inCollection = new Set(details.products.map((product) => product.id))
   const shop = collection.shop?.key ?? ''
+  const [view, setView] = useProductsView()
+  const [outcome, setOutcome] = useState<{
+    tone: 'success' | 'error'
+    text: string
+  } | null>(null)
+  const dragging = canManage && Boolean(details.canDrag)
+  const drag = useDragOrder(dragging, (from, to) => {
+    setOutcome(null)
+    void run(details.moveProduct(from, to))
+  })
+
+  /** Shows what a move or a refresh ended with (the backend's own message). */
+  async function run(action: Promise<string | null>) {
+    try {
+      const message = await action
+      if (message) setOutcome({ tone: 'success', text: message })
+    } catch (error) {
+      setOutcome({ tone: 'error', text: toUserMessage(error) })
+    }
+  }
+
+  const note = !canManage
+    ? null
+    : details.isMoving
+      ? { warn: false, text: 'Saving the new order…' }
+      : !details.inCollectionOrder
+        ? {
+            warn: false,
+            text: 'To drag, clear the search and sort by Collection order, ascending.',
+          }
+        : collection.sort_order !== 'MANUAL'
+          ? { warn: true, text: 'Dragging switches this collection to Manual order.' }
+          : null
 
   return (
     <section
       className={`${DETAIL_CARD} flex flex-col overflow-hidden`}
       aria-label="Products"
     >
-      <div className="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-end">
-        <label className="border-border bg-surface focus-within:border-accent flex h-10 min-w-0 items-center gap-2 rounded-lg border px-3 lg:flex-1">
+      <div className="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:flex-wrap lg:items-end">
+        <label className="border-border bg-surface focus-within:border-accent flex h-10 min-w-0 items-center gap-2 rounded-lg border px-3 lg:min-w-[16rem] lg:flex-1">
           <SearchIcon width={16} height={16} className="text-text-muted shrink-0" />
           <span className="sr-only">Search the collection’s products</span>
           <input
@@ -166,6 +215,49 @@ export function CollectionProducts({
             }
           />
         </div>
+        <div
+          role="tablist"
+          aria-label="Product view"
+          className="border-border flex h-10 shrink-0 self-start overflow-hidden rounded-lg border lg:self-auto"
+        >
+          {VIEWS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={view === item.id}
+              aria-label={item.label}
+              title={item.label}
+              onClick={() => setView(item.id)}
+              className={`inline-flex w-11 cursor-pointer items-center justify-center border-none transition-colors ${
+                view === item.id
+                  ? 'bg-accent text-accent-contrast'
+                  : 'bg-bg text-text-muted hover:text-text'
+              }`}
+            >
+              <item.icon width={17} height={17} />
+            </button>
+          ))}
+        </div>
+        {canManage && (
+          <button
+            type="button"
+            className={SECONDARY_BUTTON}
+            disabled={details.isRefreshing || details.isMoving}
+            title="Read the collection and its order from Shopify again"
+            onClick={() => {
+              setOutcome(null)
+              void run(details.refreshFromShopify())
+            }}
+          >
+            {details.isRefreshing ? (
+              <SpinnerIcon width={16} height={16} className="animate-spin" />
+            ) : (
+              <RefreshIcon width={16} height={16} />
+            )}
+            {details.isRefreshing ? 'Refreshing…' : 'Refresh from Shopify'}
+          </button>
+        )}
         {editable && (
           <button
             type="button"
@@ -185,14 +277,6 @@ export function CollectionProducts({
           </button>
         )}
       </div>
-
-      {!manual && (
-        <p className="text-text-muted border-border m-0 border-t px-4 py-2.5 text-[0.8rem] sm:px-5">
-          This is a {typeLabel(collection.collection_type).toLowerCase()} collection: its
-          products come from its conditions. Change the conditions on the Overview tab, or
-          open this collection again after Shopify has matched them.
-        </p>
-      )}
 
       {adding && editable && (
         <div className="border-border bg-surface flex flex-col gap-3 border-t p-4 sm:p-5">
@@ -230,6 +314,21 @@ export function CollectionProducts({
         </div>
       )}
 
+      {note && (
+        <p
+          className={`border-border m-0 border-t px-4 py-2.5 text-[0.8rem] sm:px-5 ${
+            note.warn ? 'bg-warning-bg text-text' : 'text-text-muted'
+          }`}
+        >
+          {note.text}
+        </p>
+      )}
+      {outcome && (
+        <div className="border-border border-t px-4 py-2.5 sm:px-5">
+          <FormMessage tone={outcome.tone}>{outcome.text}</FormMessage>
+        </div>
+      )}
+
       <div className="border-border relative overflow-auto border-t">
         {details.productsFetching && (
           <div
@@ -262,106 +361,130 @@ export function CollectionProducts({
           </Message>
         ) : (
           <HighlightQuery query={table.search}>
-            <table className="w-full min-w-[820px] border-collapse text-[0.85rem]">
-              <thead>
-                <tr>
-                  <th className={`${TH} w-14 text-center`}>position</th>
-                  <th className={`${TH} text-left`}>Product</th>
-                  <th className={`${TH} text-left`}>SKU</th>
-                  <th className={`${TH} text-center`}>Status</th>
-                  <th className={`${TH} text-right`}>Inventory</th>
-                  <th className={`${TH} text-right`}>Price</th>
-                  <th className={`${TH} w-24 text-center`}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {details.productsPending
-                  ? Array.from({ length: 6 }, (_, row) => (
-                      <tr key={row} aria-hidden="true" className="border-border border-b">
-                        {Array.from({ length: 7 }, (_, cell) => (
-                          <td key={cell} className={TD}>
-                            <div className="bg-border/70 h-4 w-full max-w-24 animate-pulse rounded" />
+            {view === 'grid' ? (
+              <CollectionProductGrid
+                products={details.products}
+                pending={details.productsPending}
+                drag={drag}
+                linkedState={linkedState}
+              />
+            ) : (
+              <table className="w-full min-w-[820px] border-collapse text-[0.85rem]">
+                <thead>
+                  <tr>
+                    <th className={`${TH} w-14 text-center`}>position</th>
+                    <th className={`${TH} text-left`}>Product</th>
+                    <th className={`${TH} text-left`}>SKU</th>
+                    <th className={`${TH} text-center`}>Status</th>
+                    <th className={`${TH} text-right`}>Inventory</th>
+                    <th className={`${TH} text-right`}>Price</th>
+                    <th className={`${TH} w-24 text-center`}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {details.productsPending
+                    ? Array.from({ length: 6 }, (_, row) => (
+                        <tr
+                          key={row}
+                          aria-hidden="true"
+                          className="border-border border-b"
+                        >
+                          {Array.from({ length: 7 }, (_, cell) => (
+                            <td key={cell} className={TD}>
+                              <div className="bg-border/70 h-4 w-full max-w-24 animate-pulse rounded" />
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    : details.products.map((product, index) => (
+                        <tr
+                          key={product.id}
+                          {...drag.itemProps(index)}
+                          className={`border-border even:bg-surface hover:bg-accent-tint/60 border-b transition-colors ${
+                            drag.enabled ? 'cursor-grab' : ''
+                          } ${drag.itemClass(index)}`}
+                        >
+                          <td className={`${TD} text-text-muted text-center`}>
+                            {drag.enabled ? (
+                              <MoveHandle product={product} index={index} drag={drag} />
+                            ) : (
+                              (product.position ?? '—')
+                            )}
                           </td>
-                        ))}
-                      </tr>
-                    ))
-                  : details.products.map((product) => (
-                      <tr
-                        key={product.id}
-                        className="border-border even:bg-surface hover:bg-accent-tint/60 border-b transition-colors"
-                      >
-                        <td className={`${TD} text-text-muted text-center`}>
-                          {product.position ?? '—'}
-                        </td>
-                        <td className={`${TD} max-w-0`}>
-                          <span className="flex items-center gap-3">
-                            <CollectionImage src={product.image_url} />
-                            <span className="flex min-w-0 flex-col">
+                          <td className={`${TD} max-w-0`}>
+                            <span className="flex items-center gap-3">
+                              <CollectionImage src={product.image_url} />
+                              <span className="flex min-w-0 flex-col">
+                                <Link
+                                  to={collectionProductPath(product.id)}
+                                  state={linkedState(product.title)}
+                                  draggable={false}
+                                  className="text-text hover:text-accent truncate text-left font-semibold no-underline transition-colors hover:underline"
+                                  title={`Open ${product.title}`}
+                                >
+                                  <Highlight text={product.title} />
+                                </Link>
+                                <span className="text-text-muted truncate text-[0.75rem]">
+                                  {[product.vendor, product.product_type]
+                                    .filter(Boolean)
+                                    .join(' · ') || '—'}
+                                </span>
+                              </span>
+                            </span>
+                          </td>
+                          <td className={`${TD} text-text-muted`}>
+                            {product.sku ? <Highlight text={product.sku} /> : '—'}
+                          </td>
+                          <td className={`${TD} text-center`}>
+                            {product.status ? (
+                              <Badge tone={statusTone(product.status)}>
+                                {product.status.toLowerCase()}
+                              </Badge>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className={`${TD} text-right`}>
+                            {count(product.total_inventory)}
+                          </td>
+                          <td className={`${TD} text-right font-semibold`}>
+                            {priceOf(product, currency)}
+                          </td>
+                          <td className={`${TD} text-center`}>
+                            <span className={ROW_ACTIONS}>
                               <Link
                                 to={collectionProductPath(product.id)}
                                 state={linkedState(product.title)}
-                                className="text-text hover:text-accent truncate text-left font-semibold no-underline transition-colors hover:underline"
-                                title={`Open ${product.title}`}
+                                aria-label={`View ${product.title}`}
+                                title="View"
+                                className={ROW_ACTION}
                               >
-                                <Highlight text={product.title} />
-                              </Link>
-                              <span className="text-text-muted truncate text-[0.75rem]">
-                                {[product.vendor, product.product_type]
-                                  .filter(Boolean)
-                                  .join(' · ') || '—'}
-                              </span>
-                            </span>
-                          </span>
-                        </td>
-                        <td className={`${TD} text-text-muted`}>
-                          {product.sku ? <Highlight text={product.sku} /> : '—'}
-                        </td>
-                        <td className={`${TD} text-center`}>
-                          {product.status ? (
-                            <Badge tone={statusTone(product.status)}>
-                              {product.status.toLowerCase()}
-                            </Badge>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className={`${TD} text-right`}>
-                          {count(product.total_inventory)}
-                        </td>
-                        <td className={`${TD} text-right font-semibold`}>
-                          {priceOf(product, currency)}
-                        </td>
-                        <td className={`${TD} text-center`}>
-                          <span className={ROW_ACTIONS}>
-                            <Link
-                              to={collectionProductPath(product.id)}
-                              state={linkedState(product.title)}
-                              aria-label={`View ${product.title}`}
-                              title="View"
-                              className={ROW_ACTION}
-                            >
-                              <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
-                            </Link>
-                            {editable && (
-                              <button
-                                type="button"
-                                aria-label={`Remove ${product.title} from the collection`}
-                                title="Remove from collection"
-                                onClick={() => setRemoving(product)}
-                                className={ROW_ACTION_DANGER}
-                              >
-                                <TrashIcon
+                                <EyeIcon
                                   width={ROW_ACTION_ICON}
                                   height={ROW_ACTION_ICON}
                                 />
-                              </button>
-                            )}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-              </tbody>
-            </table>
+                              </Link>
+                              {editable && (
+                                <button
+                                  type="button"
+                                  aria-label={`Remove ${product.title} from the collection`}
+                                  title="Remove from collection"
+                                  onClick={() => setRemoving(product)}
+                                  className={ROW_ACTION_DANGER}
+                                >
+                                  <TrashIcon
+                                    width={ROW_ACTION_ICON}
+                                    height={ROW_ACTION_ICON}
+                                  />
+                                </button>
+                              )}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                </tbody>
+              </table>
+            )}
           </HighlightQuery>
         )}
       </div>

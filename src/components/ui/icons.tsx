@@ -819,6 +819,16 @@ export function PaletteIcon(props: IconProps) {
   )
 }
 
+/** Three bulleted lines: a list view. */
+export function ListIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M7 5h10M7 10h10M7 15h10" />
+      <path d="M3.2 5h.01M3.2 10h.01M3.2 15h.01" />
+    </svg>
+  )
+}
+
 export function GridIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

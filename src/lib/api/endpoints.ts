@@ -303,6 +303,8 @@ export const ENDPOINTS = {
     previewRules: '/collections/rules/preview',
     /** `GET` one page of a collection's products. */
     products: (id: string) => `/collections/${encodeURIComponent(id)}/products`,
+    /** `POST` moves products to new places in the collection's own order (`{ moves }`). */
+    reorder: (id: string) => `/collections/${encodeURIComponent(id)}/products/reorder`,
     /** `POST` re-reads a collection and all its products from Shopify (nothing changes there). */
     refresh: (id: string) => `/collections/${encodeURIComponent(id)}/refresh`,
     /**
@@ -3684,6 +3686,12 @@ export interface CollectionProductsParams {
   shop?: string
 }
 
+/** One move of `POST …/products/reorder`: a product (its `id`) and its new place, 1 = first. */
+export interface CollectionProductMove {
+  product: string
+  position: number
+}
+
 /** `GET /collections/{id}/products`: one page of a collection's products. */
 const collectionProductsResponseSchema = z.object({
   items: z.array(collectionProductSchema),
@@ -4860,6 +4868,25 @@ export const api = {
     ): Promise<CollectionProductsResponse> {
       const data = await apiClient.get(ENDPOINTS.collections.products(id), { params })
       return collectionProductsResponseSchema.parse(data)
+    },
+
+    /**
+     * Moves products in the collection's order, in Shopify and the CRM (≤ 250 moves, applied in
+     * the order sent); a collection that isn't Manual is switched to it. Answers the collection
+     * with the asked page in its new order. Never retried.
+     */
+    async reorder(
+      id: string,
+      moves: CollectionProductMove[],
+      params: { page: number; page_size: number; shop?: string },
+    ): Promise<CollectionCreateResult> {
+      const data = await apiClient.post(
+        ENDPOINTS.collections.reorder(id),
+        { moves },
+        { params },
+      )
+      const parsed = collectionWriteResponseSchema.parse(data)
+      return { message: parsed.message ?? 'Order saved.', collection: parsed.collection }
     },
 
     /** The metafields collections have in the store (`refresh` reads Shopify again, else kept 10 minutes). */

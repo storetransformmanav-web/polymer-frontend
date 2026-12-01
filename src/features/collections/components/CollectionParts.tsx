@@ -5,12 +5,14 @@ import { safeUrl } from '../../../lib/safeUrl.ts'
 import { isSmart, typeLabel } from '../utils/collectionDraft.ts'
 
 const SIZES = {
+  // The Products tab's grid view.
+  tile: 'h-[5.9rem] w-[5.9rem]',
   sm: 'h-8 w-8',
   lg: 'h-14 w-14',
   // The details page's big picture: a square, the whole picture visible.
   xl: 'aspect-square w-full rounded-xl',
 } as const
-const ICON = { sm: 16, lg: 22, xl: 56 } as const
+const ICON = { sm: 16, tile: 26, lg: 22, xl: 56 } as const
 
 /** A collection's or product's picture (https/http only, no referrer), or a plain tile. */
 export function CollectionImage({
@@ -29,6 +31,8 @@ export function CollectionImage({
       src={safe}
       alt={alt}
       loading="lazy"
+      // So that dragging a picture drags the tile or row around it.
+      draggable={false}
       referrerPolicy="no-referrer"
       className={`${box} ${size === 'xl' ? 'object-contain' : 'object-cover'}`}
     />

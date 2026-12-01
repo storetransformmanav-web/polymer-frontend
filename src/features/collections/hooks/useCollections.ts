@@ -5,11 +5,12 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import { ApiError, toUserMessage } from '../../../lib/api/ApiError.ts'
 import { isShownMetafield } from '../utils/metafieldDraft.ts'
+import { placeInCollection, withMoved } from '../utils/reorder.ts'
 import {
   api,
   type CollectionCreateBody,
@@ -192,6 +193,36 @@ export function useCollectionDetails(id: string, shop: string) {
     enabled: id !== '' && !isFirstPage,
   })
 
+  // Dragging: one move at a time (the next one is ignored until Shopify has answered).
+  const queryClient = useQueryClient()
+  const moving = useRef(false)
+  const move = useMutation({
+    mutationFn: (request: {
+      product: string
+      position: number
+      page: number
+      pageSize: number
+      shop: string
+    }) =>
+      api.collections.reorder(
+        id,
+        [{ product: request.product, position: request.position }],
+        {
+          page: request.page,
+          page_size: request.pageSize,
+          ...(request.shop ? { shop: request.shop } : {}),
+        },
+      ),
+  })
+  const reread = useMutation({
+    mutationFn: (store: string) => api.collections.refresh(id, store || null),
+    onSuccess: (result) => {
+      queryClient.setQueryData([...detailKey(id), shop], result.collection)
+      void queryClient.invalidateQueries({ queryKey: [...detailKey(id), 'products'] })
+      void queryClient.invalidateQueries({ queryKey: [ROOT, 'list'] })
+    },
+  })
+
   const collection = details.data ?? null
   const fromDetails = collection
     ? {
@@ -204,7 +235,99 @@ export function useCollectionDetails(id: string, shop: string) {
     : null
   const page = isFirstPage ? fromDetails : (products.data ?? null)
 
+  // A row's place in the whole collection is only known when the page shows the collection's own
+  // order, unsearched, and what is on screen really is the page asked for.
+  const inCollectionOrder =
+    table.sort === 'position' && table.order === 'asc' && table.search.trim() === ''
+  const pageIsCurrent = isFirstPage
+    ? !details.isPending
+    : !products.isPlaceholderData && !products.isFetching && Boolean(products.data)
+
+  /**
+   * Moves the product at row `from` of the page shown to row `to`: the screen changes at once,
+   * then shows the backend's answer, and resolves with its message. A refusal (or no answer)
+   * puts the rows back, reads the collection again and throws. Null when nothing was sent.
+   */
+  async function moveProduct(from: number, to: number): Promise<string | null> {
+    const items = page?.items ?? []
+    if (!page || !inCollectionOrder || !pageIsCurrent || moving.current) return null
+    if (from === to || !items[from] || !items[to]) return null
+    moving.current = true
+    const shown = page.page
+    const size = page.page_size
+    const detailsKey = [...detailKey(id), shop]
+    const productsKey = [...detailKey(id), 'products', params]
+    const shownKey = isFirstPage ? detailsKey : productsKey
+    try {
+      await queryClient.cancelQueries({ queryKey: detailKey(id) })
+      const before = queryClient.getQueryData(shownKey)
+      const reordered = withMoved(items, from, to, shown, size)
+      queryClient.setQueryData(shownKey, (current: object | undefined) =>
+        current
+          ? { ...current, [isFirstPage ? 'products' : 'items']: reordered }
+          : current,
+      )
+      try {
+        const result = await move.mutateAsync({
+          product: items[from].id,
+          position: placeInCollection(shown, size, to),
+          page: shown,
+          pageSize: size,
+          shop: collection?.shop?.key ?? shop,
+        })
+        const answer = result.collection
+        if (isFirstPage) {
+          queryClient.setQueryData(detailsKey, answer)
+        } else {
+          queryClient.setQueryData(productsKey, {
+            items: answer.products,
+            page: shown,
+            page_size: size,
+            total: answer.products_page?.total ?? page.total,
+            total_pages: answer.products_page?.total_pages ?? page.total_pages,
+          })
+          // The first page's copy keeps its own products; the rest (the order) is the answer's.
+          queryClient.setQueryData<CollectionDetail>(detailsKey, (current) =>
+            current
+              ? {
+                  ...answer,
+                  products: current.products,
+                  products_page: current.products_page,
+                }
+              : current,
+          )
+        }
+        // Other pages may have changed: they are read again when next shown.
+        const kept = JSON.stringify(shownKey)
+        void queryClient.invalidateQueries({
+          queryKey: [...detailKey(id), 'products'],
+          refetchType: 'none',
+          predicate: (query) => JSON.stringify(query.queryKey) !== kept,
+        })
+        void queryClient.invalidateQueries({ queryKey: [ROOT, 'list'] })
+        return result.message
+      } catch (error) {
+        queryClient.setQueryData(shownKey, before)
+        // Shopify may still be applying a move (409), or the page is out of date: read it again.
+        void queryClient.invalidateQueries({ queryKey: detailKey(id) })
+        throw error
+      }
+    } finally {
+      moving.current = false
+    }
+  }
+
   return {
+    // Stays on while a move saves (the handle keeps the keyboard); `moveProduct` ignores
+    // another drop until the answer is in.
+    canDrag: inCollectionOrder && pageIsCurrent && !reread.isPending,
+    inCollectionOrder,
+    isMoving: move.isPending,
+    moveProduct,
+    /** Reads the collection and its order from Shopify again (Shopify is not changed). */
+    refreshFromShopify: async () =>
+      (await reread.mutateAsync(collection?.shop?.key ?? shop)).message,
+    isRefreshing: reread.isPending,
     collection,
     isPending: details.isPending,
     isFetching: details.isFetching,
@@ -235,6 +358,11 @@ function useStoreCollection() {
   return (collection: CollectionDetail, shop: string) => {
     for (const ref of [collection.id, collection.handle]) {
       queryClient.setQueryData([...detailKey(ref), shop], collection)
+      // A page opened under "All shops" reads under another store key: it gets the answer too.
+      queryClient.setQueriesData<CollectionDetail>(
+        { queryKey: detailKey(ref), predicate: (query) => query.queryKey.length === 4 },
+        (current) => (current ? collection : current),
+      )
     }
     void queryClient.invalidateQueries({ queryKey: [ROOT, 'list'] })
     void queryClient.invalidateQueries({
