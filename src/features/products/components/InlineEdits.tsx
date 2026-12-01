@@ -17,7 +17,6 @@ import { formatPrice } from '../../../lib/format.ts'
 import { LIMITS } from '../utils/editDraft.ts'
 import type { AltTextEditor } from '../utils/slides.ts'
 import { ConfirmUpdateDialog } from './ConfirmUpdateDialog.tsx'
-import { CheckField } from './edit/fields.tsx'
 
 const WHOLE_UNITS = /^\d+$/
 const DECIMAL_PRICE = /^\d+(\.\d+)?$/
@@ -697,76 +696,6 @@ function LocationPicker({
       >
         <XIcon width={14} height={14} />
       </button>
-    </div>
-  )
-}
-
-/**
- * "Continue selling when out of stock" for one variant, on the Inventory tab: the same box as the
- * Variants editor's. Ticking or unticking it asks "Are you sure?" (Off \u2192 On), then sends just
- * `variants: [{ id, inventory_policy }]` (`CONTINUE` / `DENY`); the box follows the saved value, so
- * it only flips once the store has the change.
- */
-export function ContinueSellingBox({
-  product,
-  variant,
-  onSaved,
-}: {
-  product: ProductDetail
-  variant: ProductVariant
-  onSaved?: SavedHandler
-}) {
-  const { save, error, clearError } = useSaveProduct()
-  const [asking, setAsking] = useState<boolean | null>(null)
-  const [sending, setSending] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const keeps = variant.inventory_policy?.toUpperCase() === 'CONTINUE'
-  const name = variant.title ?? 'variant'
-
-  async function confirm() {
-    if (asking === null) return
-    const next = asking
-    setAsking(null)
-    setSending(true)
-    setFailed(false)
-    clearError()
-    const body: ProductUpdateBody = {
-      variants: [{ id: variant.id, inventory_policy: next ? 'CONTINUE' : 'DENY' }],
-    }
-    const result = await save({ id: product.id, body, shop: product.shop?.key })
-    setSending(false)
-    if (result) onSaved?.(result, product, body)
-    else setFailed(true)
-  }
-
-  return (
-    <div className={`pt-3 ${sending ? 'opacity-60' : ''}`}>
-      <CheckField
-        id={`continue-selling-${variant.id}`}
-        label="Continue selling when out of stock"
-        hint="Customers can keep buying after the stock runs out."
-        checked={keeps}
-        onChange={(next) => {
-          if (!sending) setAsking(next)
-        }}
-      />
-      {failed && error && (
-        <span role="alert" className="text-danger block pt-1 text-[0.72rem]">
-          {error}
-        </span>
-      )}
-      {asking !== null && (
-        <ConfirmUpdateDialog
-          title={`Update \u201c${product.title}\u201d?`}
-          change={{
-            label: `Continue selling when out of stock \u2014 ${name}`,
-            from: keeps ? 'On' : 'Off',
-            to: asking ? 'On' : 'Off',
-          }}
-          onConfirm={() => void confirm()}
-          onCancel={() => setAsking(null)}
-        />
-      )}
     </div>
   )
 }

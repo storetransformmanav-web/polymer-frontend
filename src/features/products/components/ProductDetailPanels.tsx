@@ -100,13 +100,7 @@ import { LocalMediaTile, LocalPreview } from './LocalMediaTile.tsx'
 import { RemoveCollectionDialog } from './RemoveCollectionDialog.tsx'
 import { DeleteMediaDialog } from './DeleteMediaDialog.tsx'
 import { MetafieldDetailsModal } from './MetafieldDetailsModal.tsx'
-import {
-  AltCaption,
-  ContinueSellingBox,
-  LocationCell,
-  ProductTextCell,
-  StockCell,
-} from './InlineEdits.tsx'
+import { AltCaption, LocationCell, ProductTextCell, StockCell } from './InlineEdits.tsx'
 import { ProductImage } from './ProductImage.tsx'
 import { ProductLightbox } from './ProductLightbox.tsx'
 import { AddVariantDialog } from './edit/AddVariantDialog.tsx'
@@ -782,7 +776,6 @@ function InventoryView({
               ))}
             </tbody>
           </TableWrap>
-          <ContinueSellingBox product={product} variant={variant} onSaved={onSaved} />
         </section>
       ))}
     </div>

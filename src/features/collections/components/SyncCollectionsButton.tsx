@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
-  ChevronDownIcon,
   RefreshIcon,
   SpinnerIcon,
 } from '../../../components/ui/icons.tsx'
@@ -10,36 +8,17 @@ import { useCollectionsSync } from '../hooks/useCollectionsSync.ts'
 
 const count = (value: number) => value.toLocaleString('en-GB')
 
-const HEADING = 'text-text-muted text-[0.68rem] font-bold tracking-wide uppercase'
-const SMALL_BUTTON =
-  'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.8rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-60'
-
 /**
- * "Sync collections" in the top bar, laid out like the Sync orders and Sync products buttons: a
- * click drops down a small panel with one choice — **Sync collections** (`all_products=false`, the
- * API's default: what changed in Shopify, with the products of the changed collections). The backend
- * answers when it has finished, so the button shows "Syncing…" meanwhile and then the result beside
- * it — "Synced 155 collections · 6 updated" (the hover text has the full figures per store, and a
- * line says when some collections' products are left for the next sync) or the backend's reason.
- * The collections list refreshes by itself.
+ * "Sync collections" in the top bar: **one click starts it**, with no panel (`all_products=false`,
+ * the API's default: what changed in Shopify, with the products of the changed collections). The
+ * backend answers when it has finished, so the button shows "Syncing…" meanwhile and then the
+ * result beside it — "Synced 155 collections · 6 updated" (the hover text has the full figures per
+ * store, and a line says when some collections' products are left for the next sync) or the
+ * backend's reason. The collections list refreshes by itself.
  */
 export function SyncCollectionsButton() {
   const sync = useCollectionsSync()
   const names = sync.targets.map((target) => target.label)
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-
-  // A click outside closes the panel.
-  useEffect(() => {
-    if (!open) return undefined
-    function onPointerDown(event: PointerEvent) {
-      if (root.current && !root.current.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [open])
-
   const outcome = sync.outcome
   const total = (
     pick: (result: NonNullable<typeof outcome>['results'][number]) => number,
@@ -54,23 +33,8 @@ export function SyncCollectionsButton() {
       `${result.shop ?? 'Store'}: ${count(result.collections)} collections, ${count(result.updated)} updated, ${count(result.unchanged)} unchanged, ${count(result.removed)} removed, ${count(result.productLinks)} product links${result.leftForNextSync > 0 ? `, ${count(result.leftForNextSync)} left for the next sync` : ''}${result.error ? ` — ${result.error}` : ''}`,
   )
 
-  function run() {
-    sync.start(false)
-    setOpen(false)
-  }
-
   return (
-    <div
-      ref={root}
-      className="relative flex min-w-0 items-center gap-2"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          event.stopPropagation()
-          setOpen(false)
-          button.current?.focus()
-        }
-      }}
-    >
+    <div className="relative flex min-w-0 items-center gap-2">
       {outcome && !sync.isSyncing && outcome.results.length > 0 && !problem && (
         <span
           role="status"
@@ -107,11 +71,8 @@ export function SyncCollectionsButton() {
       )}
 
       <button
-        ref={button}
         type="button"
-        onClick={() => setOpen((current) => !current)}
-        aria-haspopup="true"
-        aria-expanded={open}
+        onClick={() => sync.start(false)}
         title={names.length > 0 ? `Sync collections from ${names.join(', ')}` : undefined}
         disabled={sync.isSyncing || !sync.ready}
         aria-label={sync.isSyncing ? 'Syncing collections' : 'Sync collections'}
@@ -125,40 +86,7 @@ export function SyncCollectionsButton() {
         <span className="hidden sm:inline" aria-hidden="true">
           {sync.isSyncing ? 'Syncing…' : 'Sync collections'}
         </span>
-        {!sync.isSyncing && (
-          <ChevronDownIcon
-            width={14}
-            height={14}
-            aria-hidden="true"
-            className={`transition-transform ${open ? 'rotate-180' : ''}`}
-          />
-        )}
       </button>
-
-      {open && (
-        <div
-          role="group"
-          aria-label="Sync collections"
-          className="border-border bg-bg absolute top-full right-0 z-30 mt-1.5 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2.5 rounded-xl border p-3 shadow-lg"
-        >
-          <div className="flex flex-col gap-1.5">
-            <span className={HEADING}>Changed collections</span>
-            <button
-              type="button"
-              autoFocus
-              disabled={!sync.ready || sync.isSyncing}
-              onClick={run}
-              className={`${SMALL_BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover w-full border-transparent`}
-            >
-              <RefreshIcon width={14} height={14} />
-              Sync collections
-            </button>
-            <span className="text-text-muted text-center text-[0.7rem]">
-              What changed in {names.join(', ') || 'the store'}, in Shopify.
-            </span>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

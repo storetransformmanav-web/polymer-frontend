@@ -2684,40 +2684,14 @@ describe('the Inventory tab is editable too', () => {
     })
   })
 
-  describe('Continue selling when out of stock, on the Inventory tab', () => {
+  it('shows \u201cContinue selling when out of stock\u201d only while editing', async () => {
+    const user = await editInventory()
     const box = () =>
-      screen.getByRole('checkbox', { name: /Continue selling when out of stock/ })
+      screen.queryByRole('checkbox', { name: /Continue selling when out of stock/ })
+    expect(box()).not.toBeInTheDocument()
 
-    it('shows the explanation, and sends the policy after “Are you sure?”', async () => {
-      const user = await editInventory()
-      expect(
-        screen.getByText('Customers can keep buying after the stock runs out.'),
-      ).toBeInTheDocument()
-      expect(box()).not.toBeChecked()
-
-      await user.click(box())
-      expect(update).not.toHaveBeenCalled()
-      const dialog = screen.getByRole('alertdialog')
-      expect(within(dialog).getByText('Off')).toBeInTheDocument()
-      expect(within(dialog).getByText('On')).toBeInTheDocument()
-      await confirmUpdate(user)
-
-      await waitFor(() =>
-        expect(update).toHaveBeenCalledWith(
-          'id-1',
-          { variants: [{ id: VARIANT, inventory_policy: 'CONTINUE' }] },
-          'polymer-uk',
-        ),
-      )
-    })
-
-    it('sends nothing on Cancel, and the box stays as it was', async () => {
-      const user = await editInventory()
-      await user.click(box())
-      await user.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect(box()).not.toBeChecked()
-      expect(update).not.toHaveBeenCalled()
-    })
+    await user.click(screen.getByRole('button', { name: 'Edit inventory' }))
+    expect(box()).toBeInTheDocument()
   })
 
   describe('the Variants tab agrees with the Inventory tab', () => {
