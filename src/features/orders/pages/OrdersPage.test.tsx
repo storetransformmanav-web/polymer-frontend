@@ -15,7 +15,7 @@ import { OrdersPage } from './OrdersPage.tsx'
 vi.mock('../../../lib/api/endpoints.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/api/endpoints.ts')>()),
   api: {
-    orders: { list: vi.fn(), summary: vi.fn() },
+    orders: { list: vi.fn(), summary: vi.fn(), channels: vi.fn() },
     products: {},
     customers: {},
     auth: {},
@@ -79,6 +79,7 @@ function makeOrder(n: number): OrderListItem {
     return_status: 'NO_RETURN',
     payment_gateway_names: [n === 5 ? 'manual' : 'shopify_payments'],
     source_name: n === 5 ? '4974139' : n === 6 ? 'shopify_draft_order' : 'web',
+    channel: 'Online Store',
     tags:
       n === 6
         ? ['b2b', 'Expected Delivery Day: Wednesday', 'VIP']
@@ -131,6 +132,9 @@ describe('OrdersPage', () => {
     // The Columns menu's choice is remembered in the browser: every test starts from the default.
     window.localStorage.clear()
     list.mockImplementation((params) => Promise.resolve(respond(params)))
+    vi.mocked(api.orders.channels).mockResolvedValue([
+      { source: 'web', channel: 'Online Store', orders: 1041 },
+    ])
     summary.mockResolvedValue({
       cards: {},
       statuses: [],
@@ -173,6 +177,7 @@ describe('OrdersPage', () => {
       'Created date',
       'Customer name',
       'Email',
+      'Channel',
       'Payment status',
       'Fulfillment status',
       'Items',
@@ -184,10 +189,11 @@ describe('OrdersPage', () => {
     const paid = within(row('17003'))
     const cells = paid.getAllByRole('cell').map((cell) => cell.textContent)
     // (cells[1] is the created date, in the store's time: "22 Oct at 10:20 am".)
-    expect([cells[0], ...cells.slice(2, 8)]).toEqual([
+    expect([cells[0], ...cells.slice(2, 9)]).toEqual([
       '17003',
       'Customer 3',
       'buyer3@example.com',
+      'Online Store',
       'Paid',
       'Fulfilled',
       '4',
@@ -195,8 +201,7 @@ describe('OrdersPage', () => {
     ])
     expect(paid.getByRole('button', { name: 'View order 17003' })).toBeInTheDocument()
 
-    // Nothing else of the order is in the table: no source, products.
-    expect(paid.queryByText('Online store')).toBeNull()
+    // Nothing else of the order is in the table: no products.
     expect(paid.queryByText(/Pizza Box/)).toBeNull()
     // #5 is pending and on hold; #4 is partly fulfilled.
     expect(within(row('17005')).getByText('Pending')).toBeInTheDocument()
@@ -784,6 +789,7 @@ describe('OrdersPage', () => {
         'Created date',
         'Customer name',
         'Email',
+        'Channel',
         'Payment status',
         'Fulfillment status',
         'Items',
@@ -803,6 +809,7 @@ describe('OrdersPage', () => {
         'Created date',
         'Customer name',
         'Email',
+        'Channel',
         'Payment status',
         'Fulfillment status',
         'Items',
@@ -812,7 +819,6 @@ describe('OrdersPage', () => {
       }
       for (const name of [
         'Store',
-        'Channel',
         'Payment method',
         'Tags',
         'Products',
@@ -847,6 +853,7 @@ describe('OrdersPage', () => {
         'Created date',
         'Customer name',
         'Email',
+        'Channel',
         'Payment status',
         'Fulfillment status',
         'Total price',
@@ -877,6 +884,7 @@ describe('OrdersPage', () => {
         'Created date',
         'Customer name',
         'Email',
+        'Channel',
         'Payment status',
         'Total price',
         'Fulfillment status',

@@ -9,6 +9,7 @@ import {
   ListChecksIcon,
   SearchIcon,
   SlidersIcon,
+  StoreIcon,
   TagIcon,
   XIcon,
 } from '../../../components/ui/icons.tsx'
@@ -26,6 +27,7 @@ import {
   type OrderSort,
 } from '../../../lib/api/endpoints.ts'
 import { mergeTags, useStoreTags } from '../../products/index.ts'
+import { useOrderChannels } from '../hooks/useOrderChannels.ts'
 import { useOrderFulfillmentCounts } from '../hooks/useOrderFulfillmentCounts.ts'
 import { humanize } from '../utils/format.ts'
 
@@ -111,6 +113,26 @@ export function OrdersToolbar({
         count === null ? tab.label : `${tab.label} (${count.toLocaleString('en-GB')})`,
     }
   })
+
+  // The channels come from the channels API, each with its number of orders; asked for once the
+  // grid is open. A chosen channel the new dates or store don't list stays in the box.
+  const { channels, failed: channelsFailed } = useOrderChannels(filters, filtersOpen)
+  const channelOptions: SelectOption[] = [
+    { value: '', label: 'All Channels' },
+    ...channels.map((item) => {
+      const name = item.channel || item.source
+      return {
+        value: item.source,
+        label:
+          typeof item.orders === 'number'
+            ? `${name} (${item.orders.toLocaleString('en-GB')})`
+            : name,
+      }
+    }),
+  ]
+  if (filters.source && !channels.some((item) => item.source === filters.source)) {
+    channelOptions.push({ value: filters.source, label: filters.source })
+  }
 
   // The Tag dropdown lists every tag the store has, from the tags API — for the chosen store, or
   // every store with "All shops" — merged with the tags seen on the orders loaded so far, and has
@@ -215,6 +237,11 @@ export function OrdersToolbar({
           }`}
         >
           <div className="-m-1 overflow-hidden p-1">
+            {filtersOpen && channelsFailed && (
+              <p role="alert" className="text-danger m-0 mb-2 text-[0.75rem]">
+                Couldn&apos;t load the channels. The other filters still work.
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
               <SelectField
                 compact
@@ -226,6 +253,15 @@ export function OrdersToolbar({
                 onChange={(fulfillment) =>
                   onChange({ fulfillment: fulfillment as OrderFulfillmentStatus | '' })
                 }
+              />
+              <SelectField
+                compact
+                id="filter-channel"
+                label="Channel"
+                icon={StoreIcon}
+                value={filters.source}
+                options={channelOptions}
+                onChange={(source) => onChange({ source })}
               />
               <SelectField
                 compact

@@ -44,25 +44,6 @@ export function orderStatus(
     : { label: 'Open', tone: 'warning' }
 }
 
-/** What the order's channel is called: the API's `source_name` made readable. */
-export function sourceLabel(source: string | null | undefined): string {
-  if (!source) return ''
-  switch (source.toLowerCase()) {
-    case 'web':
-      return 'Online store'
-    case 'pos':
-      return 'Point of sale'
-    case 'shopify':
-      return 'Shopify'
-    case 'draft_order':
-    case 'shopify_draft_order':
-      return 'Draft order'
-    default:
-      // An app's id (e.g. "4974139") has no name the CRM could show.
-      return /^\d+$/.test(source) ? `App ${source}` : humanize(source)
-  }
-}
-
 /** The order number as the page shows it: `order_number` (17516), not the name ("#17516"). */
 export function orderLabel(order: Pick<OrderListItem, 'order_number' | 'name'>): string {
   return order.order_number != null

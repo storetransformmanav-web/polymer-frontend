@@ -10,7 +10,6 @@ import {
   formatAddressLines,
   recordFields,
   orderCustomer,
-  sourceLabel,
 } from './format.ts'
 
 const NO_CUSTOMER = {
@@ -52,22 +51,6 @@ describe('status tones', () => {
     expect(financialTone('SOMETHING_NEW')).toBe('neutral')
     expect(fulfillmentTone(null)).toBe('neutral')
     expect(financialTone(undefined)).toBe('neutral')
-  })
-})
-
-describe('sourceLabel', () => {
-  it('names the channels', () => {
-    expect(sourceLabel('web')).toBe('Online store')
-    expect(sourceLabel('pos')).toBe('Point of sale')
-    expect(sourceLabel('shopify')).toBe('Shopify')
-    expect(sourceLabel('draft_order')).toBe('Draft order')
-    expect(sourceLabel('shopify_draft_order')).toBe('Draft order')
-  })
-
-  it('shows an app’s numeric id as "App <id>", and anything else readable', () => {
-    expect(sourceLabel('4974139')).toBe('App 4974139')
-    expect(sourceLabel('instagram')).toBe('Instagram')
-    expect(sourceLabel(null)).toBe('')
   })
 })
 

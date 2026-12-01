@@ -6,7 +6,8 @@ import {
   shownOrderColumns,
 } from '../utils/columns.ts'
 
-const STORAGE_KEY = 'polymer-crm:order-columns'
+// `:v2`: Channel joined the default columns, so an older saved choice is not kept.
+const STORAGE_KEY = 'polymer-crm:order-columns:v2'
 
 /**
  * Which columns the orders table shows, and in what order — chosen in the Columns menu and

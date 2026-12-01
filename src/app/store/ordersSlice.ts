@@ -14,7 +14,6 @@ import {
   type OrderListParams,
   type OrderListResponse,
   type OrderSort,
-  type OrderSource,
 } from '../../lib/api/endpoints.ts'
 import { RANGE_PRESETS } from '../../components/ui/dateRange.ts'
 import { sessionCleared } from './authSlice.ts'
@@ -39,7 +38,8 @@ export interface OrderFilters {
   financial: OrderFinancialStatusFilter | ''
   /** The tab strip: '' = every order. */
   fulfillment: OrderFulfillmentStatus | ''
-  source: OrderSource | ''
+  /** The sales channel: a `source` from `GET /orders/channels` ('' = all). */
+  source: string
   /** Payment gateway, e.g. shopify_payments. */
   gateway: string
   tag: string

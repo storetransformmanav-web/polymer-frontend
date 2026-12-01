@@ -194,6 +194,8 @@ export const ENDPOINTS = {
     detail: (ref: string) => `/orders/${encodeURIComponent(ref)}`,
     /** `GET` the orders as a Shopify-format CSV file (no paging: one call returns every match). */
     export: '/orders/export',
+    /** `GET` the sales channels with their order counts (`from`, `to`, `shop`). */
+    channels: '/orders/channels',
     /** `GET` the figures for the cards above the list (`summary.cards`, `statuses`, `channels`), for the same filters as the list. */
     summary: '/orders/summary',
     /** `GET` the order's returns (`refresh=true` re-reads Shopify first); `POST` creates a return. */
@@ -1374,7 +1376,6 @@ export const ORDER_FULFILLMENT_STATUSES = [
   'FULFILLED',
   'ON_HOLD',
 ] as const
-export const ORDER_SOURCES = ['web', 'pos', 'shopify', 'draft_order'] as const
 export const ORDER_SORTS = [
   'created_at',
   'updated_at',
@@ -1387,7 +1388,6 @@ export type OrderFinancialStatus = (typeof ORDER_FINANCIAL_STATUSES)[number]
 export type OrderFinancialStatusFilter =
   OrderFinancialStatus | 'REFUNDED,PARTIALLY_REFUNDED'
 export type OrderFulfillmentStatus = (typeof ORDER_FULFILLMENT_STATUSES)[number]
-export type OrderSource = (typeof ORDER_SOURCES)[number]
 export type OrderSort = (typeof ORDER_SORTS)[number]
 
 const orderListItemSchema = z.object({
@@ -1432,6 +1432,8 @@ const orderListItemSchema = z.object({
   label_status: z.string().nullish(),
   payment_gateway_names: z.array(z.string()).default([]),
   source_name: z.string().nullish(),
+  /** The sales channel's name ("SparkLayer Wholesale"), as the backend words it. */
+  channel: z.string().nullish(),
   tags: z.array(z.string()).default([]),
   items_count: z.number().default(0),
   line_items_preview: z.array(z.string()).default([]),
@@ -1753,6 +1755,25 @@ export type OrderSummaryParams = Omit<
   'sort' | 'order' | 'page' | 'page_size'
 >
 
+// --- Sales channels (GET /orders/channels) --------------------------------------
+
+const orderChannelsResponseSchema = z.object({
+  channels: z.array(
+    z.object({
+      /** What the list's `source` filter takes ("web", "4974139"). */
+      source: z.string(),
+      channel: z.string().nullish(),
+      orders: z.number().nullish(),
+      last_order_at: z.string().nullish(),
+    }),
+  ),
+})
+
+export type OrderChannel = z.infer<typeof orderChannelsResponseSchema>['channels'][number]
+
+/** Query parameters of `GET /orders/channels`: the same dates and store as the list's. */
+export type OrderChannelParams = Pick<OrderListParams, 'from' | 'to' | 'shop'>
+
 /** Query parameters accepted by `GET /orders` (all optional). */
 export interface OrderListParams {
   /** Order number (#1001 or 1001), customer name, email, SKU or product title (≤ 200). */
@@ -1765,7 +1786,8 @@ export interface OrderListParams {
   tag?: string
   /** Payment gateway, e.g. shopify_payments, paypal. */
   gateway?: string
-  source?: OrderSource
+  /** Sales channel: a `source` of `GET /orders/channels`; comma-separated = any of them (<= 400). */
+  source?: string
   /** ISO date-times: orders created from / up to. */
   from?: string
   to?: string
@@ -4399,6 +4421,12 @@ export const api = {
     async summary(params: OrderSummaryParams): Promise<OrderSummary> {
       const data = await apiClient.get(ENDPOINTS.orders.summary, { params })
       return readOrderSummary(data)
+    },
+
+    /** The sales channels of the orders in these dates and store, for the Channel filter. */
+    async channels(params: OrderChannelParams): Promise<OrderChannel[]> {
+      const data = await apiClient.get(ENDPOINTS.orders.channels, { params })
+      return orderChannelsResponseSchema.parse(data).channels
     },
 
     /** One page of orders, filtered/sorted server-side. Needs a signed-in session. */

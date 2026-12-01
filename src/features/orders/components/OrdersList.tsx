@@ -24,7 +24,6 @@ import {
   humanize,
   orderCustomer,
   orderLabel,
-  sourceLabel,
 } from '../utils/format.ts'
 
 const TH_BASE =
@@ -188,7 +187,8 @@ function ColumnCell({
     case 'store':
       return <TextCell value={order.shop?.name?.trim() ?? ''} />
     case 'channel':
-      return <TextCell value={sourceLabel(order.source_name)} />
+      // The backend's name for the channel; its raw source only when it sends no name.
+      return <TextCell value={order.channel || order.source_name || ''} />
     case 'payment_method':
       return <TextCell value={order.payment_gateway_names.map(humanize).join(', ')} />
     case 'tags':
