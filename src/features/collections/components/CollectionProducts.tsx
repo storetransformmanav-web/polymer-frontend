@@ -161,17 +161,15 @@ export function CollectionProducts({
     }
   }
 
+  // Why dragging is off, or that a move is being saved (null: nothing to say).
   const note = !canManage
     ? null
     : details.isMoving
-      ? { warn: false, text: 'Saving the new order…' }
-      : !details.inCollectionOrder
-        ? {
-            warn: false,
-            text: 'To drag, clear the search and sort by Collection order, ascending.',
-          }
-        : collection.sort_order !== 'MANUAL'
-          ? { warn: true, text: 'Dragging switches this collection to Manual order.' }
+      ? 'Saving the new order…'
+      : collection.sort_order?.toUpperCase() !== 'MANUAL'
+        ? 'To drag and drop, set Product order to Manually.'
+        : !details.inCollectionOrder
+          ? 'To drag, clear the search and sort by Collection order, ascending.'
           : null
 
   return (
@@ -326,12 +324,8 @@ export function CollectionProducts({
       )}
 
       {note && (
-        <p
-          className={`border-border m-0 border-t px-4 py-2.5 text-[0.8rem] sm:px-5 ${
-            note.warn ? 'bg-warning-bg text-text' : 'text-text-muted'
-          }`}
-        >
-          {note.text}
+        <p className="border-border text-text-muted m-0 border-t px-4 py-2.5 text-[0.8rem] sm:px-5">
+          {note}
         </p>
       )}
 

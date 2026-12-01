@@ -152,7 +152,7 @@ export const DEFAULT_PRODUCTS_STATE: CollectionProductsState = {
   sort: 'position',
   order: 'asc',
   page: 1,
-  pageSize: 20,
+  pageSize: 50,
 }
 
 const detailKey = (id: string) => [ROOT, 'detail', id] as const
@@ -166,12 +166,21 @@ export function useCollectionDetails(id: string, shop: string) {
   const [table, setTableState] = useState(DEFAULT_PRODUCTS_STATE)
   const details = useQuery({
     queryKey: [...detailKey(id), shop],
-    queryFn: () => api.collections.detail(id, shop ? { shop } : {}),
+    queryFn: () =>
+      api.collections.detail(id, {
+        page: 1,
+        page_size: DEFAULT_PRODUCTS_STATE.pageSize,
+        ...(shop ? { shop } : {}),
+      }),
     staleTime: STALE_MS,
     enabled: id !== '',
   })
 
+  // The answer to a save or a refresh is a collection holding a page of the backend's own size:
+  // when that isn't the size on screen, the page is asked for with the products call instead.
+  const heldSize = details.data?.products_page?.page_size
   const isFirstPage =
+    (heldSize === undefined || heldSize === table.pageSize) &&
     table.page === 1 &&
     table.search.trim() === '' &&
     table.sort === DEFAULT_PRODUCTS_STATE.sort &&
@@ -235,6 +244,8 @@ export function useCollectionDetails(id: string, shop: string) {
     : null
   const page = isFirstPage ? fromDetails : (products.data ?? null)
 
+  // Products are only moved while the collection's saved product order is Manually.
+  const isManualOrder = collection?.sort_order?.toUpperCase() === 'MANUAL'
   // A row's place in the whole collection is only known when the page shows the collection's own
   // order, unsearched, and what is on screen really is the page asked for.
   const inCollectionOrder =
@@ -250,7 +261,8 @@ export function useCollectionDetails(id: string, shop: string) {
    */
   async function moveProduct(from: number, to: number): Promise<string | null> {
     const items = page?.items ?? []
-    if (!page || !inCollectionOrder || !pageIsCurrent || moving.current) return null
+    if (!page || !isManualOrder || !inCollectionOrder || !pageIsCurrent) return null
+    if (moving.current) return null
     if (from === to || !items[from] || !items[to]) return null
     moving.current = true
     const shown = page.page
@@ -320,7 +332,7 @@ export function useCollectionDetails(id: string, shop: string) {
   return {
     // Stays on while a move saves (the handle keeps the keyboard); `moveProduct` ignores
     // another drop until the answer is in.
-    canDrag: inCollectionOrder && pageIsCurrent && !reread.isPending,
+    canDrag: isManualOrder && inCollectionOrder && pageIsCurrent && !reread.isPending,
     inCollectionOrder,
     isMoving: move.isPending,
     moveProduct,

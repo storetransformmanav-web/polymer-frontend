@@ -4872,8 +4872,9 @@ export const api = {
 
     /**
      * Moves products in the collection's order, in Shopify and the CRM (≤ 250 moves, applied in
-     * the order sent); a collection that isn't Manual is switched to it. Answers the collection
-     * with the asked page in its new order. Never retried.
+     * the order sent). Only a Manual collection is reordered: `switch_to_manual: false` makes the
+     * backend refuse any other (409) instead of switching it. Answers the collection with the
+     * asked page in its new order. Never retried.
      */
     async reorder(
       id: string,
@@ -4882,7 +4883,7 @@ export const api = {
     ): Promise<CollectionCreateResult> {
       const data = await apiClient.post(
         ENDPOINTS.collections.reorder(id),
-        { moves },
+        { moves, switch_to_manual: false },
         { params },
       )
       const parsed = collectionWriteResponseSchema.parse(data)

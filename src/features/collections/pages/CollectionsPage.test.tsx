@@ -113,7 +113,10 @@ describe('CollectionsPage — a product opened from a collection', () => {
     renderPage('/collections/summer-picks')
 
     await waitFor(() =>
-      expect(api.collections.detail).toHaveBeenCalledWith('summer-picks', {}),
+      expect(api.collections.detail).toHaveBeenCalledWith('summer-picks', {
+        page: 1,
+        page_size: 50,
+      }),
     )
     expect(screen.queryByRole('heading', { name: /Product page/ })).toBeNull()
   })
