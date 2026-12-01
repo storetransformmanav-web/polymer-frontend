@@ -191,7 +191,10 @@ export function SortOrderValue({
   canEdit,
   onSave,
   collectionTitle,
+  className = 'w-56',
 }: {
+  /** The dropdown's width. */
+  className?: string
   value: string
   sortOrders: readonly string[]
   canEdit: boolean
@@ -212,7 +215,7 @@ export function SortOrderValue({
 
   return (
     <>
-      <span className="block w-56 max-w-full">
+      <span className={`block max-w-full ${className}`}>
         <SelectField
           compact
           hideLabel

@@ -19,6 +19,8 @@ import {
   type IconProps,
   ImageIcon,
   LayersIcon,
+  RefreshIcon,
+  SpinnerIcon,
   ListChecksIcon,
   ProductsIcon,
   UploadIcon,
@@ -63,7 +65,7 @@ import {
   type SaveCollection,
 } from './CollectionInlineEdits.tsx'
 import { CollectionImage, Message, TypeBadge } from './CollectionParts.tsx'
-import { CollectionProducts } from './CollectionProducts.tsx'
+import { CollectionProducts, type PageNotice } from './CollectionProducts.tsx'
 
 type TabId = 'overview' | 'products'
 
@@ -71,6 +73,9 @@ const TABS: { id: TabId; label: string; icon: ComponentType<IconProps> }[] = [
   { id: 'overview', label: 'Overview', icon: GridIcon },
   { id: 'products', label: 'Products', icon: ProductsIcon },
 ]
+
+const HEADER_BUTTON =
+  'border-border bg-bg text-text-muted inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 
 interface CollectionDetailsViewProps {
   id: string
@@ -102,7 +107,7 @@ export function CollectionDetailsView({
   const collection = details.collection
   const { canManage } = useAccess('products')
   const [tab, setTab] = useState<TabId>('overview')
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<PageNotice | null>(null)
   const [deleting, setDeleting] = useState(false)
   const ref = collection?.id ?? id
   const writeShop = collection?.shop?.key ?? shop
@@ -151,7 +156,17 @@ export function CollectionDetailsView({
   async function send(body: CollectionUpdateBody) {
     setNotice(null)
     const result = await update(body)
-    setNotice(result.message)
+    setNotice({ tone: 'success', text: result.message })
+  }
+
+  /** Reads the collection and its product order from Shopify again (Shopify is not changed). */
+  async function refresh() {
+    setNotice(null)
+    try {
+      setNotice({ tone: 'success', text: await details.refreshFromShopify() })
+    } catch (error) {
+      setNotice({ tone: 'error', text: toUserMessage(error) })
+    }
   }
 
   // The visible words are for the eye; `HeaderChip` already gives a screen reader its label.
@@ -214,15 +229,34 @@ export function CollectionDetailsView({
         chips={facts}
         actions={
           canManage ? (
-            <button
-              type="button"
-              onClick={() => setDeleting(true)}
-              title="Delete this collection"
-              className="border-border bg-bg text-text-muted hover:text-danger hover:border-danger inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[0.82rem] font-semibold transition-colors"
-            >
-              <TrashIcon width={15} height={15} />
-              Delete
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => void refresh()}
+                disabled={details.isRefreshing || details.isMoving}
+                aria-label={details.isRefreshing ? 'Refreshing…' : 'Refresh from Shopify'}
+                title="Read the collection and its product order from Shopify again"
+                className={`${HEADER_BUTTON} hover:text-accent hover:border-accent`}
+              >
+                {details.isRefreshing ? (
+                  <SpinnerIcon width={15} height={15} className="animate-spin" />
+                ) : (
+                  <RefreshIcon width={15} height={15} />
+                )}
+                <span className="hidden md:inline">
+                  {details.isRefreshing ? 'Refreshing…' : 'Refresh from Shopify'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleting(true)}
+                title="Delete this collection"
+                className={`${HEADER_BUTTON} hover:text-danger hover:border-danger`}
+              >
+                <TrashIcon width={15} height={15} />
+                Delete
+              </button>
+            </>
           ) : null
         }
         onBack={onBack}
@@ -268,7 +302,7 @@ export function CollectionDetailsView({
         aria-labelledby={`collection-tab-${tab}`}
         className="flex flex-col gap-3 px-4 py-3 sm:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
       >
-        {notice && <FormMessage tone="success">{notice}</FormMessage>}
+        {notice && <FormMessage tone={notice.tone}>{notice.text}</FormMessage>}
 
         {tab === 'overview' ? (
           <Overview
@@ -278,29 +312,24 @@ export function CollectionDetailsView({
             onSave={send}
           />
         ) : (
-          <>
-            {/* The order the collection's products are listed in belongs with the products. */}
-            <dl className="border-border bg-bg m-0 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-2.5">
-              <dt className="text-text-muted text-[0.68rem] font-bold tracking-wide uppercase">
-                Product order
-              </dt>
-              <dd className="m-0 text-[0.85rem] font-medium">
-                <SortOrderValue
-                  value={collection.sort_order ?? ''}
-                  sortOrders={rules.options?.sort_orders ?? []}
-                  canEdit={canManage}
-                  onSave={send}
-                  collectionTitle={collection.title}
-                />
-              </dd>
-            </dl>
-            <CollectionProducts
-              collection={collection}
-              details={details}
-              canManage={canManage}
-              onSave={send}
-            />
-          </>
+          <CollectionProducts
+            collection={collection}
+            details={details}
+            canManage={canManage}
+            onSave={send}
+            onNotice={setNotice}
+            // The order the collection's products are listed in belongs with the products.
+            productOrder={
+              <SortOrderValue
+                className="w-40"
+                value={collection.sort_order ?? ''}
+                sortOrders={rules.options?.sort_orders ?? []}
+                canEdit={canManage}
+                onSave={send}
+                collectionTitle={collection.title}
+              />
+            }
+          />
         )}
       </div>
 

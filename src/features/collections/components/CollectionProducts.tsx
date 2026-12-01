@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { DETAIL_CARD } from '../../../components/ui/DetailSection.tsx'
@@ -6,12 +6,9 @@ import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HighlightQuery, Highlight } from '../../../components/ui/Highlight.tsx'
 import {
   AlertTriangleIcon,
-  ArrowUpDownIcon,
   EyeIcon,
   GridIcon,
   ListIcon,
-  RefreshIcon,
-  SpinnerIcon,
   PlusIcon,
   ProductsIcon,
   SearchIcon,
@@ -73,6 +70,13 @@ const VIEWS = [
   { id: 'list', label: 'List view', icon: ListIcon },
 ] as const
 
+const TOOL_BUTTON =
+  'inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.76rem] font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50'
+const TOOL_SECONDARY = `${TOOL_BUTTON} border-border bg-bg text-text hover:border-accent`
+const TOOL_PRIMARY = `${TOOL_BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`
+/** A thin rule between the toolbar's groups (only where they sit in one row). */
+const DIVIDER = 'bg-border-strong hidden h-5 w-px shrink-0 lg:block'
+
 const TH =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-2.5 align-middle text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase'
 const TD = 'px-3 py-2 align-middle whitespace-nowrap'
@@ -87,6 +91,9 @@ function priceOf(product: CollectionProduct, currency: string | null | undefined
   const max = formatPrice(product.price_max, currency)
   return max !== '—' && max !== min ? `${min} – ${max}` : min
 }
+
+/** A message at the top of the collection's page. */
+export type PageNotice = { tone: 'success' | 'error'; text: string }
 
 type Details = ReturnType<typeof useCollectionDetails>
 
@@ -103,11 +110,17 @@ export function CollectionProducts({
   collection,
   details,
   canManage,
+  productOrder,
+  onNotice,
   onSave,
 }: {
   collection: CollectionDetail
   details: Details
   canManage: boolean
+  /** The collection's saved product order (its dropdown), shown after Sort by and Order. */
+  productOrder?: ReactNode
+  /** What a move ended with, for the page to show (null clears it). */
+  onNotice?: (notice: PageNotice | null) => void
   /** Sends `products_add` / `products_remove`; resolves with the backend's message. */
   onSave: (change: {
     products_add?: string[]
@@ -132,23 +145,19 @@ export function CollectionProducts({
   const inCollection = new Set(details.products.map((product) => product.id))
   const shop = collection.shop?.key ?? ''
   const [view, setView] = useProductsView()
-  const [outcome, setOutcome] = useState<{
-    tone: 'success' | 'error'
-    text: string
-  } | null>(null)
   const dragging = canManage && Boolean(details.canDrag)
   const drag = useDragOrder(dragging, (from, to) => {
-    setOutcome(null)
-    void run(details.moveProduct(from, to))
+    onNotice?.(null)
+    void save(details.moveProduct(from, to))
   })
 
-  /** Shows what a move or a refresh ended with (the backend's own message). */
-  async function run(action: Promise<string | null>) {
+  /** Shows what a move ended with (the backend's own message). */
+  async function save(move: Promise<string | null>) {
     try {
-      const message = await action
-      if (message) setOutcome({ tone: 'success', text: message })
+      const message = await move
+      if (message) onNotice?.({ tone: 'success', text: message })
     } catch (error) {
-      setOutcome({ tone: 'error', text: toUserMessage(error) })
+      onNotice?.({ tone: 'error', text: toUserMessage(error) })
     }
   }
 
@@ -170,55 +179,17 @@ export function CollectionProducts({
       className={`${DETAIL_CARD} flex flex-col overflow-hidden`}
       aria-label="Products"
     >
-      <div className="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:flex-wrap lg:items-end">
-        <label className="border-border bg-surface focus-within:border-accent flex h-10 min-w-0 items-center gap-2 rounded-lg border px-3 lg:min-w-[16rem] lg:flex-1">
-          <SearchIcon width={16} height={16} className="text-text-muted shrink-0" />
-          <span className="sr-only">Search the collection’s products</span>
-          <input
-            type="search"
-            value={search}
-            maxLength={200}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by product title or SKU…"
-            className="text-text placeholder:text-text-muted min-w-0 flex-1 border-none bg-transparent text-[0.85rem] outline-none [&::-webkit-search-cancel-button]:hidden"
-          />
-          {search && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setSearch('')}
-              className="text-text-muted hover:text-text cursor-pointer border-none bg-transparent p-0.5"
-            >
-              <XIcon width={14} height={14} />
-            </button>
-          )}
-        </label>
-        <div className="grid grid-cols-2 gap-3 sm:w-[24rem]">
-          <SelectField
-            compact
-            id="collection-products-sort"
-            label="Sort by"
-            icon={ArrowUpDownIcon}
-            value={table.sort}
-            options={SORT_OPTIONS}
-            onChange={(sort) => details.setTable({ sort: sort as CollectionProductSort })}
-          />
-          <SelectField
-            compact
-            id="collection-products-order"
-            label="Order"
-            icon={ArrowUpDownIcon}
-            value={table.order}
-            options={ORDER_OPTIONS}
-            onChange={(order) =>
-              details.setTable({ order: order as CollectionProductsState['order'] })
-            }
-          />
-        </div>
+      {/* One toolbar: the view, this table's search and sorting, then the store's product order.
+          One row on a desktop, wrapping when narrower. */}
+      <div
+        role="toolbar"
+        aria-label="Collection products"
+        className="bg-accent-tint/40 flex flex-wrap items-center gap-2 px-3 py-2"
+      >
         <div
           role="tablist"
           aria-label="Product view"
-          className="border-border flex h-10 shrink-0 self-start overflow-hidden rounded-lg border lg:self-auto"
+          className="border-border flex h-8 shrink-0 overflow-hidden rounded-lg border"
         >
           {VIEWS.map((item) => (
             <button
@@ -229,39 +200,79 @@ export function CollectionProducts({
               aria-label={item.label}
               title={item.label}
               onClick={() => setView(item.id)}
-              className={`inline-flex w-11 cursor-pointer items-center justify-center border-none transition-colors ${
+              className={`inline-flex w-9 cursor-pointer items-center justify-center border-none transition-colors ${
                 view === item.id
                   ? 'bg-accent text-accent-contrast'
                   : 'bg-bg text-text-muted hover:text-text'
               }`}
             >
-              <item.icon width={17} height={17} />
+              <item.icon width={15} height={15} />
             </button>
           ))}
         </div>
-        {canManage && (
-          <button
-            type="button"
-            className={SECONDARY_BUTTON}
-            disabled={details.isRefreshing || details.isMoving}
-            title="Read the collection and its order from Shopify again"
-            onClick={() => {
-              setOutcome(null)
-              void run(details.refreshFromShopify())
-            }}
-          >
-            {details.isRefreshing ? (
-              <SpinnerIcon width={16} height={16} className="animate-spin" />
-            ) : (
-              <RefreshIcon width={16} height={16} />
-            )}
-            {details.isRefreshing ? 'Refreshing…' : 'Refresh from Shopify'}
-          </button>
+        <span aria-hidden="true" className={DIVIDER} />
+        <label className="border-border bg-bg focus-within:border-accent flex h-8 min-w-0 flex-1 basis-40 items-center gap-2 rounded-lg border px-2.5">
+          <SearchIcon width={14} height={14} className="text-text-muted shrink-0" />
+          <span className="sr-only">Search the collection’s products</span>
+          <input
+            type="search"
+            value={search}
+            maxLength={200}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by product title or SKU..."
+            className="text-text placeholder:text-text-muted min-w-0 flex-1 border-none bg-transparent text-[0.76rem] font-medium text-ellipsis outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearch('')}
+              className="text-text-muted hover:text-text inline-flex cursor-pointer border-none bg-transparent p-0.5"
+            >
+              <XIcon width={13} height={13} />
+            </button>
+          )}
+        </label>
+        <span aria-hidden="true" className={DIVIDER} />
+        <div className="w-36 max-w-full" title="Sort by">
+          <SelectField
+            compact
+            hideLabel
+            id="collection-products-sort"
+            label="Sort by"
+            value={table.sort}
+            options={SORT_OPTIONS}
+            onChange={(sort) => details.setTable({ sort: sort as CollectionProductSort })}
+          />
+        </div>
+        <div className="w-29 max-w-full" title="Order">
+          <SelectField
+            compact
+            hideLabel
+            id="collection-products-order"
+            label="Order"
+            value={table.order}
+            options={ORDER_OPTIONS}
+            onChange={(order) =>
+              details.setTable({ order: order as CollectionProductsState['order'] })
+            }
+          />
+        </div>
+        {productOrder && (
+          <>
+            <span aria-hidden="true" className={DIVIDER} />
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="text-text text-[0.76rem] font-semibold whitespace-nowrap">
+                Product order
+              </span>
+              <span className="text-[0.76rem] font-medium">{productOrder}</span>
+            </div>
+          </>
         )}
         {editable && (
           <button
             type="button"
-            className={adding ? SECONDARY_BUTTON : PRIMARY_BUTTON}
+            className={adding ? TOOL_SECONDARY : TOOL_PRIMARY}
             aria-expanded={adding}
             onClick={() => {
               setAdding(!adding)
@@ -269,9 +280,9 @@ export function CollectionProducts({
             }}
           >
             {adding ? (
-              <XIcon width={16} height={16} />
+              <XIcon width={14} height={14} />
             ) : (
-              <PlusIcon width={16} height={16} />
+              <PlusIcon width={14} height={14} />
             )}
             {adding ? 'Close' : 'Add products'}
           </button>
@@ -322,11 +333,6 @@ export function CollectionProducts({
         >
           {note.text}
         </p>
-      )}
-      {outcome && (
-        <div className="border-border border-t px-4 py-2.5 sm:px-5">
-          <FormMessage tone={outcome.tone}>{outcome.text}</FormMessage>
-        </div>
       )}
 
       <div className="border-border relative overflow-auto border-t">
