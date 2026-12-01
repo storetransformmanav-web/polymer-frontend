@@ -6,6 +6,7 @@ import { CalendarIcon, PlusIcon, SpinnerIcon } from '../../../components/ui/icon
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import type { HrHolidaySaved } from '../../../lib/api/endpoints.ts'
 import { useAddHoliday } from '../hooks/useHrSettingsWrites.ts'
+import { openPicker } from '../utils/openPicker.ts'
 
 const BUTTON =
   'inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3.5 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
@@ -91,6 +92,7 @@ export function AddHolidayDialog({
           <input
             data-autofocus
             type="date"
+            onClick={(event) => openPicker(event.currentTarget)}
             required
             value={date}
             disabled={add.isPending}

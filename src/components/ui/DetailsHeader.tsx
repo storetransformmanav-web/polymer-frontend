@@ -103,7 +103,8 @@ interface DetailsHeaderProps {
   chips?: ReactNode
   /** The page's own buttons, before Back to list. */
   actions?: ReactNode
-  onBack: () => void
+  /** Left out for a page with nowhere to go back to: no back button is drawn. */
+  onBack?: () => void
   backLabel?: string
   /** Replaces the header's own padding / edge, for a page whose card is laid out differently. */
   className?: string
@@ -147,7 +148,7 @@ export function DetailsHeader({
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {actions}
-          <HeaderBackButton onClick={onBack} label={backLabel} />
+          {onBack && <HeaderBackButton onClick={onBack} label={backLabel} />}
         </div>
       </div>
     </header>

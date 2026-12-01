@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAppSelector } from '../../../app/store/hooks.ts'
+import { DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
 import { CalendarIcon } from '../../../components/ui/icons.tsx'
@@ -29,14 +30,18 @@ interface EmployeeTab {
 }
 
 /**
- * HRMS → Attendance. The list is the month's grid (`GET /hr/attendance/monthly`): one row per
- * member, one column per day up to today and the total hours; someone without the permission gets
- * only their own row. A member's name opens their days (`GET /hr/attendance?employee=`) in this same
+ * HRMS → Attendance. **Who sees what is the backend's answer** (`scope` of
+ * `GET /hr/attendance/monthly` — no role names are listed here): someone who may see the team
+ * (Admin, HR) gets the month's grid — one row per member, one column per day up to today and the
+ * total hours; anyone whose answer says `own` gets **their own days as the whole page** (the daily
+ * list, with no grid, no tabs and no way to another person's). For the team, a member's name opens
+ * their days (`GET /hr/attendance?employee=`) in this same
  * page as a tab of its own (`/hrms/attendance/<user id>`); the grid stays mounted behind it, so
  * Back finds the month, filters and page as they were.
  */
 export function AttendancePage() {
   const role = useAppSelector((state) => state.auth.session?.user.role)
+  const userId = useAppSelector((state) => state.auth.session?.user.id)
   const attendance = useMonthlyAttendance()
   const { filters, data } = attendance
   const rows = data?.items ?? []
@@ -87,6 +92,34 @@ export function AttendancePage() {
     const neighbour = tabs[index + 1] ?? tabs[index - 1]
     setTabs((current) => current.filter((tab) => tab.id !== id))
     if (id === activeId) navigate(neighbour ? employeePath(neighbour.id) : LIST_PATH)
+  }
+
+  // Until the first answer says who may see what, neither page is drawn (so an own-only user
+  // never sees the team page, and no one else's days are asked for from a typed address).
+  if (!data && attendance.isPending) {
+    return (
+      <div role="status" aria-label="Loading attendance">
+        <DetailSkeleton />
+      </div>
+    )
+  }
+
+  if (data && !isTeam) {
+    // Another employee's address leads back to their own page.
+    if (activeId) return <Navigate to={LIST_PATH} replace />
+    const own = rows[0]?.employee ?? null
+    const ownId = employeeKey(own) || userId || ''
+    return (
+      <div className={SCROLL_VIEW}>
+        <AttendanceDetailsView
+          key={ownId}
+          employeeId={ownId}
+          month={filters.month}
+          preview={own}
+          refreshInBar
+        />
+      </div>
+    )
   }
 
   return (

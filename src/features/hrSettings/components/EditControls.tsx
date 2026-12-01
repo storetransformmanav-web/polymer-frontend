@@ -2,6 +2,7 @@ import type { InputHTMLAttributes } from 'react'
 import { IconAction } from '../../../components/ui/IconAction.tsx'
 import { CheckIcon, PencilIcon, XIcon } from '../../../components/ui/icons.tsx'
 import { ROW_ACTION, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
+import { openPicker } from '../utils/openPicker.ts'
 
 /** A card's pencil, or — while it is edited — Save and Discard. */
 export function EditControls({
@@ -53,7 +54,10 @@ export function EditControls({
   )
 }
 
-/** A small text, number or time box with its problem under it. */
+/**
+ * A small text, number or time box with its problem under it. A click anywhere in a time or date
+ * box opens its picker.
+ */
 export function SettingInput({
   label,
   error,
@@ -69,6 +73,12 @@ export function SettingInput({
           error ? 'border-danger' : 'border-border-strong'
         } ${className}`}
         {...input}
+        onClick={(event) => {
+          input.onClick?.(event)
+          if (input.type === 'time' || input.type === 'date') {
+            openPicker(event.currentTarget)
+          }
+        }}
       />
       {error && (
         <span role="alert" className="text-danger text-left text-[11px] font-medium">

@@ -4,6 +4,7 @@ import {
   HeaderChip,
   HeaderTile,
 } from '../../../components/ui/DetailsHeader.tsx'
+import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import {
   CalendarIcon,
   TagIcon,
@@ -30,7 +31,10 @@ interface AttendanceDetailsViewProps {
   month: string
   /** The grid's row, to draw the header before the days arrive. */
   preview: AttendanceEmployee | null
-  onBack: () => void
+  /** Left out when this is the whole page (someone's own attendance): there is no list. */
+  onBack?: () => void
+  /** Puts the page's Refresh button in the top bar — for when this view is the whole page. */
+  refreshInBar?: boolean
 }
 
 /**
@@ -42,6 +46,7 @@ export function AttendanceDetailsView({
   month,
   preview,
   onBack,
+  refreshInBar = false,
 }: AttendanceDetailsViewProps) {
   const attendance = useEmployeeAttendance(employeeId, month)
   const columnChoice = useAttendanceColumns()
@@ -53,6 +58,9 @@ export function AttendanceDetailsView({
 
   return (
     <div className="flex flex-col gap-4 lg:min-h-full">
+      {refreshInBar && (
+        <HeaderRefresh refreshing={attendance.isFetching} onRefresh={attendance.retry} />
+      )}
       <article className="border-border bg-bg shrink-0 rounded-2xl border">
         <DetailsHeader
           visual={<HeaderTile>{employee?.initials || initials(name) || '?'}</HeaderTile>}
