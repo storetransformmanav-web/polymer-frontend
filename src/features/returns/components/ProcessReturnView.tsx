@@ -15,7 +15,17 @@ import {
 import { money, returnTitle, unprocessedUnits } from '../utils/format.ts'
 import { DisposeTable } from './DisposeTable.tsx'
 import { DeliveryRefundFields, RefundTargetFields } from './RefundOptions.tsx'
-import { ActionDialog, Figures, Panel, PRIMARY, SECONDARY, TextField } from './shared.tsx'
+import {
+  ActionDialog,
+  BackLink,
+  Columns,
+  Figures,
+  FromShopify,
+  MoreOptions,
+  Panel,
+  PRIMARY,
+  TextField,
+} from './shared.tsx'
 
 /**
  * **Restock and refund** — one Shopify call. The amount shown is Shopify's (a lower one may be
@@ -24,11 +34,14 @@ import { ActionDialog, Figures, Panel, PRIMARY, SECONDARY, TextField } from './s
  */
 export function ProcessReturnView({
   record,
+  paymentName,
   onCancel,
   onDone,
   onChanged,
 }: {
   record: ReturnRecord
+  /** How the order was paid, when the page knows it. */
+  paymentName?: string | null
   onCancel: () => void
   onDone: (message: string) => void
   onChanged?: () => void
@@ -63,67 +76,46 @@ export function ProcessReturnView({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] xl:items-start">
-      <Panel title={`${returnTitle(record)} · goods received`}>
-        {Object.keys(draft.lines).length === 0 ? (
-          <p className="text-text-muted m-0 text-[0.82rem]">
-            No items are left to process. Shopify works out what is still to be refunded.
-          </p>
-        ) : (
-          <DisposeTable
-            lines={lines}
-            drafts={draft.lines}
-            limitOf={unprocessedUnits}
-            shop={record.shopKey}
-            onChange={(next) => change({ lines: next })}
-          />
-        )}
-        <DeliveryRefundFields
-          choice={draft.delivery}
-          amount={draft.deliveryAmount}
-          onChoice={(delivery) => change({ delivery })}
-          onAmount={(deliveryAmount) => change({ deliveryAmount })}
-        />
-      </Panel>
+    <div className="flex flex-col gap-2.5">
+      <BackLink onClick={onCancel} />
+      <Columns>
+        <Panel title={`${returnTitle(record)} · goods received`}>
+          {Object.keys(draft.lines).length === 0 ? (
+            <p className="text-text-muted m-0 text-[0.84rem]">
+              No items are left to process. Shopify works out what is still to be
+              refunded.
+            </p>
+          ) : (
+            <DisposeTable
+              lines={lines}
+              drafts={draft.lines}
+              limitOf={unprocessedUnits}
+              shop={record.shopKey}
+              onChange={(next) => change({ lines: next })}
+            />
+          )}
+        </Panel>
 
-      <Panel title="Refund">
-        <Figures
-          calculation={calculation}
-          totalLabel="Refund"
-          currency={record.currency}
-          empty="Choose at least one unit to see Shopify’s figures."
-        />
-        <TextField
-          label="Refund a lower amount (£, optional)"
-          inputMode="decimal"
-          placeholder="Shopify’s figure"
-          maxLength={10}
-          value={draft.amount}
-          problem={override}
-          onChange={(value) => change({ amount: value })}
-        />
-        <RefundTargetFields
-          value={draft.refundTo}
-          onChange={(refundTo) => change({ refundTo })}
-        />
-        <TextField
-          label="Note (optional)"
-          maxLength={500}
-          value={draft.note}
-          onChange={(note) => change({ note })}
-        />
-        <CheckField
-          label="Send the customer Shopify’s refund email"
-          checked={draft.notify}
-          onChange={(notify) => change({ notify })}
-        />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={SECONDARY} onClick={onCancel}>
-            Cancel
-          </button>
+        <Panel title="Refund" badge={<FromShopify />}>
+          <Figures
+            calculation={calculation}
+            totalLabel="Refund"
+            currency={record.currency}
+            empty="Choose at least one unit to see Shopify’s figures."
+          />
+          <RefundTargetFields
+            value={draft.refundTo}
+            paymentName={paymentName}
+            onChange={(refundTo) => change({ refundTo })}
+          />
+          <CheckField
+            label="Send the customer Shopify’s refund email"
+            checked={draft.notify}
+            onChange={(notify) => change({ notify })}
+          />
           <button
             type="button"
-            className={PRIMARY}
+            className={`${PRIMARY} h-10 w-full`}
             disabled={!ready}
             onClick={() => {
               write.reset()
@@ -132,11 +124,35 @@ export function ProcessReturnView({
           >
             Restock and refund{ready ? amountText : ''}
           </button>
-        </div>
-        <p className="text-text-muted m-0 text-[0.76rem]">
-          One Shopify call restocks and refunds together.
-        </p>
-      </Panel>
+          <p className="text-text-muted m-0 text-[0.8rem]">
+            One Shopify call restocks and refunds together. The CRM then re-reads the
+            order, so the payment status, stock and timeline match Shopify.
+          </p>
+          <MoreOptions>
+            <DeliveryRefundFields
+              choice={draft.delivery}
+              amount={draft.deliveryAmount}
+              onChoice={(delivery) => change({ delivery })}
+              onAmount={(deliveryAmount) => change({ deliveryAmount })}
+            />
+            <TextField
+              label="Refund a lower amount (£, optional)"
+              inputMode="decimal"
+              placeholder="Shopify’s figure"
+              maxLength={10}
+              value={draft.amount}
+              problem={override}
+              onChange={(value) => change({ amount: value })}
+            />
+            <TextField
+              label="Note (optional)"
+              maxLength={500}
+              value={draft.note}
+              onChange={(note) => change({ note })}
+            />
+          </MoreOptions>
+        </Panel>
+      </Columns>
 
       {confirming && (
         <ActionDialog

@@ -1,4 +1,3 @@
-import { Badge } from '../../../components/ui/Badge.tsx'
 import { useAccess } from '../../../hooks/useAccess.ts'
 import type { ReturnRecord } from '../../../lib/api/returns.ts'
 import { safeUrl } from '../../../lib/safeUrl.ts'
@@ -9,13 +8,17 @@ import {
   refundState,
   restockState,
   returnTitle,
-  statusTone,
+  shortDay,
+  statusPillTone,
   when,
 } from '../utils/format.ts'
 import type { DialogAction } from './ReturnActionDialogs.tsx'
 import {
   CARD,
+  CARD_BODY,
+  CARD_HEAD,
   ItemName,
+  Pill,
   PRIMARY,
   ROW,
   ScrollTable,
@@ -71,21 +74,28 @@ export function ReturnCard({
     ({ action }) =>
       record.actions.includes(action) && (action === 'process' ? canRefund : canManage),
   )
-  const by = createdBy(record)
+  const by = createdBy(record, 'Polymer CRM')
   const created = [
-    record.createdAt ? `Created ${when(record.createdAt)}` : by ? 'Created' : '',
+    record.createdAt ? `Created ${shortDay(record.createdAt)}` : by ? 'Created' : '',
     by ? `by ${by}` : '',
   ]
     .filter(Boolean)
     .join(' ')
   const title = returnTitle(record)
+  const percents = [
+    ...new Set(
+      record.lines.flatMap((line) =>
+        line.restockingFeePercent === null ? [] : [line.restockingFeePercent],
+      ),
+    ),
+  ]
 
   return (
     <section aria-label={`Return ${title}`} className={CARD}>
-      <div className="border-border-strong bg-accent-tint/60 flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5">
-        <h3 className="m-0 font-mono text-[0.9rem] font-bold">{title}</h3>
-        <Badge tone={statusTone(record.status)}>{humanize(record.status)}</Badge>
-        {created && <span className="text-text-muted text-[0.78rem]">{created}</span>}
+      <div className={CARD_HEAD}>
+        <h3 className="m-0 font-mono text-[0.92rem] font-bold">{title}</h3>
+        <Pill tone={statusPillTone(record.status)}>{humanize(record.status)}</Pill>
+        {created && <span className="text-text-muted text-[0.82rem]">{created}</span>}
         {allowed.length > 0 && (
           <div className="ml-auto flex flex-wrap justify-end gap-2">
             {allowed.map((button) => (
@@ -102,7 +112,7 @@ export function ReturnCard({
         )}
       </div>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className={CARD_BODY}>
         {record.lines.length > 0 ? (
           <ScrollTable>
             <thead>
@@ -125,27 +135,26 @@ export function ReturnCard({
                         title={line.title}
                         variant={line.variantTitle}
                         sku={line.sku}
-                        image={line.imageUrl}
                       />
                     </td>
                     <td className={`${TD} text-right tabular-nums`}>{line.quantity}</td>
                     <td className={TD}>
                       {line.reason ? humanize(line.reason) : '—'}
                       {line.note && (
-                        <span className="text-text-muted block text-[0.74rem]">
+                        <span className="text-text-muted block text-[0.78rem]">
                           {line.note}
                         </span>
                       )}
                     </td>
                     <td className={TD}>
-                      <Badge tone={restock.tone}>{restock.label}</Badge>
+                      <Pill tone={restock.tone}>{restock.label}</Pill>
                     </td>
                     <td className={TD}>
-                      <Badge tone={refund.tone}>
+                      <Pill tone={refund.tone}>
                         {line.amount !== null
                           ? `${refund.label} · ${money(line.amount, record.currency)}`
                           : refund.label}
-                      </Badge>
+                      </Pill>
                     </td>
                   </tr>
                 )
@@ -153,49 +162,57 @@ export function ReturnCard({
             </tbody>
           </ScrollTable>
         ) : (
-          <p className="text-text-muted m-0 text-[0.82rem]">No items are listed.</p>
+          <p className="text-text-muted m-0 text-[0.84rem]">No items are listed.</p>
         )}
 
-        <div className="text-text-muted flex flex-col gap-1 text-[0.8rem]">
-          {record.labels.length === 0 ? (
-            <p className="m-0">Return label: none yet</p>
-          ) : (
-            record.labels.map((label, index) => (
-              <p key={index} className="m-0 flex flex-wrap gap-x-2 break-all">
-                <span>Return label:</span>
-                {label.labelUrl && (
-                  <ExternalLink url={label.labelUrl}>Open label</ExternalLink>
-                )}
-                {label.trackingNumber && (
-                  <ExternalLink url={label.trackingUrl}>
-                    {label.trackingNumber}
-                  </ExternalLink>
-                )}
-                {label.carrier && <span>{label.carrier}</span>}
-              </p>
-            ))
-          )}
-          {record.refunds.map((refund, index) => (
-            <p key={index} className="text-text m-0 font-semibold">
-              Refunded {money(refund.total, record.currency)}
-              {refund.createdAt && (
-                <span className="text-text-muted font-normal">
-                  {' '}
-                  on {when(refund.createdAt)}
+        {/* One line, as designed. A fee the answer doesn't give is a dash, never a zero. */}
+        <p className="text-text-muted m-0 text-[0.82rem] break-words">
+          Return label:{' '}
+          {record.labels.length === 0
+            ? 'none yet'
+            : record.labels.map((label, index) => (
+                <span key={index}>
+                  {index > 0 && ', '}
+                  {label.labelUrl && (
+                    <ExternalLink url={label.labelUrl}>Open label</ExternalLink>
+                  )}
+                  {label.labelUrl && label.trackingNumber && ' '}
+                  {label.trackingNumber && (
+                    <ExternalLink url={label.trackingUrl}>
+                      {label.trackingNumber}
+                    </ExternalLink>
+                  )}
+                  {label.carrier && ` (${label.carrier})`}
                 </span>
-              )}
-            </p>
-          ))}
-          {record.returnShippingFee !== null && (
-            <p className="m-0">
-              Return shipping fee: {money(record.returnShippingFee, record.currency)}
-            </p>
-          )}
-          {record.declineReason && (
-            <p className="m-0">Declined: {humanize(record.declineReason)}</p>
-          )}
-          {record.note && <p className="m-0 whitespace-pre-line">Note: {record.note}</p>}
-        </div>
+              ))}
+          {' · '}Return shipping fee:{' '}
+          {record.returnShippingFee === null
+            ? '—'
+            : money(record.returnShippingFee, record.currency)}
+          {' · '}Restocking fee:{' '}
+          {percents.length === 0 ? '—' : percents.map((value) => `${value}%`).join(', ')}
+        </p>
+        {(record.refunds.length > 0 || record.declineReason || record.note) && (
+          <div className="text-text-muted flex flex-col gap-1 text-[0.82rem]">
+            {record.refunds.map((refund, index) => (
+              <p key={index} className="text-text m-0 font-semibold">
+                Refunded {money(refund.total, record.currency)}
+                {refund.createdAt && (
+                  <span className="text-text-muted font-normal">
+                    {' '}
+                    on {when(refund.createdAt)}
+                  </span>
+                )}
+              </p>
+            ))}
+            {record.declineReason && (
+              <p className="m-0">Declined: {humanize(record.declineReason)}</p>
+            )}
+            {record.note && (
+              <p className="m-0 whitespace-pre-line">Note: {record.note}</p>
+            )}
+          </div>
+        )}
       </div>
     </section>
   )

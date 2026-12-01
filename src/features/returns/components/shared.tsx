@@ -2,15 +2,14 @@ import { useId, type ReactNode } from 'react'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import {
-  ImageIcon,
+  ArrowLeftIcon,
   InfoIcon,
   MinusIcon,
   PlusIcon,
   SpinnerIcon,
 } from '../../../components/ui/icons.tsx'
 import type { LiveCalculation } from '../hooks/useReturnQueries.ts'
-import { safeUrl } from '../../../lib/safeUrl.ts'
-import { money } from '../utils/format.ts'
+import { money, type PillTone } from '../utils/format.ts'
 
 const BUTTON =
   'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
@@ -22,78 +21,138 @@ export const INPUT =
   'border-border bg-bg text-text focus:border-accent focus:outline-accent-tint placeholder:text-text-muted/70 h-9 w-full min-w-0 rounded-lg border px-3 text-[0.84rem] font-medium transition-colors outline-none focus:outline-2 aria-[invalid=true]:border-danger disabled:opacity-60'
 
 export const TH =
-  'text-text border-border-strong bg-table-head border-b px-3 py-2 text-left text-[0.68rem] font-bold tracking-wide uppercase'
-export const TD = 'px-3 py-2 align-middle text-[0.8rem]'
-export const ROW = 'border-border border-b last:border-b-0'
+  'bg-accent-tint text-text-muted px-3 py-2.5 text-left text-[0.72rem] font-semibold tracking-[0.06em] whitespace-nowrap uppercase'
+export const TD = 'px-3 py-3 align-top text-[0.86rem]'
+export const ROW = 'border-border border-t'
 
-export const CARD = 'border-border-strong bg-bg flex min-w-0 flex-col rounded-2xl border'
+export const CARD = 'border-border bg-bg flex min-w-0 flex-col rounded-[10px] border'
+export const CARD_HEAD =
+  'border-border flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b px-4 py-3'
+export const CARD_BODY = 'flex flex-col gap-2.5 px-4 py-3.5'
 
-/** A card with a slim tinted title row. */
+/** The design's small blue tag on a figure or a list Shopify fills in. */
+export function FromShopify() {
+  return (
+    <span className="bg-info-bg text-info rounded px-1.5 py-px text-[0.68rem] font-semibold tracking-normal whitespace-nowrap normal-case">
+      from Shopify
+    </span>
+  )
+}
+
+const PILL_TONES: Record<PillTone, string> = {
+  default: 'bg-accent-tint text-accent',
+  success: 'bg-accent-tint text-accent',
+  warning: 'bg-warning-bg text-warning',
+  danger: 'bg-danger-bg text-danger',
+  neutral: 'bg-surface text-text-muted',
+  info: 'bg-info-bg text-info',
+}
+
+/** The design's status pill: a soft box, small spaced capitals. */
+export function Pill({ tone, children }: { tone: PillTone; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-block rounded-md px-2.5 py-0.5 text-[0.7rem] font-semibold tracking-[0.04em] whitespace-nowrap uppercase ${PILL_TONES[tone]}`}
+    >
+      {children}
+    </span>
+  )
+}
+
+/** A white card with its heading above a thin rule. */
 export function Panel({
   title,
+  badge,
   aside,
   children,
 }: {
   title: string
+  /** Something small beside the heading (the "from Shopify" tag). */
+  badge?: ReactNode
+  /** At the heading's right. */
   aside?: ReactNode
   children: ReactNode
 }) {
   return (
     <section aria-label={title} className={CARD}>
-      <div className="border-border-strong bg-accent-tint/60 flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-        <h3 className="m-0 mr-auto text-[0.9rem] font-bold">{title}</h3>
-        {aside}
+      <div className={CARD_HEAD}>
+        <h3 className="m-0 text-[1.1rem] leading-snug font-bold break-words">{title}</h3>
+        {badge}
+        {aside && <div className="ml-auto">{aside}</div>}
       </div>
-      <div className="flex flex-col gap-3 p-4">{children}</div>
+      <div className={CARD_BODY}>{children}</div>
     </section>
   )
 }
 
-/** A table that scrolls sideways inside its own box on a narrow screen. */
+/**
+ * The design's two columns: the work on the left, Shopify's figures on the right, stacked when
+ * there isn't room. It follows the width it is given (not the window's), because of the sidebar.
+ * A window must not be drawn inside it: a query container would trap a fixed element.
+ */
+export function Columns({ children }: { children: ReactNode }) {
+  return (
+    <div className="@container">
+      <div className="grid gap-3.5 @3xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** "Back to returns", above a screen that has no Cancel button of its own. */
+export function BackLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-accent inline-flex cursor-pointer items-center gap-1.5 self-start border-none bg-transparent p-0 text-[0.82rem] font-semibold hover:underline"
+    >
+      <ArrowLeftIcon width={14} height={14} />
+      Back to returns
+    </button>
+  )
+}
+
+/** The less-used choices, closed to begin with, so a screen reads like the design. */
+export function MoreOptions({ children }: { children: ReactNode }) {
+  return (
+    <details className="border-border border-t pt-2">
+      <summary className="text-accent cursor-pointer text-[0.8rem] font-semibold">
+        More options
+      </summary>
+      <div className="flex flex-col gap-2.5 pt-2.5">{children}</div>
+    </details>
+  )
+}
+
+/** A table in its own bordered box; it scrolls sideways on a narrow screen. */
 export function ScrollTable({ children }: { children: ReactNode }) {
   return (
-    <div className="border-border-strong relative overflow-x-auto border">
+    <div className="border-border relative overflow-x-auto rounded-[10px] border">
       <table className="w-full border-collapse">{children}</table>
     </div>
   )
 }
 
-/** A line's picture (http/https only) and its name, with the variant and SKU under it. */
+/** A line's name, with its variant and SKU in small grey under it. */
 export function ItemName({
   title,
   variant,
   sku,
-  image,
   extra,
 }: {
   title: string
   variant: string | null | undefined
   sku: string | null | undefined
-  image: string | null | undefined
   extra?: ReactNode
 }) {
-  const url = safeUrl(image)
   const under = [variant, sku].filter(Boolean).join(' · ')
   return (
-    <div className="flex min-w-44 items-center gap-2.5">
-      {url ? (
-        <img
-          src={url}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="border-border h-8 w-8 shrink-0 rounded-md border object-cover"
-        />
-      ) : (
-        <span className="border-border bg-surface text-text-muted flex h-8 w-8 shrink-0 items-center justify-center rounded-md border">
-          <ImageIcon width={14} height={14} />
-        </span>
-      )}
-      <span className="flex min-w-0 flex-col">
-        <span className="font-semibold break-words">{title}</span>
-        {under && <span className="text-text-muted text-[0.74rem]">{under}</span>}
-        {extra}
-      </span>
+    <div className="flex min-w-36 flex-col">
+      <span className="break-words">{title}</span>
+      {under && <span className="text-text-muted text-[0.78rem]">{under}</span>}
+      {extra}
     </div>
   )
 }
@@ -201,12 +260,10 @@ export function SumRow({
   return (
     <div
       className={`flex justify-between gap-3 tabular-nums ${
-        total
-          ? 'border-border-strong border-t pt-2 text-[1rem] font-bold'
-          : 'text-[0.84rem]'
+        total ? 'border-border border-t pt-2 text-[1.05rem] font-bold' : 'text-[0.9rem]'
       }`}
     >
-      <dt className={total ? '' : 'text-text-muted'}>{label}</dt>
+      <dt>{label}</dt>
       <dd className="m-0">{value}</dd>
     </div>
   )
@@ -221,12 +278,18 @@ export function Figures({
   totalLabel,
   currency,
   empty,
+  zeros,
 }: {
   calculation: LiveCalculation
   totalLabel: string
   currency: string | null
   /** Said while there is nothing to ask Shopify about. */
   empty: string
+  /**
+   * While **nothing is chosen**: these lines and the total at zero, as the design draws the empty
+   * summary. Leave it out once something is chosen.
+   */
+  zeros?: { label: string; deduction?: boolean }[]
 }) {
   const { figures, isCurrent, isLoading, error } = calculation
   if (error) {
@@ -240,8 +303,22 @@ export function Figures({
     )
   }
   if (!figures) {
+    if (zeros && !isLoading) {
+      return (
+        <dl className="m-0 flex flex-col gap-2">
+          {zeros.map((row) => (
+            <SumRow
+              key={row.label}
+              label={row.label}
+              value={`${row.deduction ? '−' : ''}${money(0, currency)}`}
+            />
+          ))}
+          <SumRow total label={totalLabel} value={money(0, currency)} />
+        </dl>
+      )
+    }
     return (
-      <p role="status" className="text-text-muted m-0 text-[0.82rem]">
+      <p role="status" className="text-text-muted m-0 text-[0.84rem]">
         {isLoading ? 'Asking Shopify for the figures…' : empty}
       </p>
     )
@@ -250,13 +327,13 @@ export function Figures({
   return (
     <div className="flex flex-col gap-2" aria-busy={!isCurrent}>
       <dl
-        className={`m-0 flex flex-col gap-1.5 transition-opacity ${isCurrent ? '' : 'opacity-50'}`}
+        className={`m-0 flex flex-col gap-2 transition-opacity ${isCurrent ? '' : 'opacity-50'}`}
       >
         {figures.rows.map((row) => (
           <SumRow
             key={row.key}
             label={row.label}
-            value={`${row.deduction && row.value > 0 ? '−' : ''}${money(row.value, unit)}`}
+            value={`${row.deduction ? '−' : ''}${money(row.value, unit)}`}
           />
         ))}
         {figures.total !== null && (

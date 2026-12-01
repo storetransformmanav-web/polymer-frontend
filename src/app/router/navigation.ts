@@ -1,7 +1,6 @@
 import type { ComponentType } from 'react'
 import {
   ActivityIcon,
-  ArchiveIcon,
   BarChartIcon,
   BoxesIcon,
   CalendarIcon,
@@ -95,15 +94,6 @@ export const NAV_ENTRIES: NavEntry[] = [
         shopScoped: true,
         fillHeight: true,
         syncs: 'orders',
-      },
-      {
-        // Orders → Returns: every return, whichever order it belongs to.
-        to: '/returns',
-        label: 'Returns',
-        area: 'returns',
-        icon: ArchiveIcon,
-        shopScoped: true,
-        fillHeight: true,
       },
       {
         to: '/products',

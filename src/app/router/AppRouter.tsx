@@ -18,7 +18,6 @@ import { LocksPage } from '../../features/locks/index.ts'
 import { OrdersPage } from '../../features/orders/index.ts'
 import { ProductsPage } from '../../features/products/index.ts'
 import { ProfilePage } from '../../features/profile/index.ts'
-import { ReturnsPage } from '../../features/returns/index.ts'
 import { UsersPage } from '../../features/users/index.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 import { RouteErrorPage } from './RouteErrorPage.tsx'
@@ -48,8 +47,6 @@ const router = createBrowserRouter([
           { path: 'analytics', element: <AnalyticsPage /> },
           // `*` lets OrdersPage also serve /orders/:number (the details page).
           { path: 'orders/*', element: <OrdersPage /> },
-          // Every return; `*` lets ReturnsPage also serve /returns/:id (one return).
-          { path: 'returns/*', element: <ReturnsPage /> },
           // `*` lets ProductsPage also serve /products/:id (the details page).
           { path: 'products/*', element: <ProductsPage /> },
           // `*` lets CollectionsPage also serve /collections/new and /collections/:id.

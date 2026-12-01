@@ -1,24 +1,18 @@
-import { Badge } from '../../../components/ui/Badge.tsx'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
-import {
-  ROW_ACTION,
-  ROW_ACTION_ICON,
-  ROW_ACTIONS,
-} from '../../../components/ui/rowActions.ts'
-import { EyeIcon } from '../../../components/ui/icons.tsx'
 import type { ReturnRecord } from '../../../lib/api/returns.ts'
 import {
   createdBy,
   humanize,
   money,
   returnTitle,
-  statusTone,
-  when,
+  shortDay,
+  statusPillTone,
 } from '../utils/format.ts'
+import { Pill } from './shared.tsx'
 
 const TH =
-  'bg-table-head text-text border-border-strong sticky top-0 z-[1] border-b px-3 py-3 text-left text-[0.7rem] font-bold tracking-wide uppercase'
-const TD = 'px-3 py-2.5 text-[0.85rem] align-middle'
+  'bg-accent-tint text-text-muted sticky top-0 z-[1] px-3 py-2.5 text-left text-[0.72rem] font-semibold tracking-[0.06em] whitespace-nowrap uppercase'
+const TD = 'px-3 py-3 align-top text-[0.86rem]'
 
 const itemsText = (record: ReturnRecord) => {
   const units = `${record.totalQuantity} unit${record.totalQuantity === 1 ? '' : 's'}`
@@ -27,8 +21,12 @@ const itemsText = (record: ReturnRecord) => {
     : units
 }
 
+/** Nothing to say about stock for a request, or a return that ended with nothing restocked. */
+const NO_STOCK = ['REQUESTED', 'DECLINED', 'CANCELED']
+
 const restockedText = (record: ReturnRecord) =>
-  record.restockedQuantity === null
+  record.restockedQuantity === null ||
+  (record.restockedQuantity === 0 && NO_STOCK.includes(record.status))
     ? '—'
     : `${record.restockedQuantity} of ${record.totalQuantity}`
 
@@ -36,9 +34,9 @@ const refundedText = (record: ReturnRecord) =>
   record.refundedTotal === null ? '—' : money(record.refundedTotal, record.currency)
 
 const createdText = (record: ReturnRecord) =>
-  [when(record.createdAt), createdBy(record)].filter(Boolean).join(' · ') || '—'
+  [shortDay(record.createdAt), createdBy(record)].filter(Boolean).join(' · ') || '—'
 
-/** The returns: a table from `lg`, cards below. */
+/** The returns: a table from `lg` (the whole row opens the return), cards below. */
 export function ReturnsList({
   items,
   stale,
@@ -49,64 +47,54 @@ export function ReturnsList({
   stale: boolean
   onOpen: (record: ReturnRecord) => void
 }) {
+  // The name is the keyboard's way in; its click must not also reach the row.
   const open = (record: ReturnRecord) => (
     <button
       type="button"
-      onClick={() => onOpen(record)}
-      className="text-accent cursor-pointer border-none bg-transparent p-0 font-mono text-[0.82rem] font-bold hover:underline"
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpen(record)
+      }}
+      className="text-text hover:text-accent cursor-pointer border-none bg-transparent p-0 font-mono text-[0.84rem] whitespace-nowrap hover:underline"
     >
       <Highlight text={returnTitle(record)} />
     </button>
+  )
+  const status = (record: ReturnRecord) => (
+    <Pill tone={statusPillTone(record.status)}>{humanize(record.status)}</Pill>
   )
   return (
     <div
       className={`relative min-h-0 flex-1 overflow-auto transition-opacity ${stale ? 'opacity-60' : ''}`}
     >
-      <table className="hidden w-full min-w-[900px] border-collapse lg:table">
+      <table className="hidden w-full min-w-[860px] border-collapse lg:table">
         <thead>
           <tr>
             <th className={TH}>Return</th>
             <th className={TH}>Customer</th>
             <th className={TH}>Items</th>
-            <th className={`${TH} text-center`}>Status</th>
+            <th className={TH}>Status</th>
             <th className={TH}>Restocked</th>
             <th className={`${TH} text-right`}>Refunded</th>
             <th className={TH}>Created</th>
-            <th className={`${TH} text-center`}>Action</th>
           </tr>
         </thead>
         <tbody>
           {items.map((record) => (
             <tr
               key={record.id}
-              className="border-border hover:bg-accent-tint/60 border-b"
+              onClick={() => onOpen(record)}
+              className="border-border hover:bg-accent-tint/60 cursor-pointer border-t"
             >
               <td className={TD}>{open(record)}</td>
               <td className={TD}>
                 {record.customerName ? <Highlight text={record.customerName} /> : '—'}
               </td>
               <td className={TD}>{itemsText(record)}</td>
-              <td className={`${TD} text-center`}>
-                <Badge tone={statusTone(record.status)} className="w-28">
-                  {humanize(record.status)}
-                </Badge>
-              </td>
+              <td className={TD}>{status(record)}</td>
               <td className={TD}>{restockedText(record)}</td>
               <td className={`${TD} text-right tabular-nums`}>{refundedText(record)}</td>
-              <td className={`${TD} text-text-muted`}>{createdText(record)}</td>
-              <td className={TD}>
-                <div className={ROW_ACTIONS}>
-                  <button
-                    type="button"
-                    aria-label={`View return ${returnTitle(record)}`}
-                    title="View"
-                    onClick={() => onOpen(record)}
-                    className={ROW_ACTION}
-                  >
-                    <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
-                  </button>
-                </div>
-              </td>
+              <td className={TD}>{createdText(record)}</td>
             </tr>
           ))}
         </tbody>
@@ -116,11 +104,11 @@ export function ReturnsList({
         {items.map((record) => (
           <li
             key={record.id}
-            className="border-border-strong flex flex-col gap-1.5 border p-3 text-[0.82rem]"
+            className="border-border flex flex-col gap-1.5 rounded-[10px] border p-3 text-[0.82rem]"
           >
             <div className="flex items-center justify-between gap-2">
               {open(record)}
-              <Badge tone={statusTone(record.status)}>{humanize(record.status)}</Badge>
+              {status(record)}
             </div>
             <p className="m-0 font-semibold">{record.customerName ?? '—'}</p>
             <p className="m-0">

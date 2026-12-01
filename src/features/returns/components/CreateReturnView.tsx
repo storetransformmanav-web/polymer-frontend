@@ -19,7 +19,9 @@ import {
 import { money } from '../utils/format.ts'
 import {
   ActionDialog,
+  Columns,
   Figures,
+  FromShopify,
   INPUT,
   ItemName,
   Panel,
@@ -105,6 +107,8 @@ function ReturnForm({
   const [draft, setDraft] = useState<CreateReturnDraft>(emptyReturnDraft)
   const [uploadLabel, setUploadLabel] = useState(false)
   const [tried, setTried] = useState(false)
+  /** The lines whose note box was asked for. */
+  const [noteOpen, setNoteOpen] = useState<string[]>([])
   const [confirming, setConfirming] = useState(false)
   const write = useReturnWrite(onChanged)
 
@@ -171,177 +175,203 @@ function ReturnForm({
   const hint =
     problems.units === 0
       ? 'Choose at least one item.'
-      : problems.reasons.length > 0
-        ? `${problems.units} selected. Each item needs a reason.`
-        : `${problems.units} unit${problems.units === 1 ? '' : 's'} selected.`
+      : `${problems.units} unit${problems.units === 1 ? '' : 's'} selected.${
+          returnable.reasons.length > 0 ? ' Each line needs a reason.' : ''
+        }`
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] xl:items-start">
-      <Panel
-        title="Select return items"
-        aside={
-          <CheckField
-            label="Return the whole order"
-            checked={everything}
-            onChange={chooseAll}
-          />
-        }
-      >
-        <ScrollTable>
-          <thead>
-            <tr>
-              <th className={TH}>Item</th>
-              <th className={`${TH} text-right`}>Returnable</th>
-              <th className={TH}>Return</th>
-              <th className={TH}>Reason</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => {
-              const key = String(item.fulfillmentLineItemId)
-              const line = lineOf(key)
-              const needsReason = tried && problems.reasons.includes(key)
-              return (
-                <tr key={key} className={ROW}>
-                  <td className={TD}>
-                    <ItemName
-                      title={item.title}
-                      variant={item.variantTitle}
-                      sku={item.sku}
-                      image={item.imageUrl}
-                      extra={
-                        item.price !== null && (
-                          <span className="text-text-muted text-[0.74rem]">
-                            {money(item.price, unit)} each
-                          </span>
-                        )
-                      }
-                    />
-                  </td>
-                  <td className={`${TD} text-right tabular-nums`}>
-                    {item.quantityReturnable}
-                  </td>
-                  <td className={TD}>
-                    <QuantityStepper
-                      label={item.title}
-                      value={line.quantity}
-                      max={item.quantityReturnable}
-                      onChange={(quantity) => changeLine(key, { quantity })}
-                    />
-                  </td>
-                  <td className={`${TD} min-w-56`}>
-                    {line.quantity > 0 ? (
-                      <div className="flex flex-col gap-1.5">
+    <>
+      <Columns>
+        <Panel
+          title="Select return items"
+          aside={
+            <CheckField
+              label="Return the whole order"
+              checked={everything}
+              onChange={chooseAll}
+            />
+          }
+        >
+          <ScrollTable>
+            <thead>
+              <tr>
+                <th className={TH}>Item</th>
+                <th className={`${TH} text-right`}>
+                  Returnable <FromShopify />
+                </th>
+                <th className={TH}>Return</th>
+                <th className={TH}>
+                  Reason <FromShopify />
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => {
+                const key = String(item.fulfillmentLineItemId)
+                const line = lineOf(key)
+                const needsReason = tried && problems.reasons.includes(key)
+                const showNote = noteOpen.includes(key) || line.note !== ''
+                return (
+                  <tr key={key} className={ROW}>
+                    <td className={TD}>
+                      <ItemName
+                        title={item.title}
+                        variant={item.variantTitle}
+                        sku={item.sku}
+                        extra={
+                          item.price !== null && (
+                            <span className="text-text-muted text-[0.78rem]">
+                              {money(item.price, unit)}
+                            </span>
+                          )
+                        }
+                      />
+                    </td>
+                    <td className={`${TD} text-right tabular-nums`}>
+                      {item.quantityReturnable}
+                    </td>
+                    <td className={TD}>
+                      <QuantityStepper
+                        label={item.title}
+                        value={line.quantity}
+                        max={item.quantityReturnable}
+                        onChange={(quantity) => changeLine(key, { quantity })}
+                      />
+                    </td>
+                    <td className={`${TD} min-w-48`}>
+                      <div className="flex flex-col items-start gap-1.5">
                         {returnable.reasons.length > 0 && (
-                          <SelectField
-                            id={`reason-${key}`}
-                            label={`Reason for ${item.title}`}
-                            hideLabel
-                            compact
-                            value={line.reason}
-                            options={[
-                              { value: '', label: 'Select a reason' },
-                              ...returnable.reasons,
-                            ]}
-                            onChange={(reason) => changeLine(key, { reason })}
-                          />
+                          <div className="w-full">
+                            <SelectField
+                              id={`reason-${key}`}
+                              label={`Reason for ${item.title}`}
+                              hideLabel
+                              compact
+                              value={line.reason}
+                              options={[
+                                { value: '', label: 'Select a reason' },
+                                ...returnable.reasons,
+                              ]}
+                              onChange={(reason) => changeLine(key, { reason })}
+                            />
+                          </div>
                         )}
                         {needsReason && (
                           <p role="alert" className="text-danger m-0 text-[0.74rem]">
                             Choose a reason.
                           </p>
                         )}
-                        <input
-                          type="text"
-                          aria-label={`Note for ${item.title}`}
-                          placeholder="Note (optional)"
-                          maxLength={500}
-                          value={line.note}
-                          onChange={(event) =>
-                            changeLine(key, { note: event.target.value })
-                          }
-                          className={INPUT}
-                        />
+                        {line.quantity > 0 &&
+                          (showNote ? (
+                            <input
+                              type="text"
+                              aria-label={`Note for ${item.title}`}
+                              placeholder="Note (optional)"
+                              maxLength={500}
+                              value={line.note}
+                              onChange={(event) =>
+                                changeLine(key, { note: event.target.value })
+                              }
+                              className={INPUT}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setNoteOpen((open) => [...open, key])}
+                              className="text-accent cursor-pointer border-none bg-transparent p-0 text-[0.76rem] font-semibold hover:underline"
+                            >
+                              Add a note
+                            </button>
+                          ))}
                       </div>
-                    ) : (
-                      <span className="text-text-muted">—</span>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </ScrollTable>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </ScrollTable>
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <SelectField
-            id="return-shipping"
-            label="Return shipping"
-            value={uploadLabel ? 'label' : 'none'}
-            options={[
-              { value: 'none', label: 'No shipping required' },
-              { value: 'label', label: 'Upload a return label' },
-            ]}
-            onChange={(value) => setUploadLabel(value === 'label')}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <SelectField
+              id="return-shipping"
+              label="Return shipping"
+              value={uploadLabel ? 'label' : 'none'}
+              options={[
+                { value: 'none', label: 'No shipping required' },
+                { value: 'label', label: 'Upload a return label' },
+              ]}
+              onChange={(value) => setUploadLabel(value === 'label')}
+            />
+            <TextField
+              label="Return shipping fee (£)"
+              inputMode="decimal"
+              placeholder="0.00"
+              maxLength={10}
+              value={draft.shippingFee}
+              problem={problems.fee}
+              onChange={(shippingFee) =>
+                setDraft((current) => ({ ...current, shippingFee }))
+              }
+            />
+            <TextField
+              label="Restocking fee (%)"
+              inputMode="decimal"
+              placeholder="0"
+              maxLength={5}
+              value={draft.restockingPercent}
+              problem={problems.percent}
+              onChange={(restockingPercent) =>
+                setDraft((current) => ({ ...current, restockingPercent }))
+              }
+            />
+          </div>
+          {uploadLabel && (
+            <p className="text-text-muted m-0 text-[0.78rem]">
+              You will be asked for the label link or tracking number once the return is
+              created.
+            </p>
+          )}
+          <CheckField
+            label="Send the customer Shopify’s return email"
+            checked={draft.notify}
+            onChange={(notify) => setDraft((current) => ({ ...current, notify }))}
           />
-          <TextField
-            label="Return shipping fee (£)"
-            inputMode="decimal"
-            placeholder="0.00"
-            maxLength={10}
-            value={draft.shippingFee}
-            problem={problems.fee}
-            onChange={(shippingFee) =>
-              setDraft((current) => ({ ...current, shippingFee }))
+        </Panel>
+
+        <Panel title="Summary" badge={<FromShopify />}>
+          <Figures
+            calculation={calculation}
+            totalLabel="Expected refund"
+            currency={unit}
+            empty="Check the fee boxes to see Shopify’s figures."
+            zeros={
+              problems.units === 0
+                ? [
+                    { label: 'Items' },
+                    { label: 'VAT' },
+                    { label: 'Restocking fee', deduction: true },
+                    { label: 'Return shipping fee', deduction: true },
+                  ]
+                : undefined
             }
           />
-          <TextField
-            label="Restocking fee (%)"
-            inputMode="decimal"
-            placeholder="0"
-            maxLength={5}
-            value={draft.restockingPercent}
-            problem={problems.percent}
-            onChange={(restockingPercent) =>
-              setDraft((current) => ({ ...current, restockingPercent }))
-            }
-          />
-        </div>
-        {uploadLabel && (
-          <p className="text-text-muted m-0 text-[0.78rem]">
-            You will be asked for the label link or tracking number once the return is
-            created.
+          <p className="text-text-muted m-0 text-[0.8rem]">
+            Shopify calculates the figures. The CRM shows them as they are and never works
+            out an amount itself.
           </p>
-        )}
-        <CheckField
-          label="Send the customer Shopify’s return email"
-          checked={draft.notify}
-          onChange={(notify) => setDraft((current) => ({ ...current, notify }))}
-        />
-      </Panel>
-
-      <Panel title="Summary">
-        <Figures
-          calculation={calculation}
-          totalLabel="Expected refund"
-          currency={unit}
-          empty="Choose items to see Shopify’s figures."
-        />
-        <p className="text-text-muted m-0 text-[0.76rem]">
-          Shopify works out these figures. Creating a return doesn’t refund any money.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={SECONDARY} onClick={onCancel}>
-            Cancel
-          </button>
-          <button type="button" className={PRIMARY} disabled={!body} onClick={ask}>
-            Create return
-          </button>
-        </div>
-        <p role="status" className="text-text-muted m-0 text-[0.76rem]">
-          {hint}
-        </p>
-      </Panel>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={SECONDARY} onClick={onCancel}>
+              Cancel
+            </button>
+            <button type="button" className={PRIMARY} disabled={!body} onClick={ask}>
+              Create return
+            </button>
+          </div>
+          <p role="status" className="text-text-muted m-0 text-[0.8rem]">
+            {hint}
+          </p>
+        </Panel>
+      </Columns>
 
       {confirming && (
         <ActionDialog
@@ -361,6 +391,6 @@ function ReturnForm({
           </p>
         </ActionDialog>
       )}
-    </div>
+    </>
   )
 }

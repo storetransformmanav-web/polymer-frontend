@@ -17,14 +17,16 @@ import { money, newIdempotencyKey, outcomeUnknown } from '../utils/format.ts'
 import { DeliveryRefundFields, RefundTargetFields } from './RefundOptions.tsx'
 import {
   ActionDialog,
+  BackLink,
+  Columns,
   Figures,
+  FromShopify,
   ItemName,
   Panel,
   PRIMARY,
   QuantityStepper,
   ROW,
   ScrollTable,
-  SECONDARY,
   TD,
   TextField,
   TH,
@@ -56,6 +58,7 @@ export function RefundView({
   currency,
   lines,
   shippingCharged,
+  paymentName,
   onCancel,
   onDone,
   onChanged,
@@ -65,6 +68,7 @@ export function RefundView({
   currency: string | null
   lines: RefundableLine[]
   shippingCharged: string | null
+  paymentName?: string | null
   onCancel: () => void
   onDone: (message: string) => void
   onChanged?: () => void
@@ -131,150 +135,150 @@ export function RefundView({
     }))
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] xl:items-start">
-      <Panel
-        title="Refund items"
-        aside={
-          <CheckField
-            label="Refund everything"
-            checked={draft.full}
-            onChange={(full) => change({ full })}
-          />
-        }
-      >
-        <p className="text-text-muted m-0 text-[0.78rem]">
-          For goods that aren’t coming back: items not shipped yet, delivery, or goodwill.
-          If goods are coming back, use <b>Return</b> instead.
-        </p>
-        {draft.full ? (
-          <p className="m-0 text-[0.84rem]">
-            Shopify refunds everything that can still be refunded on this order.
+    <div className="flex flex-col gap-2.5">
+      <BackLink onClick={onCancel} />
+      <Columns>
+        <Panel
+          title="Refund items"
+          aside={
+            <CheckField
+              label="Refund everything"
+              checked={draft.full}
+              onChange={(full) => change({ full })}
+            />
+          }
+        >
+          <p className="text-text-muted m-0 text-[0.78rem]">
+            For goods that aren’t coming back: items not shipped yet, delivery, or
+            goodwill. If goods are coming back, use <b>Return</b> instead.
           </p>
-        ) : (
-          <>
-            {lines.length === 0 ? (
-              <p className="text-text-muted m-0 text-[0.82rem]">
-                There are no items left to refund.
-              </p>
-            ) : (
-              <ScrollTable>
-                <thead>
-                  <tr>
-                    <th className={TH}>Item</th>
-                    <th className={`${TH} text-right`}>On order</th>
-                    <th className={TH}>Refund</th>
-                    <th className={TH}>Stock</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lines.map((line) => {
-                    const chosen = lineOf(line.id, line.unshipped)
-                    return (
-                      <tr key={line.id} className={ROW}>
-                        <td className={TD}>
-                          <ItemName
-                            title={line.title}
-                            variant={line.variantTitle}
-                            sku={line.sku}
-                            image={line.imageUrl}
-                            extra={
-                              <span className="text-text-muted text-[0.74rem]">
-                                {line.price !== null &&
-                                  `${money(Number(line.price), currency)} each`}
-                                {line.unshipped > 0 && ` · ${line.unshipped} not shipped`}
-                              </span>
-                            }
-                          />
-                        </td>
-                        <td className={`${TD} text-right tabular-nums`}>
-                          {line.quantity}
-                        </td>
-                        <td className={TD}>
-                          <QuantityStepper
-                            label={line.title}
-                            value={chosen.quantity}
-                            max={line.quantity}
-                            onChange={(quantity) =>
-                              changeLine(line.id, line.unshipped, { quantity })
-                            }
-                          />
-                        </td>
-                        <td className={TD}>
-                          {chosen.quantity > 0 ? (
-                            <CheckField
-                              label="Restock"
-                              checked={chosen.restock}
-                              onChange={(restock) =>
-                                changeLine(line.id, line.unshipped, { restock })
+          {draft.full ? (
+            <p className="m-0 text-[0.84rem]">
+              Shopify refunds everything that can still be refunded on this order.
+            </p>
+          ) : (
+            <>
+              {lines.length === 0 ? (
+                <p className="text-text-muted m-0 text-[0.82rem]">
+                  There are no items left to refund.
+                </p>
+              ) : (
+                <ScrollTable>
+                  <thead>
+                    <tr>
+                      <th className={TH}>Item</th>
+                      <th className={`${TH} text-right`}>On order</th>
+                      <th className={TH}>Refund</th>
+                      <th className={TH}>Stock</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lines.map((line) => {
+                      const chosen = lineOf(line.id, line.unshipped)
+                      return (
+                        <tr key={line.id} className={ROW}>
+                          <td className={TD}>
+                            <ItemName
+                              title={line.title}
+                              variant={line.variantTitle}
+                              sku={line.sku}
+                              extra={
+                                <span className="text-text-muted text-[0.74rem]">
+                                  {line.price !== null &&
+                                    `${money(Number(line.price), currency)} each`}
+                                  {line.unshipped > 0 &&
+                                    ` · ${line.unshipped} not shipped`}
+                                </span>
                               }
                             />
-                          ) : (
-                            <span className="text-text-muted">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </ScrollTable>
-            )}
-            <DeliveryRefundFields
-              choice={draft.delivery}
-              amount={draft.deliveryAmount}
-              onChoice={(delivery) => change({ delivery })}
-              onAmount={(deliveryAmount) => change({ deliveryAmount })}
-            />
-            {shippingCharged !== null && (
-              <p className="text-text-muted m-0 text-[0.76rem]">
-                Delivery charged on this order: {money(Number(shippingCharged), currency)}
-              </p>
-            )}
-          </>
-        )}
-      </Panel>
+                          </td>
+                          <td className={`${TD} text-right tabular-nums`}>
+                            {line.quantity}
+                          </td>
+                          <td className={TD}>
+                            <QuantityStepper
+                              label={line.title}
+                              value={chosen.quantity}
+                              max={line.quantity}
+                              onChange={(quantity) =>
+                                changeLine(line.id, line.unshipped, { quantity })
+                              }
+                            />
+                          </td>
+                          <td className={TD}>
+                            {chosen.quantity > 0 ? (
+                              <CheckField
+                                label="Restock"
+                                checked={chosen.restock}
+                                onChange={(restock) =>
+                                  changeLine(line.id, line.unshipped, { restock })
+                                }
+                              />
+                            ) : (
+                              <span className="text-text-muted">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </ScrollTable>
+              )}
+              <DeliveryRefundFields
+                choice={draft.delivery}
+                amount={draft.deliveryAmount}
+                onChoice={(delivery) => change({ delivery })}
+                onAmount={(deliveryAmount) => change({ deliveryAmount })}
+              />
+              {shippingCharged !== null && (
+                <p className="text-text-muted m-0 text-[0.76rem]">
+                  Delivery charged on this order:{' '}
+                  {money(Number(shippingCharged), currency)}
+                </p>
+              )}
+            </>
+          )}
+        </Panel>
 
-      <Panel title="Refund">
-        <Figures
-          calculation={calculation}
-          totalLabel="Refund"
-          currency={currency}
-          empty="Choose items or delivery to see Shopify’s figures, or type a goodwill amount."
-        />
-        <TextField
-          label={
-            calculationBody
-              ? 'Refund a different amount (£, optional)'
-              : 'Goodwill amount (£)'
-          }
-          inputMode="decimal"
-          placeholder={calculationBody ? 'Shopify’s figure' : '0.00'}
-          maxLength={10}
-          value={draft.amount}
-          problem={amountProblem}
-          onChange={(value) => change({ amount: value })}
-        />
-        <RefundTargetFields
-          value={draft.refundTo}
-          onChange={(refundTo) => change({ refundTo })}
-        />
-        <TextField
-          label="Note (optional)"
-          maxLength={500}
-          value={draft.note}
-          onChange={(note) => change({ note })}
-        />
-        <CheckField
-          label="Send the customer Shopify’s refund email"
-          checked={draft.notify}
-          onChange={(notify) => change({ notify })}
-        />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={SECONDARY} onClick={onCancel}>
-            Cancel
-          </button>
+        <Panel title="Refund" badge={<FromShopify />}>
+          <Figures
+            calculation={calculation}
+            totalLabel="Refund"
+            currency={currency}
+            empty="Choose items or delivery to see Shopify’s figures, or type a goodwill amount."
+          />
+          <TextField
+            label={
+              calculationBody
+                ? 'Refund a different amount (£, optional)'
+                : 'Goodwill amount (£)'
+            }
+            inputMode="decimal"
+            placeholder={calculationBody ? 'Shopify’s figure' : '0.00'}
+            maxLength={10}
+            value={draft.amount}
+            problem={amountProblem}
+            onChange={(value) => change({ amount: value })}
+          />
+          <RefundTargetFields
+            value={draft.refundTo}
+            paymentName={paymentName}
+            onChange={(refundTo) => change({ refundTo })}
+          />
+          <TextField
+            label="Note (optional)"
+            maxLength={500}
+            value={draft.note}
+            onChange={(note) => change({ note })}
+          />
+          <CheckField
+            label="Send the customer Shopify’s refund email"
+            checked={draft.notify}
+            onChange={(notify) => change({ notify })}
+          />
           <button
             type="button"
-            className={PRIMARY}
+            className={`${PRIMARY} h-10 w-full`}
             disabled={!ready}
             onClick={() => {
               write.reset()
@@ -283,17 +287,17 @@ export function RefundView({
           >
             Refund{ready ? amountText : ''}
           </button>
-        </div>
-        <p className="text-text-muted m-0 text-[0.76rem]">
-          On an unpaid account order nothing is paid back: Shopify lowers what the
-          customer owes.
-        </p>
-        {locked && !confirming && write.error && (
-          <p role="alert" className="text-danger m-0 text-[0.8rem]">
-            {write.error} Close this form, then refresh from Shopify.
+          <p className="text-text-muted m-0 text-[0.76rem]">
+            On an unpaid account order nothing is paid back: Shopify lowers what the
+            customer owes.
           </p>
-        )}
-      </Panel>
+          {locked && !confirming && write.error && (
+            <p role="alert" className="text-danger m-0 text-[0.8rem]">
+              {write.error} Close this form, then refresh from Shopify.
+            </p>
+          )}
+        </Panel>
+      </Columns>
 
       {confirming && (
         <ActionDialog

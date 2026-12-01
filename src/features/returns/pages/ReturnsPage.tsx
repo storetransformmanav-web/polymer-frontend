@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { ArchiveIcon, SearchIcon, XIcon } from '../../../components/ui/icons.tsx'
+import { ArchiveIcon, SlidersIcon, XIcon } from '../../../components/ui/icons.tsx'
 import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
@@ -12,7 +12,7 @@ import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { RETURN_STATUSES, type ReturnRecord } from '../../../lib/api/returns.ts'
 import { ReturnDetailsView } from '../components/ReturnDetailsView.tsx'
 import { ReturnsList } from '../components/ReturnsList.tsx'
-import { SECONDARY } from '../components/shared.tsx'
+import { DANGER, INPUT, SECONDARY } from '../components/shared.tsx'
 import {
   useReturnFilters,
   type ReturnFilters,
@@ -105,14 +105,6 @@ export function ReturnsPage() {
       )}
 
       <div className={activeId ? 'hidden' : 'flex flex-col gap-4 lg:min-h-0 lg:flex-1'}>
-        <ReturnsToolbar
-          filters={filters}
-          counts={data?.counts ?? {}}
-          hasFilters={hasFilters}
-          onChange={setFilters}
-          onReset={reset}
-        />
-
         <HeaderRefresh
           visible={!activeId}
           refreshing={list.isFetching}
@@ -121,8 +113,16 @@ export function ReturnsPage() {
 
         <section
           aria-label="Returns"
-          className="border-border bg-bg relative flex flex-col overflow-hidden rounded-2xl border lg:min-h-0 lg:flex-1"
+          className="border-border bg-bg relative flex flex-col overflow-hidden rounded-[10px] border lg:min-h-0 lg:flex-1"
         >
+          <ReturnsToolbar
+            filters={filters}
+            counts={data?.counts ?? {}}
+            hasFilters={hasFilters}
+            onChange={setFilters}
+            onReset={reset}
+          />
+
           {list.isError && (
             <div className="flex flex-col items-start gap-2 p-4">
               <FormMessage tone="error">{toUserMessage(list.error)}</FormMessage>
@@ -190,13 +190,11 @@ function ReturnsToolbar({
     counts[key] === undefined
       ? label
       : `${label} (${counts[key].toLocaleString('en-GB')})`
+  // Not in the design, so closed to begin with: where it was created, and the order.
+  const [moreOpen, setMoreOpen] = useState(false)
   return (
-    <section
-      aria-label="Return filters"
-      className="border-border bg-bg flex flex-col gap-3 rounded-2xl border p-4 lg:flex-row lg:items-center"
-    >
-      <div className="border-border bg-surface focus-within:border-accent focus-within:outline-accent-tint flex h-11 min-w-0 items-center gap-2.5 rounded-lg border px-3.5 focus-within:outline-2 lg:flex-1">
-        <SearchIcon className="text-text-muted shrink-0" />
+    <div className="border-border flex shrink-0 flex-col gap-2.5 border-b px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2.5">
         <input
           type="search"
           aria-label="Search returns"
@@ -204,11 +202,9 @@ function ReturnsToolbar({
           maxLength={100}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="text-text placeholder:text-text-muted min-w-0 flex-1 border-none bg-transparent text-[0.9rem] outline-none [&::-webkit-search-cancel-button]:hidden"
+          className={`${INPUT} flex-[1_1_220px]`}
         />
-      </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:flex lg:items-center">
-        <div className="min-w-0 lg:w-44">
+        <div className="w-44 min-w-0">
           <SelectField
             id="return-status"
             label="Status"
@@ -224,7 +220,7 @@ function ReturnsToolbar({
             onChange={(status) => onChange({ status: status as ReturnFilters['status'] })}
           />
         </div>
-        <div className="min-w-0 lg:w-40">
+        <div className="w-40 min-w-0">
           <SelectField
             id="return-period"
             label="Period"
@@ -239,48 +235,62 @@ function ReturnsToolbar({
             onChange={(period) => onChange({ period: period as ReturnPeriod })}
           />
         </div>
-        <div className="min-w-0 lg:w-44">
-          <SelectField
-            id="return-created-in"
-            label="Created in"
-            hideLabel
-            value={filters.createdIn}
-            options={[
-              { value: '', label: 'Created anywhere' },
-              { value: 'crm', label: 'Created in the CRM' },
-              { value: 'shopify', label: 'Created in Shopify' },
-            ]}
-            onChange={(createdIn) =>
-              onChange({ createdIn: createdIn as ReturnFilters['createdIn'] })
-            }
-          />
-        </div>
-        <div className="min-w-0 lg:w-36">
-          <SelectField
-            id="return-order"
-            label="Order"
-            hideLabel
-            value={filters.order}
-            options={[
-              { value: 'desc', label: 'Newest first' },
-              { value: 'asc', label: 'Oldest first' },
-            ]}
-            onChange={(order) => onChange({ order: order as 'asc' | 'desc' })}
-          />
-        </div>
+        <button
+          type="button"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(!moreOpen)}
+          className={SECONDARY}
+        >
+          <SlidersIcon width={14} height={14} />
+          More filters
+        </button>
+        {(hasFilters || search !== '') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('')
+              onReset()
+            }}
+            className={DANGER}
+          >
+            <XIcon width={14} height={14} />
+            Clear All
+          </button>
+        )}
       </div>
-      <button
-        type="button"
-        disabled={!hasFilters && search === ''}
-        onClick={() => {
-          setSearch('')
-          onReset()
-        }}
-        className="border-border text-text-muted hover:border-danger hover:text-danger flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border bg-transparent px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
-      >
-        <XIcon width={14} height={14} />
-        Clear All
-      </button>
-    </section>
+      {moreOpen && (
+        <div className="flex flex-wrap gap-2.5">
+          <div className="w-52 min-w-0">
+            <SelectField
+              id="return-created-in"
+              label="Created in"
+              hideLabel
+              value={filters.createdIn}
+              options={[
+                { value: '', label: 'Created anywhere' },
+                { value: 'crm', label: 'Created in the CRM' },
+                { value: 'shopify', label: 'Created in Shopify' },
+              ]}
+              onChange={(createdIn) =>
+                onChange({ createdIn: createdIn as ReturnFilters['createdIn'] })
+              }
+            />
+          </div>
+          <div className="w-44 min-w-0">
+            <SelectField
+              id="return-order"
+              label="Order"
+              hideLabel
+              value={filters.order}
+              options={[
+                { value: 'desc', label: 'Newest first' },
+                { value: 'asc', label: 'Oldest first' },
+              ]}
+              onChange={(order) => onChange({ order: order as 'asc' | 'desc' })}
+            />
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

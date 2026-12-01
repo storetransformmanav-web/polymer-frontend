@@ -402,7 +402,6 @@ describe('Add order', () => {
 
     // 1 · Order & Customer: payment, codes, tags, the customer and the note.
     await user.selectOptions(within(form).getByLabelText('Payment status'), 'paid')
-    await user.type(within(form).getByLabelText(/Payment method/), 'Bank Transfer')
     await user.type(within(form).getByLabelText(/Discount codes/), 'WELCOME10{Enter}')
     await user.type(within(form).getByLabelText(/^Tags/), 'crm{Enter}')
     await user.type(within(form).getByLabelText('Find a customer'), 'sam')
@@ -491,7 +490,7 @@ describe('Add order', () => {
       shipping: { title: 'Next day delivery', price: '6.95' },
       note: 'Phone order',
       tags: ['crm'],
-      payment: { status: 'paid', method: 'Bank Transfer' },
+      payment: { status: 'paid' },
     })
 
     // The new order opens in its own tab, with the store's message; the list is re-read.

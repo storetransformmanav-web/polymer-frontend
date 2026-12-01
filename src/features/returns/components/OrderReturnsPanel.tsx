@@ -23,6 +23,8 @@ export interface ReturnOrder {
   currency: string | null
   lines: RefundableLine[]
   shippingCharged: string | null
+  /** How it was paid ("Shopify Payments"), when the order says. */
+  paymentName?: string | null
 }
 
 /**
@@ -94,6 +96,7 @@ export function OrderReturnsPanel({
         currency={order.currency}
         lines={order.lines}
         shippingCharged={order.shippingCharged}
+        paymentName={order.paymentName}
         onCancel={back}
         onDone={finish}
         onChanged={onChanged}
@@ -105,6 +108,7 @@ export function OrderReturnsPanel({
       <ProcessReturnView
         key={screen.record.id}
         record={screen.record}
+        paymentName={order.paymentName}
         onCancel={back}
         onDone={finish}
         onChanged={onChanged}
@@ -118,9 +122,6 @@ export function OrderReturnsPanel({
       {notice && <FormMessage tone="success">{notice}</FormMessage>}
       {canView && (
         <div className="flex flex-wrap items-center justify-end gap-3">
-          <p className="text-text-muted m-0 mr-auto text-[0.78rem]">
-            Changed something in Shopify admin? Refresh to read it now.
-          </p>
           <button
             type="button"
             disabled={refresh.isPending}
@@ -129,6 +130,7 @@ export function OrderReturnsPanel({
               refresh.mutate()
             }}
             className={SECONDARY}
+            title="Changed something in Shopify admin? Read it again now."
           >
             {refresh.isPending ? (
               <SpinnerIcon width={14} height={14} className="animate-spin" />

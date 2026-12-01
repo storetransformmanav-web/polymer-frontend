@@ -67,7 +67,7 @@ function exampleDraft(): OrderDraft {
     note: 'Phone order',
     tags: ['crm'],
     paymentStatus: 'paid',
-    paymentMethod: 'Bank Transfer',
+    card: null,
   }
 }
 
@@ -98,7 +98,7 @@ describe('buildOrderBody', () => {
       shipping: { title: 'Next day delivery', price: '6.95' },
       note: 'Phone order',
       tags: ['crm'],
-      payment: { status: 'paid', method: 'Bank Transfer' },
+      payment: { status: 'paid' },
     })
   })
 

@@ -332,7 +332,7 @@ describe('the Returns page', () => {
       { route: '/returns' },
     )
 
-    await user.click(await screen.findByRole('button', { name: 'View return #18412-R1' }))
+    await user.click((await screen.findAllByRole('button', { name: '#18412-R1' }))[0])
     expect(returns.list).toHaveBeenCalledWith({
       days: 30,
       order: 'desc',

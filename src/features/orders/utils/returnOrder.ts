@@ -1,5 +1,5 @@
 import type { OrderDetail } from '../../../lib/api/endpoints.ts'
-import type { ReturnOrder } from '../../returns/index.ts'
+import { gatewayName, type ReturnOrder } from '../../returns/index.ts'
 
 /**
  * What the Returns tab needs from the order. A line can be refunded up to the units still on it
@@ -12,6 +12,9 @@ export function returnOrderOf(order: OrderDetail, shop: string | null): ReturnOr
     shop: order.shop?.key ?? shop,
     currency: order.currency ?? null,
     shippingCharged: order.total_shipping ?? null,
+    paymentName:
+      (order.payment_gateway_names ?? []).map(gatewayName).filter(Boolean).join(', ') ||
+      null,
     lines: order.line_items.flatMap((line) => {
       const quantity = line.current_quantity ?? line.quantity ?? 0
       if (quantity <= 0) return []

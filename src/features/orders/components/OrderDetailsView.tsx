@@ -36,6 +36,7 @@ import {
   orderCustomer,
   orderLabel,
   financialTone,
+  fulfillmentTone,
 } from '../utils/format.ts'
 import { returnOrderOf } from '../utils/returnOrder.ts'
 import { notesCount } from '../utils/tracking.ts'
@@ -193,6 +194,12 @@ export function OrderDetailsView({
               />
             )}
 
+            {known?.fulfillment_status && (
+              <StatusPill
+                label={`Fulfillment: ${humanize(known.fulfillment_status)}`}
+                tone={fulfillmentTone(known.fulfillment_status)}
+              />
+            )}
             {returnStatus && (
               <StatusPill
                 label={`Return: ${returnStatus.label}`}

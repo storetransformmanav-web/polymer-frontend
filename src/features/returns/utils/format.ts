@@ -8,6 +8,7 @@ import type {
   ReturnStatus,
 } from '../../../lib/api/returns.ts'
 import { formatDateTime, formatPrice } from '../../../lib/format.ts'
+import { getStoreTimeZone } from '../../../lib/storeTime.ts'
 
 /** "return_period_ended" → "Return period ended". */
 export function humanize(value: string | null | undefined): string {
@@ -27,6 +28,12 @@ const STATUS_TONES: Record<ReturnStatus, BadgeTone> = {
 
 export const statusTone = (status: string): BadgeTone =>
   STATUS_TONES[status as ReturnStatus] ?? 'neutral'
+
+/** The design's pill colours: a request is blue, a finished return is grey. */
+export type PillTone = BadgeTone | 'info'
+
+export const statusPillTone = (status: string): PillTone =>
+  status === 'REQUESTED' ? 'info' : statusTone(status)
 
 /** The order's return status, named as Shopify admin names it. */
 const ORDER_RETURN_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
@@ -63,6 +70,30 @@ export const money = (value: number | null, currency?: string | null) =>
 
 export const when = (iso: string | null) => (iso ? formatDateTime(iso) : '')
 
+/** "26 Nov" (with the year when it isn't this one), on the store's clock. */
+export function shortDay(iso: string | null): string {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const timeZone = getStoreTimeZone()
+  const year = (value: Date) =>
+    new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric' }).format(value)
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    day: 'numeric',
+    month: 'short',
+    ...(year(date) === year(new Date()) ? {} : { year: 'numeric' }),
+  }).format(date)
+}
+
+/** "shopify_payments" → "Shopify Payments", for "Original payment (…)". */
+export const gatewayName = (gateway: string) =>
+  gateway
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+
 /** Units of a line that are not processed yet (the backend's figure, else quantity − refunded). */
 export const unprocessedUnits = (line: ReturnLine): number =>
   Math.max(0, line.unprocessed ?? line.quantity - (line.refunded ?? 0))
@@ -89,13 +120,14 @@ export function refundState(line: ReturnLine): { label: string; tone: BadgeTone 
     : { label: `${done} of ${line.quantity} refunded`, tone: 'warning' }
 }
 
-/** Who made it: "Claudia (CRM)", "Shopify admin"… from `created_in` and the member's name. */
-export function createdBy(record: ReturnRecord): string {
+/** Who made it, in the design's words: "Claudia (CRM)", "Customer (website)", "Shopify admin". */
+export function createdBy(record: ReturnRecord, crm = 'CRM'): string {
   const place = record.createdIn?.toLowerCase()
   const name = record.createdByName
-  if (place === 'crm') return name ? `${name} (CRM)` : 'CRM'
-  // A request the customer made is created in Shopify too: it is still waiting for staff.
-  if (place === 'shopify') return name ? `${name} (Shopify)` : 'Shopify'
+  if (place === 'crm') return name ? `${name} (${crm})` : crm
+  // A return still "requested" is one the customer asked for on the website.
+  if (record.status === 'REQUESTED') return 'Customer (website)'
+  if (place === 'shopify') return name ? `${name} (Shopify admin)` : 'Shopify admin'
   return name ?? (place ? humanize(place) : '')
 }
 

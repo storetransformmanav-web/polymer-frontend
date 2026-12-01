@@ -86,7 +86,7 @@ export function OrderSummaryCard({
         )}
         <div className="flex justify-between gap-3">
           <dt className="text-text-muted">Payment</dt>
-          <dd className="m-0">{PAYMENT_LABELS[draft.paymentStatus]}</dd>
+          <dd className="m-0">{PAYMENT_LABELS[draft.paymentStatus || 'pending']}</dd>
         </div>
       </dl>
 

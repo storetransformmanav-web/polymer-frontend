@@ -36,11 +36,14 @@ export function DisposeTable({
     retry: false,
   })
   const places = [
-    { value: '', label: 'Main warehouse (default)' },
-    ...(locations.data ?? []).map((location) => ({
-      value: String(location.id),
-      label: location.name || `Location ${location.id}`,
-    })),
+    // Sends no location, which the API takes as the main warehouse.
+    { value: '', label: 'Main warehouse' },
+    ...(locations.data ?? [])
+      .filter((location) => location.name?.trim().toLowerCase() !== 'main warehouse')
+      .map((location) => ({
+        value: String(location.id),
+        label: location.name || `Location ${location.id}`,
+      })),
   ]
   const change = (id: string, changes: Partial<DisposeDraft>) =>
     onChange({ ...drafts, [id]: { ...drafts[id], ...changes } })
@@ -50,7 +53,7 @@ export function DisposeTable({
       <thead>
         <tr>
           <th className={TH}>Item</th>
-          <th className={TH}>Qty</th>
+          <th className={`${TH} text-right`}>Qty</th>
           <th className={TH}>What happens to it</th>
           <th className={TH}>Location</th>
         </tr>
@@ -61,22 +64,22 @@ export function DisposeTable({
           .map((line) => (
             <tr key={line.id} className={ROW}>
               <td className={TD}>
-                <ItemName
-                  title={line.title}
-                  variant={line.variantTitle}
-                  sku={line.sku}
-                  image={line.imageUrl}
-                />
+                <ItemName title={line.title} variant={line.variantTitle} sku={line.sku} />
               </td>
-              <td className={TD}>
-                <QuantityStepper
-                  label={line.title}
-                  value={drafts[line.id].quantity}
-                  max={limitOf(line)}
-                  onChange={(quantity) => change(line.id, { quantity })}
-                />
+              <td className={`${TD} text-right tabular-nums`}>
+                {/* One unit is just a number, as designed; more can be split. */}
+                {limitOf(line) > 1 ? (
+                  <QuantityStepper
+                    label={line.title}
+                    value={drafts[line.id].quantity}
+                    max={limitOf(line)}
+                    onChange={(quantity) => change(line.id, { quantity })}
+                  />
+                ) : (
+                  drafts[line.id].quantity
+                )}
               </td>
-              <td className={`${TD} min-w-52`}>
+              <td className={`${TD} min-w-44`}>
                 <SelectField
                   id={`dispose-${line.id}`}
                   label={`What happens to ${line.title}`}
@@ -92,7 +95,7 @@ export function DisposeTable({
                   }
                 />
               </td>
-              <td className={`${TD} min-w-52`}>
+              <td className={`${TD} min-w-44`}>
                 <SelectField
                   id={`location-${line.id}`}
                   label={`Location for ${line.title}`}

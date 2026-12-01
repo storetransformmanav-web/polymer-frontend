@@ -440,10 +440,7 @@ export function OrderCreateView({
               )}
               <dt className="text-text-muted">Payment</dt>
               <dd className="m-0">
-                {PAYMENT_LABELS[effective.paymentStatus]}
-                {effective.paymentMethod.trim()
-                  ? ` · ${effective.paymentMethod.trim()}`
-                  : ''}
+                {PAYMENT_LABELS[effective.paymentStatus || 'pending']}
               </dd>
               <dt className="text-text-muted">Estimated total</dt>
               <dd className="m-0 font-semibold">{formatPrice(totals.total, currency)}</dd>

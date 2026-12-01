@@ -54,30 +54,32 @@ export function DeliveryRefundFields({
 /** Where the money goes. */
 export function RefundTargetFields({
   value,
+  paymentName,
   onChange,
 }: {
   value: RefundTarget
+  /** How the order was paid ("Shopify Payments"), when it is known. */
+  paymentName?: string | null
   onChange: (value: RefundTarget) => void
 }) {
   return (
     <fieldset className="m-0 flex flex-col border-none p-0">
-      <legend className="text-text p-0 text-[0.74rem] font-semibold">Refund to</legend>
+      <legend className="sr-only">Refund to</legend>
       <RadioChoice
         name="refund-to"
         value="original_payment"
         checked={value === 'original_payment'}
         onSelect={() => onChange('original_payment')}
       >
-        Original payment
+        Original payment{paymentName ? ` (${paymentName})` : ''}
       </RadioChoice>
       <RadioChoice
         name="refund-to"
         value="store_credit"
         checked={value === 'store_credit'}
         onSelect={() => onChange('store_credit')}
-        hint="Only works if store credit is switched on in Shopify."
       >
-        Store credit
+        Store credit (only if switched on in Shopify)
       </RadioChoice>
     </fieldset>
   )

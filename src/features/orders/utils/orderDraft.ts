@@ -5,6 +5,7 @@ import type {
   OrderCreateLineItem,
   OrderPaymentStatus,
 } from '../../../lib/api/endpoints.ts'
+import type { CardSummary } from './card.ts'
 
 /** The API's and the store's limits, checked before anything is sent. */
 export const ORDER_LIMITS = {
@@ -56,8 +57,10 @@ export interface OrderDraft {
   shippingPrice: string
   note: string
   tags: string[]
-  paymentStatus: OrderPaymentStatus
-  paymentMethod: string
+  /** Empty until chosen; an order left unchosen is created as payment pending. */
+  paymentStatus: OrderPaymentStatus | ''
+  /** The card entered for a pending payment — shown only, never sent. */
+  card: CardSummary | null
 }
 
 /** Problems by field id (the same id as the field's input, so the page can focus it). */
@@ -83,9 +86,8 @@ export function blankOrderDraft(): OrderDraft {
     shippingPrice: '',
     note: '',
     tags: [],
-    // Not paid until someone says so: an order marked paid by mistake is worse.
-    paymentStatus: 'pending',
-    paymentMethod: '',
+    paymentStatus: '',
+    card: null,
   }
 }
 
@@ -160,7 +162,7 @@ export function isOrderDirty(draft: OrderDraft): boolean {
     draft.discountCodes.length > 0 ||
     draft.tags.length > 0 ||
     Boolean(draft.shippingTitle.trim() || draft.shippingPrice.trim()) ||
-    Boolean(draft.note.trim() || draft.paymentMethod.trim()) ||
+    Boolean(draft.note.trim() || draft.card) ||
     draft.paymentStatus !== blank.paymentStatus
   )
 }
@@ -191,7 +193,6 @@ export const FIELD = {
   note: 'order-note',
   tags: 'order-tags',
   discountCodes: 'order-discount-codes',
-  paymentMethod: 'order-payment-method',
   lineQuantity: (key: string) => `order-line-${key}-quantity`,
 } as const
 
@@ -219,7 +220,6 @@ const ORDER_STEP_FIELDS: string[] = [
   FIELD.phone,
   FIELD.tags,
   FIELD.discountCodes,
-  FIELD.paymentMethod,
   FIELD.note,
 ]
 
@@ -239,7 +239,6 @@ const FIELD_LABELS: Record<string, string> = {
   [FIELD.phone]: 'Phone',
   [FIELD.discountCodes]: 'Discount codes',
   [FIELD.tags]: 'Tags',
-  [FIELD.paymentMethod]: 'Payment method',
   [FIELD.note]: 'Notes',
   [FIELD.lines]: 'Items',
   [FIELD.addressFirstName]: 'Shipping address: First name',
@@ -369,9 +368,6 @@ export function validateOrderDraft(draft: OrderDraft): OrderErrors {
   if (draft.note.length > ORDER_LIMITS.note) {
     errors[FIELD.note] = `At most ${ORDER_LIMITS.note} characters.`
   }
-  if (draft.paymentMethod.trim().length > ORDER_LIMITS.text) {
-    errors[FIELD.paymentMethod] = `At most ${ORDER_LIMITS.text} characters.`
-  }
   return errors
 }
 
@@ -433,8 +429,8 @@ export function buildOrderBody(draft: OrderDraft): OrderCreateBody {
   }
   if (draft.note.trim()) body.note = draft.note.trim()
   if (draft.tags.length > 0) body.tags = [...draft.tags]
-  const method = draft.paymentMethod.trim()
-  body.payment = { status: draft.paymentStatus, ...(method ? { method } : {}) }
+  // Never marked paid unless chosen: an order marked paid by mistake is worse.
+  body.payment = { status: draft.paymentStatus || 'pending' }
   return body
 }
 
