@@ -1,9 +1,10 @@
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HolidaysCard } from '../components/HolidaysCard.tsx'
-import { RoleCard } from '../components/RoleCard.tsx'
+import { RolesCard } from '../components/RolesCard.tsx'
 import { OvertimeCard } from '../components/OvertimeCard.tsx'
 import { FixedRulesCard } from '../components/RuleCards.tsx'
 import { CARD, CARD_TITLE, MUTED } from '../components/SettingsCard.tsx'
+import { SettingsFigures } from '../components/SettingsHero.tsx'
 import { useHrSettings } from '../hooks/useHrSettings.ts'
 
 /**
@@ -21,10 +22,7 @@ export function HrSettingsPage() {
 
       {/* The design's column, across the full width; its layout follows its own width. */}
       <div className="@container flex w-full shrink-0 flex-col gap-4 text-[13px] leading-[1.45]">
-        {/* <div>
-          <h1 className="text-text m-0 text-[18px] font-bold">HRMS · Settings</h1>
-          <p className={`${MUTED} m-0`}>Working hours, holidays and attendance rules.</p>
-        </div> */}
+        <h1 className="sr-only">HRMS Settings</h1>
 
         {error && (
           <div
@@ -51,27 +49,23 @@ export function HrSettingsPage() {
           </div>
         ) : (
           <>
-            <h2 className={CARD_TITLE}>Working days and hours</h2>
-            {roles.length === 0 ? (
-              <p className={`${CARD} ${MUTED} m-0 px-4 py-8 text-center`}>
-                No roles to show.
-              </p>
-            ) : (
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-3">
-                {roles.map((role) => (
-                  <RoleCard key={role.role} role={role} />
-                ))}
-              </div>
-            )}
+            <SettingsFigures
+              settings={data}
+              year={settings.year}
+              loadingYear={settings.isShowingPrevious}
+            />
 
-            <div className="grid gap-4 @[56rem]:grid-cols-[minmax(0,1fr)_340px]">
-              {/* The holidays card is as tall as the two rule cards beside it. */}
-              <HolidaysCard
-                holidays={data.holidays}
-                year={settings.year}
-                loading={settings.isShowingPrevious && !error}
-                onYear={settings.setYear}
-              />
+            {/* Roles and holidays on the left, the two rule cards on the right. */}
+            <div className="grid items-start gap-4 @[72rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)]">
+              <div className="flex min-w-0 flex-col gap-4">
+                <RolesCard roles={roles} />
+                <HolidaysCard
+                  holidays={data.holidays}
+                  year={settings.year}
+                  loading={settings.isShowingPrevious && !error}
+                  onYear={settings.setYear}
+                />
+              </div>
               <div className="flex min-w-0 flex-col gap-4">
                 <OvertimeCard general={data.general} />
                 <FixedRulesCard fixed={data.fixed} />

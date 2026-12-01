@@ -960,3 +960,34 @@ export function BarChartIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function CalendarCheckIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3" y="4" width="14" height="13.5" rx="2" />
+      <path d="M3 8h14" />
+      <path d="M7 2.5V5M13 2.5V5" />
+      <path d="m7.5 12.7 1.8 1.8 3.4-3.4" />
+    </svg>
+  )
+}
+
+export function HourglassIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5.5 2.5h9M5.5 17.5h9" />
+      <path d="M6.5 2.5v3L10 10l-3.5 4.5v3" />
+      <path d="M13.5 2.5v3L10 10l3.5 4.5v3" />
+    </svg>
+  )
+}
+
+export function StopwatchIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="10" cy="11.5" r="6" />
+      <path d="M10 8.5v3l2 1.3" />
+      <path d="M8 2.5h4M10 2.5v3" />
+    </svg>
+  )
+}
