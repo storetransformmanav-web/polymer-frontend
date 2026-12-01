@@ -44,6 +44,11 @@ export function orderStatus(
     : { label: 'Open', tone: 'warning' }
 }
 
+/** The backend's `is_cancelled`; only an answer without it is judged by `cancelled_at`. */
+export const isCancelled = (
+  order: Pick<OrderListItem, 'is_cancelled' | 'cancelled_at'>,
+): boolean => order.is_cancelled ?? Boolean(order.cancelled_at)
+
 /** The order number as the page shows it: `order_number` (17516), not the name ("#17516"). */
 export function orderLabel(order: Pick<OrderListItem, 'order_number' | 'name'>): string {
   return order.order_number != null

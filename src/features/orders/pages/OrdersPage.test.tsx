@@ -289,15 +289,15 @@ describe('OrdersPage', () => {
     expect(cells[3]).toHaveTextContent('—')
   })
 
-  it('marks a cancelled order, and a part-refunded one, by its payment pill', async () => {
+  it('marks a cancelled order’s row, and a part-refunded one by its payment pill', async () => {
     renderWithProviders(<OrdersPage />)
     await screen.findByText('17002')
 
     const row = within(screen.getByText('17002').closest('tr')!)
-    expect(row.getByText('Cancelled')).toBeInTheDocument()
+    expect(row.getByText('Cancelled order')).toBeInTheDocument()
     expect(row.getByText('Partially refunded')).toBeInTheDocument()
     expect(
-      within(screen.getByText('17003').closest('tr')!).queryByText('Cancelled'),
+      within(screen.getByText('17003').closest('tr')!).queryByText('Cancelled order'),
     ).toBeNull()
   })
 
@@ -417,7 +417,7 @@ describe('OrdersPage', () => {
     expect(document.getElementById('order-filter-grid')).not.toHaveAttribute('inert')
   })
 
-  it('sends total, sort and order filters (Source and Cancelled are not filters any more)', async () => {
+  it('sends sort and order (Source, Cancelled and the totals are not filters any more)', async () => {
     const user = userEvent.setup()
     renderWithProviders(<OrdersPage />)
     await screen.findByText('17002')
@@ -425,16 +425,14 @@ describe('OrdersPage', () => {
 
     expect(screen.queryByLabelText('Source')).toBeNull()
     expect(screen.queryByLabelText('Cancelled')).toBeNull()
-    await user.type(screen.getByLabelText('Min total'), '100')
-    await user.type(screen.getByLabelText('Max total'), '1000')
+    expect(screen.queryByLabelText('Min total')).toBeNull()
+    expect(screen.queryByLabelText('Max total')).toBeNull()
     await user.selectOptions(screen.getByLabelText('Sort by'), 'total')
     await user.selectOptions(screen.getByLabelText('Order'), 'asc')
 
     await waitFor(() =>
       expect(list).toHaveBeenCalledWith(
         expect.objectContaining({
-          min_total: 100,
-          max_total: 1000,
           sort: 'total',
           order: 'asc',
           page: 1,
@@ -733,11 +731,6 @@ describe('OrdersPage', () => {
       expect(select.className, label).toContain('h-8')
       expect(select.className, label).toContain('text-[0.76rem]')
     }
-    for (const label of ['Min total', 'Max total']) {
-      const input = screen.getByLabelText(label)
-      expect(input.className, label).toContain('h-8')
-      expect(input.className, label).toContain('text-[0.76rem]')
-    }
   })
 
   it('lines up the status pills: one width, centred in their columns', async () => {
@@ -767,11 +760,6 @@ describe('OrdersPage', () => {
       }
     }
     expect([...widths]).toEqual(['w-[9.5rem]'])
-    // The Cancelled pill sits under the payment one, the same size.
-    const cancelled = within(table.getByText('17002').closest('tr')!).getByText(
-      'Cancelled',
-    )
-    expect(cancelled.className).toContain('w-[9.5rem]')
   })
 
   describe('the Columns menu', () => {

@@ -22,6 +22,7 @@ import {
   financialTone,
   fulfillmentTone,
   humanize,
+  isCancelled,
   orderCustomer,
   orderLabel,
 } from '../utils/format.ts'
@@ -36,6 +37,10 @@ const TD = 'overflow-hidden px-3 py-3 align-middle'
 const SKELETON_ROWS = 8
 // The payment pills: one width, centred in their column, so they line up.
 const PILL = 'w-[9.5rem]'
+// A cancelled order's text: grey with a line through it, links too. The status pills are left as
+// they are, and so are the copy and View buttons.
+const STRUCK = 'text-text-muted line-through [&_a]:text-text-muted'
+const PILL_COLUMNS = new Set(['payment_status', 'fulfillment_status'])
 
 interface OrdersListProps {
   items: OrderListItem[]
@@ -65,17 +70,7 @@ const dateOrDash = (value: string | null | undefined) =>
 const itemsLabel = (order: OrderListItem) =>
   `${order.items_count.toLocaleString('en-GB')} ${order.items_count === 1 ? 'item' : 'items'}`
 
-/**
- * Whether to show the "Cancelled" pill: when the order was cancelled — unless its payment status
- * already says so (voided or refunded), which would only be a second pill for the same thing.
- */
-function showsCancelled(order: OrderListItem): boolean {
-  if (!order.cancelled_at) return false
-  const status = (order.financial_status ?? '').toUpperCase()
-  return status !== 'VOIDED' && status !== 'REFUNDED'
-}
-
-/** The order's status pills: payment, fulfillment, and "Cancelled" when it was. */
+/** The order's status pills: payment and fulfillment. */
 function StatusBadges({ order }: { order: OrderListItem }) {
   return (
     <>
@@ -85,7 +80,6 @@ function StatusBadges({ order }: { order: OrderListItem }) {
       <Badge tone={fulfillmentTone(order.fulfillment_status)}>
         {humanize(order.fulfillment_status) || '—'}
       </Badge>
-      {showsCancelled(order) && <Badge tone="danger">Cancelled</Badge>}
     </>
   )
 }
@@ -159,16 +153,9 @@ function ColumnCell({
       return <TextCell value={email} highlight />
     case 'payment_status':
       return (
-        <span className="flex flex-col items-center gap-1">
-          <Badge tone={financialTone(order.financial_status)} className={PILL}>
-            {humanize(order.financial_status) || '—'}
-          </Badge>
-          {showsCancelled(order) && (
-            <Badge tone="danger" className={PILL}>
-              Cancelled
-            </Badge>
-          )}
-        </span>
+        <Badge tone={financialTone(order.financial_status)} className={PILL}>
+          {humanize(order.financial_status) || '—'}
+        </Badge>
       )
     case 'fulfillment_status':
       return (
@@ -330,7 +317,10 @@ export function OrdersList({
                   aria-label={`View order ${orderLabel(order)}`}
                   className="border-border bg-bg hover:border-accent flex w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors"
                 >
-                  <span className="flex w-full items-start justify-between gap-3">
+                  {isCancelled(order) && <span className="sr-only">Cancelled order</span>}
+                  <span
+                    className={`flex w-full items-start justify-between gap-3 ${isCancelled(order) ? STRUCK : ''}`}
+                  >
                     <span className="text-[0.88rem] font-semibold">
                       <Highlight text={orderLabel(order)} />
                     </span>
@@ -338,10 +328,14 @@ export function OrdersList({
                       {formatPrice(order.total_price, order.currency)}
                     </span>
                   </span>
-                  <span className="truncate text-[0.82rem]">
+                  <span
+                    className={`truncate text-[0.82rem] ${isCancelled(order) ? STRUCK : ''}`}
+                  >
                     {orderCustomer(order)?.name ?? '—'}
                   </span>
-                  <span className="text-text-muted text-[0.78rem]">
+                  <span
+                    className={`text-text-muted text-[0.78rem] ${isCancelled(order) ? 'line-through' : ''}`}
+                  >
                     {dateOrDash(order.shopify_created_at)} · {itemsLabel(order)}
                     {order.shop?.name ? ` · ${order.shop.name}` : ''}
                   </span>
@@ -432,8 +426,12 @@ export function OrdersList({
                 <tr
                   key={order.id}
                   className="border-border even:bg-surface hover:bg-accent-tint/60 border-b transition-colors"
+                  title={isCancelled(order) ? 'Cancelled order' : undefined}
                 >
                   <td className={TD}>
+                    {isCancelled(order) && (
+                      <span className="sr-only">Cancelled order</span>
+                    )}
                     {/* The order number opens the order, like the eye button does. */}
                     <button
                       type="button"
@@ -441,7 +439,9 @@ export function OrdersList({
                       onClick={() => onOpen(order)}
                       onPointerEnter={() => onPrefetch(order)}
                       onFocus={() => onPrefetch(order)}
-                      className="text-text hover:text-accent block max-w-full cursor-pointer truncate border-none bg-transparent p-0 text-left font-semibold hover:underline"
+                      className={`hover:text-accent block max-w-full cursor-pointer truncate border-none bg-transparent p-0 text-left font-semibold hover:underline ${
+                        isCancelled(order) ? 'text-text-muted line-through' : 'text-text'
+                      }`}
                     >
                       <Highlight text={orderLabel(order)} />
                     </button>
@@ -450,6 +450,8 @@ export function OrdersList({
                     <td
                       key={column.id}
                       className={`${TD} whitespace-nowrap ${
+                        isCancelled(order) && !PILL_COLUMNS.has(column.id) ? STRUCK : ''
+                      } ${
                         column.align === 'right'
                           ? 'text-right tabular-nums'
                           : column.align === 'center'

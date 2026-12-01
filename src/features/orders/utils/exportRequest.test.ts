@@ -39,8 +39,6 @@ describe('buildOrderExportParams', () => {
         source: 'web',
         tag: 'vip',
         cancelled: 'no',
-        minTotal: '10',
-        maxTotal: '500',
         from: '2026-10-01',
         to: '2026-10-31',
         shop: 'polymer-uk',
@@ -57,8 +55,6 @@ describe('buildOrderExportParams', () => {
       source: 'web',
       tag: 'vip',
       cancelled: false,
-      min_total: 10,
-      max_total: 500,
       shop: 'polymer-uk',
     })
     expect(params.from).toEqual(expect.any(String))

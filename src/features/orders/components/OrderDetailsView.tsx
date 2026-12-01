@@ -33,6 +33,7 @@ import { useRefreshOrderList } from '../hooks/useRefreshOrderList.ts'
 import {
   customerPath,
   humanize,
+  isCancelled,
   orderCustomer,
   orderLabel,
   financialTone,
@@ -186,7 +187,9 @@ export function OrderDetailsView({
         title={<>Order #{title}</>}
         status={
           <>
-            {known?.cancelled_at && <StatusPill label="Cancelled" tone="danger" />}
+            {known && isCancelled(known) && (
+              <StatusPill label="Cancelled" tone="danger" />
+            )}
             {known?.financial_status && (
               <StatusPill
                 label={`Payment: ${humanize(known.financial_status)}`}

@@ -1441,6 +1441,8 @@ const orderListItemSchema = z.object({
   shopify_updated_at: z.string().nullish(),
   cancelled_at: z.string().nullish(),
   closed_at: z.string().nullish(),
+  /** Whether the order is cancelled, as the backend says it. */
+  is_cancelled: z.boolean().nullish(),
 })
 
 const orderListResponseSchema = z.object({

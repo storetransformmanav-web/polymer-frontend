@@ -44,8 +44,6 @@ export interface OrderFilters {
   gateway: string
   tag: string
   cancelled: '' | 'yes' | 'no'
-  minTotal: string
-  maxTotal: string
   /** Whole days (`YYYY-MM-DD`) from the date-range picker, or ''. */
   from: string
   to: string
@@ -70,8 +68,6 @@ export const DEFAULT_ORDER_FILTERS: OrderFilters = {
   gateway: '',
   tag: '',
   cancelled: '',
-  minTotal: '',
-  maxTotal: '',
   ...defaultDateRange(),
   sort: 'created_at',
   order: 'desc',
@@ -103,11 +99,6 @@ export function toOrderParams(filters: OrderFilters): OrderListParams {
   if (filters.gateway) params.gateway = filters.gateway
   if (filters.tag) params.tag = filters.tag
   if (filters.cancelled) params.cancelled = filters.cancelled === 'yes'
-
-  const min = Number.parseFloat(filters.minTotal)
-  if (Number.isFinite(min) && min >= 0) params.min_total = min
-  const max = Number.parseFloat(filters.maxTotal)
-  if (Number.isFinite(max) && max >= 0) params.max_total = max
 
   const from = dayBoundary(filters.from, '00:00:00')
   if (from) params.from = from
@@ -152,8 +143,6 @@ export function hasActiveOrderFilters(filters: OrderFilters): boolean {
     filters.gateway !== '' ||
     filters.tag !== '' ||
     filters.cancelled !== '' ||
-    filters.minTotal !== '' ||
-    filters.maxTotal !== '' ||
     // The last 30 days is the starting range, so it isn't a narrowing filter.
     filters.from !== defaultRange.from ||
     filters.to !== defaultRange.to

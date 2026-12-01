@@ -67,11 +67,6 @@ const PAYMENT_OPTIONS: SelectOption[] = [
   })),
 ]
 
-// The filter grid is compact: narrower columns, shorter controls, smaller text.
-const FIELD_INPUT =
-  'border-border bg-bg text-text focus:border-accent focus:outline-accent-tint h-8 w-full min-w-0 rounded-lg border px-2.5 text-[0.76rem] font-medium transition-colors outline-none focus:outline-2'
-const FIELD_LABEL = 'text-text flex items-center gap-1.5 text-[0.72rem] font-semibold'
-
 interface OrdersToolbarProps {
   /** Buttons at the end of the search row (Add order). */
   actions?: ReactNode
@@ -87,7 +82,7 @@ interface OrdersToolbarProps {
  * One card, like the products and customers lists: the search row — search box, **Order Date**
  * range, the Filters button and Clear All — and the collapsible grid of selects under it, whose
  * first field is the fulfillment status with a count on every choice. Typing in the
- * search/total boxes is instant locally and sent to the API once the user pauses (see
+ * search box is instant locally and sent to the API once the user pauses (see
  * useDebouncedField); selects and the date range apply immediately.
  */
 export function OrdersToolbar({
@@ -144,12 +139,6 @@ export function OrdersToolbar({
 
   const [search, setSearch] = useDebouncedField(filters.search, (search) =>
     onChange({ search }),
-  )
-  const [minTotal, setMinTotal] = useDebouncedField(filters.minTotal, (minTotal) =>
-    onChange({ minTotal }),
-  )
-  const [maxTotal, setMaxTotal] = useDebouncedField(filters.maxTotal, (maxTotal) =>
-    onChange({ maxTotal }),
   )
 
   return (
@@ -293,38 +282,6 @@ export function OrdersToolbar({
                 allLabel="All Tags"
                 onChange={(tag) => onChange({ tag })}
               />
-              <div className="flex min-w-0 flex-col gap-1">
-                <label htmlFor="filter-min-total" className={FIELD_LABEL}>
-                  <DollarSignIcon width={14} height={14} className="text-text-muted" />
-                  Min total
-                </label>
-                <input
-                  id="filter-min-total"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  placeholder="0.00"
-                  value={minTotal}
-                  onChange={(event) => setMinTotal(event.target.value)}
-                  className={FIELD_INPUT}
-                />
-              </div>
-              <div className="flex min-w-0 flex-col gap-1">
-                <label htmlFor="filter-max-total" className={FIELD_LABEL}>
-                  <DollarSignIcon width={14} height={14} className="text-text-muted" />
-                  Max total
-                </label>
-                <input
-                  id="filter-max-total"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  placeholder="Any"
-                  value={maxTotal}
-                  onChange={(event) => setMaxTotal(event.target.value)}
-                  className={FIELD_INPUT}
-                />
-              </div>
               <SelectField
                 compact
                 id="filter-sort"

@@ -45,8 +45,6 @@ describe('toOrderParams', () => {
         gateway: 'shopify_payments',
         tag: 'b2b',
         cancelled: 'no',
-        minTotal: '100',
-        maxTotal: '1000.50',
         sort: 'total',
         order: 'asc',
         page: 3,
@@ -63,8 +61,6 @@ describe('toOrderParams', () => {
       gateway: 'shopify_payments',
       tag: 'b2b',
       cancelled: false,
-      min_total: 100,
-      max_total: 1000.5,
       sort: 'total',
       order: 'asc',
       page: 3,
@@ -91,12 +87,6 @@ describe('toOrderParams', () => {
   it('sends cancelled=true for "yes", and leaves it out for "any"', () => {
     expect(toOrderParams(filters({ cancelled: 'yes' })).cancelled).toBe(true)
     expect('cancelled' in toOrderParams(filters({ cancelled: '' }))).toBe(false)
-  })
-
-  it('ignores a total that is not a number or is negative', () => {
-    const params = toOrderParams(filters({ minTotal: 'abc', maxTotal: '-5' }))
-    expect('min_total' in params).toBe(false)
-    expect('max_total' in params).toBe(false)
   })
 
   it('turns whole days into the first and last second of those days on the store’s clock', () => {
@@ -153,8 +143,6 @@ describe('cache keys and tab counts', () => {
       { gateway: 'paypal' },
       { tag: 'b2b' },
       { cancelled: 'yes' },
-      { minTotal: '1' },
-      { maxTotal: '1' },
       { from: '2026-10-01' },
       { to: '2026-10-01' },
     ] as Partial<OrderFilters>[]) {
