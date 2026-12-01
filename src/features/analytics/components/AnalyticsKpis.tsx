@@ -6,7 +6,8 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import type { SalesOverview } from '../../../lib/api/salesOverview.ts'
-import { formatCount, formatMoney } from '../utils/format.ts'
+import { formatPrice } from '../../../lib/format.ts'
+import { formatCount } from '../utils/format.ts'
 
 /** "↑ 6.4%" beside a figure: how it moved against the period straight before. */
 function change(value: number | null | undefined) {
@@ -35,7 +36,7 @@ export function AnalyticsKpis({ overview }: { overview: SalesOverview | null }) 
   const items: Kpi[] = [
     {
       label: 'Revenue',
-      value: formatMoney(totals?.revenue, currency),
+      value: formatPrice(totals?.revenue, currency),
       note: change(totals?.revenue_change_percent),
       info: 'After refunds and line discounts, without shipping or tax. The percentage compares with the period before.',
       icon: PoundIcon,
@@ -56,7 +57,7 @@ export function AnalyticsKpis({ overview }: { overview: SalesOverview | null }) 
     },
     {
       label: 'Avg. order value',
-      value: formatMoney(totals?.average_order_value, currency),
+      value: formatPrice(totals?.average_order_value, currency),
       note: typeof sold === 'number' ? `${formatCount(sold)} products sold` : undefined,
       info: 'The average value of an order in the period.',
       icon: TagIcon,

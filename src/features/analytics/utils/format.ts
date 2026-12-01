@@ -1,6 +1,5 @@
 import { addDays, RANGE_PRESETS, toYmd } from '../../../components/ui/dateRange.ts'
 import type { RangePreset } from '../../../components/ui/dateRange.ts'
-import { formatPrice } from '../../../lib/format.ts'
 
 const lastDays = (days: number): RangePreset => ({
   label: days === 365 ? 'Last 12 Months' : `Last ${days} Days`,
@@ -60,30 +59,11 @@ export function formatPointName(value: string, groupBy: string): string {
 export const formatCount = (value: number | null | undefined) =>
   value === null || value === undefined ? '—' : value.toLocaleString('en-GB')
 
-/**
- * An amount in the answer's own currency. With no currency in the answer it is the number alone —
- * a currency is never guessed.
- */
-export function formatMoney(
-  value: number | null | undefined,
-  currency: string | null | undefined,
-): string {
-  if (currency || value === null || value === undefined) {
-    return formatPrice(value, currency)
-  }
-  return value.toLocaleString('en-GB', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
-}
-
-/** A money axis label: "£0", "£5k", "£1.2m" (the number alone with no currency). */
-export function formatCompactMoney(
-  value: number,
-  currency: string | null | undefined,
-): string {
+/** A money axis label: "£0", "£5k", "£1.2m". */
+export function formatCompactMoney(value: number, currency: string): string {
   return new Intl.NumberFormat('en-GB', {
-    ...(currency ? { style: 'currency' as const, currency } : {}),
+    style: 'currency',
+    currency,
     notation: 'compact',
     minimumFractionDigits: 0,
     maximumFractionDigits: 1,
@@ -107,4 +87,29 @@ export function niceTicks(max: number, count = 3, whole = false): number[] {
   const ticks = [0]
   while (ticks[ticks.length - 1] < top) ticks.push(ticks.length * step)
   return ticks
+}
+
+/**
+ * A smooth line through the points that never overshoots them (monotone cubic), so a curve can't
+ * dip below zero or rise above a real figure.
+ */
+export function smoothPath(points: { x: number; y: number }[]): string {
+  if (points.length === 0) return ''
+  const slopes = points.slice(1).map((point, index) => {
+    const previous = points[index]
+    return (point.y - previous.y) / (point.x - previous.x || 1)
+  })
+  const tangents = points.map((_, index) => {
+    const before = slopes[index - 1] ?? slopes[index] ?? 0
+    const after = slopes[index] ?? before
+    if (before * after <= 0) return 0
+    return (2 * before * after) / (before + after)
+  })
+  return points.slice(1).reduce((path, point, index) => {
+    const previous = points[index]
+    const third = (point.x - previous.x) / 3
+    return `${path} C${previous.x + third},${previous.y + tangents[index] * third} ${
+      point.x - third
+    },${point.y - tangents[index + 1] * third} ${point.x},${point.y}`
+  }, `M${points[0].x},${points[0].y}`)
 }

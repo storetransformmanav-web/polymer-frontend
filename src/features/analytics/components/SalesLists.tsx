@@ -7,8 +7,9 @@ import type {
   SalesProduct,
   SoldProduct,
 } from '../../../lib/api/salesOverview.ts'
+import { formatPrice } from '../../../lib/format.ts'
 import { useFullSalesLists } from '../hooks/useFullSalesLists.ts'
-import { formatCount, formatDayShort, formatMoney } from '../utils/format.ts'
+import { formatCount, formatDayShort } from '../utils/format.ts'
 import { CARD } from './AnalyticsCard.tsx'
 
 /** Rows each list shows before "View all": fewer on a short window, so the page still fits. */
@@ -262,7 +263,7 @@ export function SalesLists({
             </td>
             <td className={TD}>{formatCount(product.units_sold)}</td>
             <td className={`${TD} pr-4 font-bold`}>
-              {formatMoney(product.revenue, currency)}
+              {formatPrice(product.revenue, currency)}
             </td>
           </tr>
         ))}
@@ -276,7 +277,7 @@ export function SalesLists({
         empty="No low sellers in this period."
         note={
           hasFree
-            ? `Rows at ${formatMoney(0, currency)} sold units but brought in no revenue.`
+            ? `Rows at ${formatPrice(0, currency)} sold units but brought in no revenue.`
             : undefined
         }
         head={
@@ -305,7 +306,7 @@ export function SalesLists({
             <td
               className={`${TD} font-bold ${product.revenue === 0 ? 'text-warning' : ''}`}
             >
-              {formatMoney(product.revenue, currency)}
+              {formatPrice(product.revenue, currency)}
             </td>
             <td className={`${TD} pr-4`}>{formatCount(product.total_inventory)}</td>
           </tr>

@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { toYmd } from '../../../components/ui/dateRange.ts'
 import type { SalesOverview, SalesTrendPoint } from '../../../lib/api/salesOverview.ts'
+import { formatPrice } from '../../../lib/format.ts'
 import { storeToday } from '../../../lib/storeTime.ts'
 import {
   formatCompactMoney,
   formatCount,
-  formatMoney,
   formatPeriod,
   formatPointName,
   formatTick,
   niceTicks,
+  smoothPath,
 } from '../utils/format.ts'
 import { CARD, CardTitle } from './AnalyticsCard.tsx'
 
@@ -21,45 +22,9 @@ const MEASURES = [
 
 type Measure = (typeof MEASURES)[number]['key']
 
-/** The words for each grouping the API can answer with. */
-const STEP_WORDS: Record<string, string> = {
-  day: 'Daily',
-  week: 'Weekly',
-  month: 'Monthly',
-}
-const PERIOD_WORDS: Record<string, string> = { day: 'day', week: 'week', month: 'month' }
-
-// The top leaves room for the best column's figure.
-const PAD = { top: 22, right: 10, bottom: 28, left: 50 }
+const PAD = { top: 14, right: 14, bottom: 28, left: 50 }
 /** The least room a date under the axis needs. */
 const TICK_ROOM = 64
-/** A column is never wider than this, however few there are. */
-const MAX_COLUMN = 34
-/** About half the width of the figure written above the best column. */
-const BEST_LABEL_HALF = 38
-
-/** A column standing on the baseline: rounded at its top, square where it meets the axis. */
-function columnPath(left: number, top: number, width: number, base: number): string {
-  const radius = Math.max(0, Math.min(4, width / 2, base - top))
-  return `M${left},${base} V${top + radius} Q${left},${top} ${left + radius},${top} H${
-    left + width - radius
-  } Q${left + width},${top} ${left + width},${top + radius} V${base} Z`
-}
-
-/** One figure of the row above the chart. */
-function Stat({ name, value, note }: { name: string; value: string; note?: string }) {
-  return (
-    <div className="border-border flex min-w-0 flex-col border-l pl-3 first:border-l-0 first:pl-0">
-      <dt className="text-text-muted text-[0.68rem] font-semibold tracking-wide uppercase">
-        {name}
-      </dt>
-      <dd className="m-0 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-text text-[1.1rem] leading-tight font-bold">{value}</span>
-        {note && <span className="text-text-muted text-[0.72rem]">{note}</span>}
-      </dd>
-    </div>
-  )
-}
 
 /** The box's size, so the chart is drawn at its real size (text never stretches). */
 function useSize() {
@@ -79,24 +44,20 @@ function useSize() {
 }
 
 /**
- * Sales over time, as **columns** (each day, week or month is its own amount, so nothing is drawn
- * between them): one measure at a time on one scale (revenue, orders or units — never two scales
- * on one chart). Above it, the period's total, the average per day / week / month and the best
- * one; on it, the best column darker with its figure. Today's column is
- * faded while the day isn't over. Point at a column, or focus the chart and use the arrow keys
- * (Home / End too), for every figure of that period. The same figures follow as a table for
- * screen readers.
+ * Sales over time: one measure at a time on one scale (revenue, orders or units — never two
+ * scales on one chart), with every figure of a point in its tooltip. Point at the chart, or
+ * focus it and use the arrow keys. The same figures follow as a table for screen readers.
  */
 export function SalesChart({ overview }: { overview: SalesOverview }) {
   const [measure, setMeasure] = useState<Measure>('revenue')
   const [active, setActive] = useState<number | null>(null)
   const [box, { width, height }] = useSize()
+  const fillId = useId()
 
   const { trend, period } = overview
-  // Both come from the answer; neither is guessed when it is missing.
-  const { currency } = overview
-  const groupBy = period.group_by ?? ''
-  const step = STEP_WORDS[groupBy] ?? ''
+  const currency = overview.currency || 'GBP'
+  const groupBy = period.group_by || 'day'
+  const step = groupBy === 'week' ? 'Weekly' : groupBy === 'month' ? 'Monthly' : 'Daily'
   const label = MEASURES.find((item) => item.key === measure)!.label
 
   const plotWidth = Math.max(1, width - PAD.left - PAD.right)
@@ -104,42 +65,30 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
   const values = trend.map((point) => point[measure])
   const ticks = niceTicks(Math.max(0, ...values), 4, measure !== 'revenue')
   const top = ticks[ticks.length - 1]
-  const base = PAD.top + plotHeight
+  const x = (index: number) =>
+    PAD.left +
+    (trend.length > 1 ? (index / (trend.length - 1)) * plotWidth : plotWidth / 2)
   const y = (value: number) => PAD.top + plotHeight * (1 - Math.max(0, value) / top)
-  // Each period has an equal slot; its column sits in the middle with a gap beside it.
-  const slot = plotWidth / Math.max(1, trend.length)
-  const columnWidth = Math.max(
-    1,
-    Math.min(MAX_COLUMN, slot - Math.max(slot > 4 ? 2 : 0.5, slot * 0.28)),
-  )
-  const x = (index: number) => PAD.left + slot * (index + 0.5)
+  const points = values.map((value, index) => ({ x: x(index), y: y(value) }))
+  const line = smoothPath(points)
+  const base = PAD.top + plotHeight
+  const area = points.length
+    ? `${line} L${points[points.length - 1].x},${base} L${points[0].x},${base} Z`
+    : ''
   const every = Math.max(
     1,
     Math.ceil(trend.length / Math.floor(plotWidth / TICK_ROOM || 1)),
   )
-  // The best period and the average (a figure above the chart) only mean something with more
-  // than one period.
-  const highest = Math.max(0, ...values)
-  const bestIndex = trend.length > 1 && highest > 0 ? values.indexOf(highest) : -1
-  const average =
-    trend.length > 1 ? values.reduce((sum, value) => sum + value, 0) / trend.length : 0
-  const per = PERIOD_WORDS[groupBy] ?? 'period'
-  /** "Daily revenue", or just "Revenue" when the answer names no grouping. */
-  const series = step ? `${step} ${label.toLowerCase()}` : label
+  const markers = trend.length <= 62 && plotWidth / Math.max(1, trend.length) >= 9
 
-  const money = (value: number) => formatMoney(value, currency)
+  const money = (value: number) => formatPrice(value, currency)
   const today = toYmd(storeToday())
   const shown: SalesTrendPoint | null = active === null ? null : (trend[active] ?? null)
-  const isToday = (point: SalesTrendPoint) =>
-    groupBy === 'day' && point.period_start === today
-
-  /** A figure of the chosen measure, in words; an average may have one decimal. */
-  const figure = (value: number) =>
-    measure === 'revenue' ? money(value) : formatCount(Math.round(value * 10) / 10)
 
   function pointAt(clientX: number, left: number) {
     if (!trend.length) return
-    const index = Math.floor((clientX - left - PAD.left) / slot)
+    const ratio = (clientX - left - PAD.left) / plotWidth
+    const index = Math.round(ratio * (trend.length - 1))
     setActive(Math.min(trend.length - 1, Math.max(0, index)))
   }
 
@@ -150,7 +99,7 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
     >
       <CardTitle
         title="Sales over time"
-        note={`${series}, ${formatPeriod(period.date_from, period.date_to)}`}
+        note={`${step} ${label.toLowerCase()}, ${formatPeriod(period.date_from, period.date_to)}`}
       >
         <div
           role="group"
@@ -175,31 +124,9 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
         </div>
       </CardTitle>
 
-      {trend.length > 0 && (
-        <dl className="mt-3 mb-0 grid grid-cols-1 gap-y-2 sm:grid-cols-3 sm:gap-x-3">
-          <Stat
-            name={`Total ${label.toLowerCase()}`}
-            value={figure(overview.totals[measure])}
-          />
-          <Stat
-            name={`Average per ${per}`}
-            value={trend.length > 1 ? figure(average) : '—'}
-          />
-          <Stat
-            name={`Best ${per}`}
-            value={bestIndex >= 0 ? figure(highest) : '—'}
-            note={
-              bestIndex >= 0
-                ? formatPointName(trend[bestIndex].period_start, groupBy)
-                : undefined
-            }
-          />
-        </dl>
-      )}
-
       <div
         ref={box}
-        className="relative mt-2 h-60 w-full xl:h-auto xl:min-h-40 xl:flex-1"
+        className="relative mt-3 h-60 w-full xl:h-auto xl:min-h-40 xl:flex-1"
       >
         {trend.length === 0 ? (
           <p className="text-text-muted m-0 py-16 text-center text-[0.85rem]">
@@ -224,11 +151,6 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
             onFocus={() => setActive((current) => current ?? trend.length - 1)}
             onBlur={() => setActive(null)}
             onKeyDown={(event) => {
-              if (event.key === 'Home' || event.key === 'End') {
-                event.preventDefault()
-                setActive(event.key === 'Home' ? 0 : trend.length - 1)
-                return
-              }
               if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
               event.preventDefault()
               const move = event.key === 'ArrowLeft' ? -1 : 1
@@ -240,17 +162,12 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
               )
             }}
           >
-            {/* The slot being read is shaded, so a thin or empty column is still easy to see. */}
-            {active !== null && trend[active] && (
-              <rect
-                x={PAD.left + slot * active}
-                y={PAD.top}
-                width={slot}
-                height={plotHeight}
-                rx={4}
-                className="fill-accent-tint"
-              />
-            )}
+            <defs>
+              <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.03" />
+              </linearGradient>
+            </defs>
             {ticks.map((tick) => (
               <g key={tick}>
                 <line
@@ -258,7 +175,7 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
                   x2={width - PAD.right}
                   y1={y(tick)}
                   y2={y(tick)}
-                  className={tick === 0 ? 'stroke-border-strong' : 'stroke-border'}
+                  className="stroke-border"
                 />
                 <text
                   x={PAD.left - 8}
@@ -273,58 +190,60 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
               </g>
             ))}
             {trend.map((point, index) =>
-              values[index] > 0 ? (
-                <path
-                  key={point.period_start}
-                  d={columnPath(
-                    x(index) - columnWidth / 2,
-                    // A small sale still shows as a sliver, never as nothing.
-                    Math.min(y(values[index]), base - 2),
-                    columnWidth,
-                    base,
-                  )}
-                  className={`transition-opacity ${
-                    index === bestIndex ? 'fill-accent-hover' : 'fill-accent'
-                  }`}
-                  opacity={
-                    active !== null && active !== index ? 0.45 : isToday(point) ? 0.55 : 1
-                  }
-                />
-              ) : null,
-            )}
-            {bestIndex >= 0 && active === null && (
-              <text
-                x={Math.min(
-                  width - PAD.right - BEST_LABEL_HALF,
-                  Math.max(PAD.left + BEST_LABEL_HALF, x(bestIndex)),
-                )}
-                y={y(highest) - 7}
-                textAnchor="middle"
-                className="fill-text text-[0.7rem] font-bold tabular-nums"
-              >
-                {figure(highest)}
-              </text>
-            )}
-            {trend.map((point, index) =>
               // Every nth date, and the last one in place of a neighbour it would run into.
               (index % every === 0 && trend.length - 1 - index >= every) ||
               index === trend.length - 1 ? (
                 <text
                   key={point.period_start}
-                  x={
-                    index === trend.length - 1 && slot < TICK_ROOM
-                      ? width - PAD.right
-                      : x(index)
-                  }
+                  x={x(index)}
                   y={height - 8}
                   textAnchor={
-                    index === trend.length - 1 && slot < TICK_ROOM ? 'end' : 'middle'
+                    index === 0 ? 'start' : index === trend.length - 1 ? 'end' : 'middle'
                   }
                   className="fill-text-muted text-[0.68rem]"
                 >
                   {formatTick(point.period_start, groupBy)}
                 </text>
               ) : null,
+            )}
+            <path d={area} fill={`url(#${fillId})`} />
+            <path
+              d={line}
+              fill="none"
+              className="stroke-accent"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {markers &&
+              points.map((point, index) => (
+                <circle
+                  key={trend[index].period_start}
+                  cx={point.x}
+                  cy={point.y}
+                  r={2.5}
+                  className="fill-bg stroke-accent"
+                  strokeWidth={1.5}
+                />
+              ))}
+            {active !== null && points[active] && (
+              <g>
+                <line
+                  x1={points[active].x}
+                  x2={points[active].x}
+                  y1={PAD.top}
+                  y2={base}
+                  className="stroke-border-strong"
+                  strokeDasharray="4 4"
+                />
+                <circle
+                  cx={points[active].x}
+                  cy={points[active].y}
+                  r={5}
+                  className="fill-accent stroke-bg"
+                  strokeWidth={2}
+                />
+              </g>
             )}
           </svg>
         )}
@@ -334,16 +253,14 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
             role="status"
             className="border-border bg-bg pointer-events-none absolute top-1 z-10 w-44 rounded-lg border px-3 py-2 shadow-lg"
             style={{
-              // Beside the column, on whichever side has room.
+              // Beside the point, on whichever side has room.
               left:
-                x(active) + slot / 2 + 184 > width
-                  ? Math.max(0, x(active) - slot / 2 - 184)
-                  : x(active) + slot / 2 + 8,
+                x(active) + 188 > width ? Math.max(0, x(active) - 188) : x(active) + 12,
             }}
           >
             <p className="text-text m-0 mb-1 text-[0.76rem] font-bold">
               {formatPointName(shown.period_start, groupBy)}
-              {isToday(shown) && (
+              {groupBy === 'day' && shown.period_start === today && (
                 <span className="text-text-muted font-normal"> · today so far</span>
               )}
             </p>
@@ -373,28 +290,6 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
           </div>
         )}
       </div>
-
-      {bestIndex >= 0 && (
-        <ul className="text-text-muted m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 pt-1 text-[0.72rem]">
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="bg-accent h-2.5 w-2.5 rounded-sm" />
-            {series}
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="bg-accent-hover h-2.5 w-2.5 rounded-sm" />
-            Best {per}
-          </li>
-          {trend.some(isToday) && (
-            <li className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="bg-accent h-2.5 w-2.5 rounded-sm opacity-55"
-              />
-              Today so far
-            </li>
-          )}
-        </ul>
-      )}
 
       <div className="sr-only">
         <table>
