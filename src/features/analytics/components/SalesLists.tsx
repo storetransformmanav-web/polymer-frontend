@@ -31,6 +31,7 @@ import { useCardOrder } from '../hooks/useCardOrder.ts'
 import { useFullSalesLists } from '../hooks/useFullSalesLists.ts'
 import { moveCard } from '../utils/cardOrder.ts'
 import { formatCount, formatDayShort } from '../utils/format.ts'
+import { InfoTip } from '../../../components/ui/InfoTip.tsx'
 import { CARD } from './AnalyticsCard.tsx'
 
 const TH = 'bg-table-head px-2.5 py-2 text-center align-middle'
@@ -298,6 +299,7 @@ function ListCard({
   handle,
   listKey,
   title,
+  info,
   total,
   list,
   empty,
@@ -310,6 +312,8 @@ function ListCard({
   handle: ReactNode
   listKey: ListKey
   title: string
+  /** What the list holds, from the backend's `sections`: a small (i) beside the title shows it on hover. */
+  info?: string | null
   /** How many products are in this group altogether. */
   total: number
   list: ListState<RowProduct>
@@ -340,6 +344,7 @@ function ListCard({
         <div className="min-w-0 flex-1">
           <h2 className="text-text m-0 flex items-center gap-2 text-[1.02rem] leading-tight font-bold">
             {title}
+            {info && <InfoTip label={title} text={info} />}
             <span
               className={`rounded-full px-2.5 py-px text-[0.8rem] font-bold tabular-nums ${tone}`}
             >
@@ -650,6 +655,7 @@ export function SalesLists({
       handle: gripFor(key),
       listKey: key,
       title: titleOf(key),
+      info: section(key)?.info,
       total: totals[key],
     }
     switch (key) {

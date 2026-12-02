@@ -1,7 +1,10 @@
 import {
+  BoxesIcon,
+  CheckCircleIcon,
   OrdersIcon,
   PoundIcon,
   ProductsIcon,
+  RefreshIcon,
   TagIcon,
 } from '../../../components/ui/icons.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
@@ -25,17 +28,24 @@ function change(value: number | null | undefined) {
 }
 
 /**
- * The four headline figures for the period, in the same compact cards as the Products page. Each
- * shows a dash until the answer arrives.
+ * The headline figures for the period (units, revenue, orders, sale and refunded orders, average
+ * order value, products sold), in the same compact cards as the Orders page. Each shows a dash until
+ * the answer arrives.
  */
 export function AnalyticsKpis({ overview }: { overview: SalesOverview | null }) {
   const totals = overview?.totals
   const currency = overview?.currency
-  const sold = totals?.products_sold
 
   const items: Kpi[] = [
     {
-      label: 'Net revenue (excl. VAT & shipping)',
+      label: 'Units sold',
+      value: formatCount(totals?.units_sold),
+      note: change(totals?.units_change_percent),
+      info: 'Units sold after refunds. The percentage compares with the period before.',
+      icon: ProductsIcon,
+    },
+    {
+      label: 'Revenue',
       value: formatPrice(totals?.revenue, currency),
       note: change(totals?.revenue_change_percent),
       info: 'Net revenue: after refunds and line discounts, without VAT or shipping. The percentage compares with the period before.',
@@ -49,18 +59,28 @@ export function AnalyticsKpis({ overview }: { overview: SalesOverview | null }) 
       icon: OrdersIcon,
     },
     {
-      label: 'Units sold',
-      value: formatCount(totals?.units_sold),
-      note: change(totals?.units_change_percent),
-      info: 'Units sold after refunds. The percentage compares with the period before.',
-      icon: ProductsIcon,
+      label: 'Sale orders',
+      value: formatCount(totals?.sale_orders),
+      info: 'Orders in the period that were sales.',
+      icon: CheckCircleIcon,
+    },
+    {
+      label: 'Refunded orders',
+      value: formatCount(totals?.refunded_orders),
+      info: 'Orders in the period that were refunded.',
+      icon: RefreshIcon,
     },
     {
       label: 'Avg. order value',
       value: formatPrice(totals?.average_order_value, currency),
-      note: typeof sold === 'number' ? `${formatCount(sold)} products sold` : undefined,
       info: 'The average value of an order in the period.',
       icon: TagIcon,
+    },
+    {
+      label: 'Products sold',
+      value: formatCount(totals?.products_sold),
+      info: 'Different products that sold at least once in the period.',
+      icon: BoxesIcon,
     },
   ]
 
