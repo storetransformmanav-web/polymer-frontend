@@ -33,6 +33,32 @@ const soldProductSchema = productSchema.extend({
   label: optionalText,
 })
 
+/**
+ * A product of the out-of-stock list: active, no stock left, best sellers first. It carries what it
+ * sold in the period and — so a product that sold out (and so stopped selling) still shows its
+ * demand — what it sold in the last `recent_days` days.
+ */
+const outOfStockProductSchema = productSchema.extend({
+  units_sold: optionalNumber,
+  revenue: amount.nullish(),
+  orders: optionalNumber,
+  share_percent: optionalNumber,
+  rank: optionalNumber,
+  level: optionalText,
+  label: optionalText,
+  recent_units_sold: optionalNumber,
+  recent_revenue: amount.nullish(),
+  recent_days: optionalNumber,
+})
+
+/** A list's own title, count and explanation, in the order the backend wants them shown. */
+const sectionSchema = z.object({
+  key: z.string(),
+  title: optionalText,
+  count: optionalNumber,
+  info: optionalText,
+})
+
 const trendPointSchema = z.object({
   period_start: z.string(),
   units_sold: z.number(),
@@ -66,10 +92,15 @@ const overviewSchema = z.object({
     low: z.number(),
     none: z.number(),
     none_active: optionalNumber,
+    out_of_stock: optionalNumber,
+    out_of_stock_sold: optionalNumber,
   }),
   top_products: z.array(soldProductSchema),
   low_products: z.array(soldProductSchema),
   unsold_products: z.array(productSchema),
+  /** Not in older answers, so it may be missing. */
+  out_of_stock_products: z.array(outOfStockProductSchema).default([]),
+  sections: z.array(sectionSchema).default([]),
   trend: z.array(trendPointSchema),
 })
 
@@ -82,6 +113,8 @@ export type SalesOverview = z.infer<typeof overviewSchema>
 export type SalesTrendPoint = z.infer<typeof trendPointSchema>
 export type SoldProduct = z.infer<typeof soldProductSchema>
 export type SalesProduct = z.infer<typeof productSchema>
+export type OutOfStockProduct = z.infer<typeof outOfStockProductSchema>
+export type SalesSection = z.infer<typeof sectionSchema>
 
 export interface SalesOverviewParams {
   /** Chart points: day / week / month; `auto` lets the backend choose. */

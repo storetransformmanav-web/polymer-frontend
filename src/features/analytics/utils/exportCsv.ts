@@ -23,6 +23,7 @@ export function buildSalesReportCsv(overview: SalesOverview): string {
         ['Good sellers', levels.good, ''],
         ['Low sellers', levels.low, ''],
         ['No sales', levels.none, ''],
+        ['Out of stock', levels.out_of_stock ?? '', ''],
       ],
     ),
     buildCsv(
@@ -51,7 +52,26 @@ export function buildSalesReportCsv(overview: SalesOverview): string {
     item.share_percent,
     item.total_inventory,
     item.last_sold_on,
+    '',
+    '',
   ])
+  for (const item of overview.out_of_stock_products) {
+    productRows.push([
+      'Out of stock',
+      item.rank ?? '',
+      item.title,
+      item.handle,
+      item.status,
+      item.units_sold ?? 0,
+      item.revenue ?? 0,
+      item.orders ?? 0,
+      item.share_percent ?? 0,
+      item.total_inventory,
+      item.last_sold_on,
+      item.recent_units_sold ?? '',
+      item.recent_revenue ?? '',
+    ])
+  }
   for (const item of overview.unsold_products) {
     productRows.push([
       'Unsold products',
@@ -65,6 +85,8 @@ export function buildSalesReportCsv(overview: SalesOverview): string {
       0,
       item.total_inventory,
       item.last_sold_on,
+      '',
+      '',
     ])
   }
   sections.push(
@@ -81,6 +103,8 @@ export function buildSalesReportCsv(overview: SalesOverview): string {
         'Share %',
         'Inventory',
         'Last sold',
+        'Units sold, recent days',
+        'Revenue, recent days',
       ],
       productRows,
     ),

@@ -87,16 +87,21 @@ export function AnalyticsPage() {
       {overview ? (
         <div
           aria-busy={isShowingPrevious}
-          className={`flex flex-col gap-3 transition-opacity lg:flex-[1_0_auto] ${
+          className={`flex flex-col gap-3 transition-opacity lg:min-h-0 lg:flex-1 lg:shrink! ${
             isShowingPrevious ? 'opacity-60' : ''
           }`}
         >
-          <div className="grid gap-3 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="grid gap-3 xl:min-h-[22rem] xl:flex-[3_1_0%] xl:grid-cols-[minmax(0,1fr)_21rem]">
             <SalesChart overview={overview} />
             <ProductHealth overview={overview} />
           </div>
           {/* A new period or store starts the lists short again. */}
-          <SalesLists key={JSON.stringify(params)} overview={overview} params={params} />
+          <SalesLists
+            key={JSON.stringify(params)}
+            overview={overview}
+            params={params}
+            className="xl:min-h-[16rem] xl:flex-[4_1_0%]"
+          />
         </div>
       ) : (
         !error && !problem && <Skeleton />
