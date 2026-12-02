@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { CalendarIcon } from '../../../components/ui/icons.tsx'
+import type { ProductOrdersTarget } from '../../orders/index.ts'
 import type {
   OutOfStockProduct,
   SalesOverview,
@@ -69,17 +69,24 @@ interface RowProduct {
 }
 
 /** A product's cell in every list: its name (a link to its page), the label and a "New" mark. */
-function ProductCell({ product }: { product: RowProduct }) {
+function ProductCell({
+  product,
+  onShowProduct,
+}: {
+  product: RowProduct
+  onShowProduct: (id: string) => void
+}) {
   return (
     <td className="py-2.5 pr-2.5 pl-4 align-middle">
       <div className="min-w-0">
-        <Link
-          to={`/products/${encodeURIComponent(product.id)}`}
+        <button
+          type="button"
+          onClick={() => onShowProduct(product.id)}
           title={product.title}
-          className="text-text hover:text-accent block truncate font-semibold no-underline hover:underline"
+          className="text-text hover:text-accent block max-w-full cursor-pointer truncate border-none bg-transparent p-0 text-left font-semibold hover:underline"
         >
           {product.title}
-        </Link>
+        </button>
         {(product.label || product.is_new) && (
           <span className="mt-0.5 flex flex-wrap gap-1.5">
             {product.is_new && (
@@ -106,19 +113,24 @@ function ProductCell({ product }: { product: RowProduct }) {
 }
 
 /**
- * The address of the order list narrowed to a product's orders in the period — the orders the
- * figures count (the answer's `orders_filter`, not cancelled).
+ * The orders a product's order count stands for: the answer's own dates and cancelled choice
+ * (`orders_filter`; the period's dates when it sends none, so the dates always go along). They are
+ * shown in place on this page, not on another one.
  */
-function ordersPath(productId: string, overview: SalesOverview): string {
+function ordersTarget(
+  product: { id: string; title: string },
+  overview: SalesOverview,
+  shop: string | undefined,
+): ProductOrdersTarget {
   const filter = overview.orders_filter
-  const query = new URLSearchParams({ product_id: productId })
-  // The answer's own dates; the period's when it sends none, so the dates always go along.
-  const from = filter?.from || overview.period.date_from
-  const to = filter?.to || overview.period.date_to
-  if (from) query.set('from', from)
-  if (to) query.set('to', to)
-  query.set('cancelled', String(filter?.cancelled ?? false))
-  return `/orders?${query.toString()}`
+  return {
+    productId: product.id,
+    title: product.title,
+    from: filter?.from || overview.period.date_from || undefined,
+    to: filter?.to || overview.period.date_to || undefined,
+    cancelled: filter?.cancelled ?? false,
+    shop,
+  }
 }
 
 /** The stock in a pill: red when there is none. */
@@ -282,13 +294,19 @@ function ListPanel({
 /**
  * The product lists under the chart, as the tabs of one card — top sellers, out of stock, active
  * products that sold nothing and low sellers, in the order the answer's `sections` give. All four
- * share the same columns; a title opens the product and an order count the product's orders.
+ * share the same columns; a title shows the product's details and an order count its orders, both in place on this page.
  */
 export function SalesLists({
   overview,
   params,
+  onShowOrders,
+  onShowProduct,
   className = '',
 }: {
+  /** An order count was pressed: show that product's orders (the page does it, in place). */
+  onShowOrders: (target: ProductOrdersTarget) => void
+  /** A product's name was pressed: show its details (the page does it, in place). */
+  onShowProduct: (id: string) => void
   /** Sizing from the page (the height it leaves for the card). */
   className?: string
   overview: SalesOverview
@@ -387,17 +405,18 @@ export function SalesLists({
   /** The same row in all four lists: title, stock, units, orders (a link), revenue, last sold. */
   const row = (product: RowProduct) => (
     <tr key={product.id} className={ROW}>
-      <ProductCell product={product} />
+      <ProductCell product={product} onShowProduct={onShowProduct} />
       <StockCell value={product.total_inventory} />
       <td className={`${TD} text-center`}>{formatCount(product.units_sold ?? 0)}</td>
       <td className={`${TD} text-center`}>
-        <Link
-          to={ordersPath(product.id, overview)}
+        <button
+          type="button"
+          onClick={() => onShowOrders(ordersTarget(product, overview, params.shop))}
           title="Show this product's orders"
-          className="text-accent font-semibold no-underline hover:underline"
+          className="text-accent cursor-pointer border-none bg-transparent p-0 font-semibold tabular-nums hover:underline"
         >
           {formatCount(product.orders ?? 0)}
-        </Link>
+        </button>
       </td>
       <td className={`${TD} text-center font-semibold`}>
         {product.revenue == null ? '—' : formatPrice(product.revenue, currency)}
