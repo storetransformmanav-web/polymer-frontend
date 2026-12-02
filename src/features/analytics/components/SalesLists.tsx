@@ -17,7 +17,7 @@ import { CARD } from './AnalyticsCard.tsx'
 const TH_BASE = 'bg-table-head px-2.5 py-2'
 const TH = `${TH_BASE} text-right`
 const TH_LEFT = `${TH_BASE} text-left`
-const TD = 'px-2.5 py-1.5 text-right align-middle tabular-nums'
+const TD = 'px-2.5 py-1.5 text-center align-middle tabular-nums'
 const ROW = 'border-border hover:bg-accent-tint/60 border-b last:border-b-0'
 
 type TabKey =
@@ -66,6 +66,81 @@ function ProductName({ product }: { product: SalesProduct }) {
     </Link>
   )
 }
+
+type CellProduct = SalesProduct & { label?: string | null; level?: string | null }
+
+/** A product's cell in every list: its picture, name and — when the answer has one — label. */
+function ProductCell({ product }: { product: CellProduct }) {
+  const picture = safeUrl(product.image_url)
+  return (
+    <td className="py-2 pr-2.5 pl-4 align-middle">
+      <div className="flex min-w-0 items-center gap-3">
+        {picture ? (
+          <img
+            src={picture}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="h-11 w-11 shrink-0 object-contain"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="text-text-muted bg-surface border-border flex h-11 w-11 shrink-0 items-center justify-center rounded-md border"
+          >
+            <ImageIcon width={18} height={18} />
+          </span>
+        )}
+        <div className="min-w-0">
+          <ProductName product={product} />
+          {product.label && (
+            <span
+              className={`mt-0.5 inline-block rounded-md px-2 py-px text-[0.7rem] font-bold ${
+                product.level?.toLowerCase() === 'low'
+                  ? 'bg-warning-bg text-warning'
+                  : 'bg-accent-tint text-text'
+              }`}
+            >
+              {product.label}
+            </span>
+          )}
+        </div>
+      </div>
+    </td>
+  )
+}
+
+/** The stock in a pill: red when there is none. */
+function StockCell({ value }: { value: number | null | undefined }) {
+  return (
+    <td className="px-2.5 py-2 text-center align-middle">
+      {value == null ? (
+        '—'
+      ) : (
+        <span
+          className={`inline-block min-w-10 rounded-full px-3 py-0.5 text-[0.82rem] font-bold tabular-nums ${
+            value > 0 ? 'bg-accent-tint text-accent' : 'bg-danger-bg text-danger'
+          }`}
+        >
+          {formatCount(value)}
+        </span>
+      )}
+    </td>
+  )
+}
+
+function LastSoldCell({ day }: { day: string | null | undefined }) {
+  return (
+    <td className={`${TD} text-center whitespace-nowrap`}>
+      <span className="inline-flex items-center justify-center gap-2">
+        <CalendarIcon width={15} height={15} className="text-text-muted" />
+        {day ? formatDayShort(day) : 'Never'}
+      </span>
+    </td>
+  )
+}
+
+const TH_C = `${TH} text-center align-middle`
 
 interface ListState<T> {
   /** The rows to draw. */
@@ -269,8 +344,6 @@ export function SalesLists({
     document.getElementById(tabId(keys[next]))?.focus()
   }
 
-  // A bar is as long as its share of revenue next to the biggest share shown.
-  const biggest = Math.max(0, ...top.rows.map((product) => product.share_percent ?? 0))
   const hasFree = low.rows.some((product) => product.revenue === 0)
   const mostStockFirst = unsold.rows.every(
     (product, index) =>
@@ -288,50 +361,40 @@ export function SalesLists({
             total={totals[key]}
             list={top}
             empty="Nothing sold in this period."
+            tableClass="min-w-[44rem]"
             head={
               <tr>
-                <th scope="col" className={`${TH_LEFT} pl-4`}>
+                <th scope="col" className={`${TH_LEFT} pl-4 align-middle`}>
                   Product
                 </th>
-                <th scope="col" className={`${TH} w-16`}>
-                  Units
+                <th scope="col" className={`${TH_C} w-28`}>
+                  Inventory
                 </th>
-                <th scope="col" className={`${TH} w-28 pr-4`}>
+                <th scope="col" className={`${TH_C} w-24`}>
+                  Units Sold
+                </th>
+                <th scope="col" className={`${TH_C} w-20`}>
+                  Orders
+                </th>
+                <th scope="col" className={`${TH_C} w-28`}>
                   Revenue
+                </th>
+                <th scope="col" className={`${TH_C} w-40`}>
+                  Last Sold
                 </th>
               </tr>
             }
           >
             {top.rows.map((product) => (
               <tr key={product.id} className={ROW}>
-                <td className="py-1.5 pr-2.5 pl-4 align-middle">
-                  <ProductName product={product} />
-                  {typeof product.share_percent === 'number' && (
-                    <span className="mt-0.5 flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="bg-surface border-border relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full border"
-                      >
-                        <span
-                          className="bg-accent absolute inset-y-0 left-0 rounded-full"
-                          style={{
-                            width: `${biggest > 0 ? (product.share_percent / biggest) * 100 : 0}%`,
-                          }}
-                        />
-                      </span>
-                      <span className="text-text-muted shrink-0 text-[0.72rem]">
-                        {product.share_percent.toLocaleString('en-GB', {
-                          maximumFractionDigits: 1,
-                        })}
-                        % of revenue
-                      </span>
-                    </span>
-                  )}
-                </td>
-                <td className={TD}>{formatCount(product.units_sold)}</td>
-                <td className={`${TD} pr-4 font-bold`}>
+                <ProductCell product={product} />
+                <StockCell value={product.total_inventory} />
+                <td className={`${TD} text-center`}>{formatCount(product.units_sold)}</td>
+                <td className={`${TD} text-center`}>{formatCount(product.orders)}</td>
+                <td className={`${TD} text-center`}>
                   {formatPrice(product.revenue, currency)}
                 </td>
+                <LastSoldCell day={product.last_sold_on} />
               </tr>
             ))}
           </ListPanel>
@@ -351,142 +414,69 @@ export function SalesLists({
                   <th scope="col" rowSpan={2} className={`${TH_LEFT} pl-4 align-middle`}>
                     Product
                   </th>
-                  <th
-                    scope="col"
-                    rowSpan={2}
-                    className={`${TH} w-28 text-center align-middle`}
-                  >
+                  <th scope="col" rowSpan={2} className={`${TH_C} w-28`}>
                     Inventory
                   </th>
-                  <th
-                    scope="col"
-                    rowSpan={2}
-                    className={`${TH} w-24 text-center align-middle`}
-                  >
+                  <th scope="col" rowSpan={2} className={`${TH_C} w-24`}>
                     Units Sold
                   </th>
-                  <th
-                    scope="col"
-                    rowSpan={2}
-                    className={`${TH} w-20 text-center align-middle`}
-                  >
+                  <th scope="col" rowSpan={2} className={`${TH_C} w-20`}>
                     Orders
                   </th>
-                  <th
-                    scope="col"
-                    rowSpan={2}
-                    className={`${TH} w-28 text-center align-middle`}
-                  >
+                  <th scope="col" rowSpan={2} className={`${TH_C} w-28`}>
                     Revenue
                   </th>
                   <th
                     scope="colgroup"
                     colSpan={2}
-                    className="bg-accent/25 text-text px-2.5 py-2 text-center"
+                    className="text-text bg-[color-mix(in_srgb,var(--color-accent)_25%,var(--color-table-head))] px-2.5 py-2 text-center"
                   >
                     {recentDays ? `Recent (Last ${recentDays} Days)` : 'Recent'}
                   </th>
-                  <th
-                    scope="col"
-                    rowSpan={2}
-                    className={`${TH} w-40 text-center align-middle`}
-                  >
+                  <th scope="col" rowSpan={2} className={`${TH_C} w-40`}>
                     Last Sold
                   </th>
                 </tr>
                 <tr>
-                  <th scope="col" className="bg-accent/15 w-28 px-2.5 py-2 text-center">
+                  <th
+                    scope="col"
+                    className="w-28 bg-[color-mix(in_srgb,var(--color-accent)_12%,var(--color-table-head))] px-2.5 py-2 text-center"
+                  >
                     Units Sold
                   </th>
-                  <th scope="col" className="bg-accent/15 w-32 px-2.5 py-2 text-center">
+                  <th
+                    scope="col"
+                    className="w-32 bg-[color-mix(in_srgb,var(--color-accent)_12%,var(--color-table-head))] px-2.5 py-2 text-center"
+                  >
                     Revenue
                   </th>
                 </tr>
               </>
             }
           >
-            {outOfStock.rows.map((product) => {
-              const picture = safeUrl(product.image_url)
-              return (
-                <tr key={product.id} className={ROW}>
-                  <td className="py-2 pr-2.5 pl-4 align-middle">
-                    <div className="flex min-w-0 items-center gap-3">
-                      {picture ? (
-                        <img
-                          src={picture}
-                          alt=""
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="h-11 w-11 shrink-0 object-contain"
-                        />
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          className="text-text-muted bg-surface border-border flex h-11 w-11 shrink-0 items-center justify-center rounded-md border"
-                        >
-                          <ImageIcon width={18} height={18} />
-                        </span>
-                      )}
-                      <div className="min-w-0">
-                        <ProductName product={product} />
-                        {product.handle && (
-                          <span
-                            title={product.handle}
-                            className="text-text-muted block truncate text-[0.72rem]"
-                          >
-                            {product.handle}
-                          </span>
-                        )}
-                        {product.label && (
-                          <span
-                            className={`mt-0.5 inline-block rounded-md px-2 py-px text-[0.7rem] font-bold ${
-                              product.level?.toLowerCase() === 'low'
-                                ? 'bg-warning-bg text-warning'
-                                : 'bg-accent-tint text-text'
-                            }`}
-                          >
-                            {product.label}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-2.5 py-2 text-center align-middle">
-                    <span className="bg-danger-bg text-danger inline-block min-w-10 rounded-full px-3 py-0.5 text-[0.82rem] font-bold tabular-nums">
-                      {formatCount(product.total_inventory)}
-                    </span>
-                  </td>
-                  <td className={`${TD} text-center`}>
-                    {formatCount(product.units_sold)}
-                  </td>
-                  <td className={`${TD} text-center`}>{formatCount(product.orders)}</td>
-                  <td className={`${TD} text-center`}>
-                    {product.revenue == null
-                      ? '—'
-                      : formatPrice(product.revenue, currency)}
-                  </td>
-                  <td className={`${TD} bg-accent-tint/70 text-center`}>
-                    <span className="inline-flex items-center justify-center gap-2 font-bold">
-                      <BarChartIcon width={15} height={15} className="text-accent" />
-                      {formatCount(product.recent_units_sold)}
-                    </span>
-                  </td>
-                  <td className={`${TD} bg-accent-tint/70 text-center font-bold`}>
-                    {product.recent_revenue == null
-                      ? '—'
-                      : formatPrice(product.recent_revenue, currency)}
-                  </td>
-                  <td className={`${TD} text-center whitespace-nowrap`}>
-                    <span className="inline-flex items-center justify-center gap-2">
-                      <CalendarIcon width={15} height={15} className="text-text-muted" />
-                      {product.last_sold_on
-                        ? formatDayShort(product.last_sold_on)
-                        : 'Never'}
-                    </span>
-                  </td>
-                </tr>
-              )
-            })}
+            {outOfStock.rows.map((product) => (
+              <tr key={product.id} className={ROW}>
+                <ProductCell product={product} />
+                <StockCell value={product.total_inventory} />
+                <td className={`${TD} text-center`}>{formatCount(product.units_sold)}</td>
+                <td className={`${TD} text-center`}>{formatCount(product.orders)}</td>
+                <td className={`${TD} text-center`}>
+                  {product.revenue == null ? '—' : formatPrice(product.revenue, currency)}
+                </td>
+                <td className={`${TD} bg-accent-tint/70 text-center`}>
+                  <span className="inline-flex items-center justify-center gap-2 font-bold">
+                    <BarChartIcon width={15} height={15} className="text-accent" />
+                    {formatCount(product.recent_units_sold)}
+                  </span>
+                </td>
+                <td className={`${TD} bg-accent-tint/70 text-center font-bold`}>
+                  {product.recent_revenue == null
+                    ? '—'
+                    : formatPrice(product.recent_revenue, currency)}
+                </td>
+                <LastSoldCell day={product.last_sold_on} />
+              </tr>
+            ))}
           </ListPanel>
         )
 
@@ -502,31 +492,26 @@ export function SalesLists({
                 ? 'Most stock first: money sitting on the shelves.'
                 : undefined
             }
+            tableClass="min-w-[32rem]"
             head={
               <tr>
-                <th scope="col" className={`${TH_LEFT} pl-4`}>
+                <th scope="col" className={`${TH_LEFT} pl-4 align-middle`}>
                   Product
                 </th>
-                <th scope="col" className={`${TH} w-24`}>
-                  Stock
+                <th scope="col" className={`${TH_C} w-28`}>
+                  Inventory
                 </th>
-                <th scope="col" className={`${TH} w-32 pr-4`}>
-                  Last sold
+                <th scope="col" className={`${TH_C} w-40`}>
+                  Last Sold
                 </th>
               </tr>
             }
           >
             {unsold.rows.map((product) => (
               <tr key={product.id} className={ROW}>
-                <td className="py-1.5 pr-2.5 pl-4 align-middle">
-                  <ProductName product={product} />
-                </td>
-                <td className={`${TD} font-bold`}>
-                  {formatCount(product.total_inventory)}
-                </td>
-                <td className={`${TD} text-text-muted pr-4 whitespace-nowrap`}>
-                  {product.last_sold_on ? formatDayShort(product.last_sold_on) : 'Never'}
-                </td>
+                <ProductCell product={product} />
+                <StockCell value={product.total_inventory} />
+                <LastSoldCell day={product.last_sold_on} />
               </tr>
             ))}
           </ListPanel>
@@ -544,35 +529,42 @@ export function SalesLists({
                 ? `Rows at ${formatPrice(0, currency)} sold units but brought in no revenue.`
                 : undefined
             }
+            tableClass="min-w-[46rem]"
             head={
               <tr>
-                <th scope="col" className={`${TH_LEFT} pl-4`}>
+                <th scope="col" className={`${TH_LEFT} pl-4 align-middle`}>
                   Product
                 </th>
-                <th scope="col" className={`${TH} w-16`}>
-                  Units
+                <th scope="col" className={`${TH_C} w-28`}>
+                  Inventory
                 </th>
-                <th scope="col" className={`${TH} w-28`}>
+                <th scope="col" className={`${TH_C} w-24`}>
+                  Units Sold
+                </th>
+                <th scope="col" className={`${TH_C} w-20`}>
+                  Orders
+                </th>
+                <th scope="col" className={`${TH_C} w-28`}>
                   Revenue
                 </th>
-                <th scope="col" className={`${TH} w-24 pr-4`}>
-                  Stock
+                <th scope="col" className={`${TH_C} w-40`}>
+                  Last Sold
                 </th>
               </tr>
             }
           >
             {low.rows.map((product) => (
               <tr key={product.id} className={ROW}>
-                <td className="py-1.5 pr-2.5 pl-4 align-middle">
-                  <ProductName product={product} />
-                </td>
-                <td className={TD}>{formatCount(product.units_sold)}</td>
+                <ProductCell product={product} />
+                <StockCell value={product.total_inventory} />
+                <td className={`${TD} text-center`}>{formatCount(product.units_sold)}</td>
+                <td className={`${TD} text-center`}>{formatCount(product.orders)}</td>
                 <td
-                  className={`${TD} font-bold ${product.revenue === 0 ? 'text-warning' : ''}`}
+                  className={`${TD} text-center font-semibold ${product.revenue === 0 ? 'text-warning' : ''}`}
                 >
                   {formatPrice(product.revenue, currency)}
                 </td>
-                <td className={`${TD} pr-4`}>{formatCount(product.total_inventory)}</td>
+                <LastSoldCell day={product.last_sold_on} />
               </tr>
             ))}
           </ListPanel>

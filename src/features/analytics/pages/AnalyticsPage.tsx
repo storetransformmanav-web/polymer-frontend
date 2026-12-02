@@ -91,7 +91,7 @@ export function AnalyticsPage() {
             isShowingPrevious ? 'opacity-60' : ''
           }`}
         >
-          <div className="grid gap-3 xl:min-h-[22rem] xl:flex-[3_1_0%] xl:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="grid gap-3 xl:min-h-[17.5rem] xl:flex-[2_1_0%] xl:grid-cols-[minmax(0,1fr)_21rem]">
             <SalesChart overview={overview} />
             <ProductHealth overview={overview} />
           </div>
@@ -100,7 +100,7 @@ export function AnalyticsPage() {
             key={JSON.stringify(params)}
             overview={overview}
             params={params}
-            className="xl:min-h-[16rem] xl:flex-[4_1_0%]"
+            className="xl:min-h-[20rem] xl:flex-[5_1_0%]"
           />
         </div>
       ) : (
