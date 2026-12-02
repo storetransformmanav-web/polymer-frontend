@@ -117,11 +117,11 @@ export function AnalyticsPage() {
         {overview ? (
           <div
             aria-busy={isShowingPrevious}
-            className={`flex flex-col gap-3 transition-opacity lg:min-h-0 lg:flex-1 lg:shrink! ${
+            className={`flex flex-col gap-3 transition-opacity ${
               isShowingPrevious ? 'opacity-60' : ''
             }`}
           >
-            <div className="grid gap-3 xl:min-h-[17.5rem] xl:flex-[2_1_0%] xl:grid-cols-[minmax(0,1fr)_21rem]">
+            <div className="grid gap-3 xl:h-[21rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
               <SalesChart overview={overview} />
               <ProductHealth overview={overview} />
             </div>
@@ -132,7 +132,6 @@ export function AnalyticsPage() {
               params={params}
               onShowOrders={setOrders}
               onShowProduct={setProductId}
-              className="xl:min-h-[20rem] xl:flex-[5_1_0%]"
             />
           </div>
         ) : (

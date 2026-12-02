@@ -213,8 +213,9 @@ describe('OrdersPage', () => {
     renderWithProviders(<OrdersPage />)
     await screen.findByText('17002')
 
-    const cell = screen.getByText('17002').closest('td')!
-    expect(cell).toHaveTextContent(/^17002$/)
+    // (A cancelled order's cell also carries a hidden "Cancelled order" for screen readers.)
+    const button = screen.getByText('17002').closest('button')!
+    expect(button).toHaveTextContent(/^17002$/)
     expect(screen.queryByText(/Pizza Box White Plain/)).toBeNull()
     expect(screen.queryByText(/White Paper Carrier Bag/)).toBeNull()
   })
@@ -738,7 +739,7 @@ describe('OrdersPage', () => {
     await screen.findByText('17002')
 
     const table = within(screen.getByRole('table'))
-    // (The columns are: order, created date, customer, email, then the two statuses.)
+    // (The columns are: order, created date, customer, email, channel, then the two statuses.)
     const payment = table.getByRole('columnheader', { name: 'Payment status' })
     expect(payment.className).toContain('text-center')
     expect(payment.style.width).toBe('10rem')
@@ -750,7 +751,7 @@ describe('OrdersPage', () => {
     // Every pill in the two columns has the same width and is centred in its cell.
     const widths = new Set<string>()
     for (const row of table.getAllByRole('row').slice(1)) {
-      for (const index of [4, 5]) {
+      for (const index of [5, 6]) {
         const cell = within(row).getAllByRole('cell')[index]
         expect(cell.className).toContain('text-center')
         for (const pill of cell.querySelectorAll('span.rounded-md')) {
