@@ -33,6 +33,18 @@ function dayText(value: string, options: Intl.DateTimeFormatOptions): string {
 export const formatDayShort = (value: string) =>
   dayText(value, { day: 'numeric', month: 'short', year: 'numeric' })
 
+/** "11:09" — the clock time of an ISO moment, on the store's (UK) clock; null when unreadable. */
+export function formatTime(value: string): string | null {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date)
+}
+
 /** "29 Oct – 27 Nov 2026"; the first year is only written when it differs. */
 export function formatPeriod(from: string, to: string): string {
   if (from === to) return formatDayShort(to)

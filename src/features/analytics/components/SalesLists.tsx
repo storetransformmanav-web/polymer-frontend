@@ -1,23 +1,22 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChartIcon, CalendarIcon, ImageIcon } from '../../../components/ui/icons.tsx'
+import { CalendarIcon } from '../../../components/ui/icons.tsx'
 import type {
   OutOfStockProduct,
   SalesOverview,
   SalesOverviewParams,
-  SalesProduct,
   SoldProduct,
+  UnsoldProduct,
 } from '../../../lib/api/salesOverview.ts'
 import { formatPrice } from '../../../lib/format.ts'
-import { safeUrl } from '../../../lib/safeUrl.ts'
 import { useFullSalesLists } from '../hooks/useFullSalesLists.ts'
 import { formatCount, formatDayShort } from '../utils/format.ts'
 import { CARD } from './AnalyticsCard.tsx'
 
-const TH_BASE = 'bg-table-head px-2.5 py-2'
+const TH_BASE = 'bg-table-head px-2.5 py-2.5'
 const TH = `${TH_BASE} text-right`
 const TH_LEFT = `${TH_BASE} text-left`
-const TD = 'px-2.5 py-1.5 text-center align-middle tabular-nums'
+const TD = 'px-2.5 py-2.5 text-center align-middle tabular-nums'
 const ROW = 'border-border hover:bg-accent-tint/60 border-b last:border-b-0'
 
 type TabKey =
@@ -55,70 +54,82 @@ function tabKeys(overview: SalesOverview): TabKey[] {
   ]
 }
 
-function ProductName({ product }: { product: SalesProduct }) {
-  return (
-    <Link
-      to={`/products/${encodeURIComponent(product.id)}`}
-      title={product.title}
-      className="text-text hover:text-accent block truncate font-semibold no-underline hover:underline"
-    >
-      {product.title}
-    </Link>
-  )
+/** What every list's row has: the answer's product, whichever list it came from. */
+interface RowProduct {
+  id: string
+  title: string
+  total_inventory?: number | null
+  units_sold?: number | null
+  orders?: number | null
+  revenue?: number | null
+  last_sold_on?: string | null
+  label?: string | null
+  level?: string | null
+  is_new?: boolean | null
 }
 
-type CellProduct = SalesProduct & { label?: string | null; level?: string | null }
-
-/** A product's cell in every list: its picture, name and — when the answer has one — label. */
-function ProductCell({ product }: { product: CellProduct }) {
-  const picture = safeUrl(product.image_url)
+/** A product's cell in every list: its name (a link to its page), the label and a "New" mark. */
+function ProductCell({ product }: { product: RowProduct }) {
   return (
-    <td className="py-2 pr-2.5 pl-4 align-middle">
-      <div className="flex min-w-0 items-center gap-3">
-        {picture ? (
-          <img
-            src={picture}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="h-11 w-11 shrink-0 object-contain"
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className="text-text-muted bg-surface border-border flex h-11 w-11 shrink-0 items-center justify-center rounded-md border"
-          >
-            <ImageIcon width={18} height={18} />
+    <td className="py-2.5 pr-2.5 pl-4 align-middle">
+      <div className="min-w-0">
+        <Link
+          to={`/products/${encodeURIComponent(product.id)}`}
+          title={product.title}
+          className="text-text hover:text-accent block truncate font-semibold no-underline hover:underline"
+        >
+          {product.title}
+        </Link>
+        {(product.label || product.is_new) && (
+          <span className="mt-0.5 flex flex-wrap gap-1.5">
+            {product.is_new && (
+              <span className="bg-info-bg text-info inline-block rounded-md px-2 py-px text-[0.8rem] font-bold">
+                New
+              </span>
+            )}
+            {product.label && (
+              <span
+                className={`inline-block rounded-md px-2 py-px text-[0.8rem] font-bold ${
+                  product.level?.toLowerCase() === 'low'
+                    ? 'bg-warning-bg text-warning'
+                    : 'bg-accent-tint text-text'
+                }`}
+              >
+                {product.label}
+              </span>
+            )}
           </span>
         )}
-        <div className="min-w-0">
-          <ProductName product={product} />
-          {product.label && (
-            <span
-              className={`mt-0.5 inline-block rounded-md px-2 py-px text-[0.7rem] font-bold ${
-                product.level?.toLowerCase() === 'low'
-                  ? 'bg-warning-bg text-warning'
-                  : 'bg-accent-tint text-text'
-              }`}
-            >
-              {product.label}
-            </span>
-          )}
-        </div>
       </div>
     </td>
   )
 }
 
+/**
+ * The address of the order list narrowed to a product's orders in the period — the orders the
+ * figures count (the answer's `orders_filter`, not cancelled).
+ */
+function ordersPath(productId: string, overview: SalesOverview): string {
+  const filter = overview.orders_filter
+  const query = new URLSearchParams({ product_id: productId })
+  // The answer's own dates; the period's when it sends none, so the dates always go along.
+  const from = filter?.from || overview.period.date_from
+  const to = filter?.to || overview.period.date_to
+  if (from) query.set('from', from)
+  if (to) query.set('to', to)
+  query.set('cancelled', String(filter?.cancelled ?? false))
+  return `/orders?${query.toString()}`
+}
+
 /** The stock in a pill: red when there is none. */
 function StockCell({ value }: { value: number | null | undefined }) {
   return (
-    <td className="px-2.5 py-2 text-center align-middle">
+    <td className="px-2.5 py-2.5 text-center align-middle">
       {value == null ? (
         '—'
       ) : (
         <span
-          className={`inline-block min-w-10 rounded-full px-3 py-0.5 text-[0.82rem] font-bold tabular-nums ${
+          className={`inline-block min-w-10 rounded-full px-3 py-0.5 text-[0.9rem] font-bold tabular-nums ${
             value > 0 ? 'bg-accent-tint text-accent' : 'bg-danger-bg text-danger'
           }`}
         >
@@ -176,7 +187,7 @@ function useList<T>(
 }
 
 /** The open tab's content: "View all N", the table and the lines under it. */
-function ListPanel<T>({
+function ListPanel({
   title,
   total,
   list,
@@ -189,7 +200,7 @@ function ListPanel<T>({
   title: string
   /** How many products are in this group altogether. */
   total: number
-  list: ListState<T>
+  list: ListState<RowProduct>
   empty: string
   note?: ReactNode
   head: ReactNode
@@ -208,7 +219,7 @@ function ListPanel<T>({
             type="button"
             aria-expanded={list.open}
             onClick={list.toggle}
-            className="text-accent cursor-pointer border-none bg-transparent p-0 text-[0.8rem] font-semibold underline underline-offset-2"
+            className="text-accent cursor-pointer border-none bg-transparent p-0 text-[0.9rem] font-semibold underline underline-offset-2"
           >
             {list.open ? 'Show less' : `View all ${formatCount(total)}`}
           </button>
@@ -216,7 +227,7 @@ function ListPanel<T>({
       )}
 
       {shown === 0 ? (
-        <p className="text-text-muted border-border m-0 border-t px-4 py-8 text-center text-[0.82rem]">
+        <p className="text-text-muted border-border m-0 border-t px-4 py-8 text-center text-[0.9rem]">
           {empty}
         </p>
       ) : (
@@ -229,9 +240,9 @@ function ListPanel<T>({
           className="relative max-h-[26rem] min-h-0 flex-1 overflow-auto xl:max-h-none"
         >
           <table
-            className={`w-full table-fixed border-collapse text-[0.8rem] ${tableClass}`}
+            className={`w-full table-fixed border-collapse text-[0.9rem] ${tableClass}`}
           >
-            <thead className="text-text sticky top-0 z-[1] text-[0.68rem] font-bold uppercase">
+            <thead className="text-text sticky top-0 z-[1] text-[0.82rem] font-bold uppercase">
               {head}
             </thead>
             <tbody>{children}</tbody>
@@ -241,7 +252,7 @@ function ListPanel<T>({
 
       <div
         role="status"
-        className="text-text-muted flex shrink-0 flex-col gap-1 px-4 py-2 text-[0.74rem] empty:hidden"
+        className="text-text-muted flex shrink-0 flex-col gap-1 px-4 py-2 text-[0.88rem] empty:hidden"
       >
         {list.loading && <p className="m-0">Loading the full list…</p>}
         {list.error && (
@@ -269,10 +280,9 @@ function ListPanel<T>({
 }
 
 /**
- * The product lists under the chart, as the tabs of one card: the top sellers (each with its share
- * of the revenue), the out-of-stock products (what they sold in the period and, so a product that
- * sold out still shows its demand, in the last days), the low sellers and the active products that
- * sold nothing. Every row, title and count is the answer's, in the order it sent them.
+ * The product lists under the chart, as the tabs of one card — top sellers, out of stock, active
+ * products that sold nothing and low sellers, in the order the answer's `sections` give. All four
+ * share the same columns; a title opens the product and an order count the product's orders.
  */
 export function SalesLists({
   overview,
@@ -293,11 +303,11 @@ export function SalesLists({
     overview.out_of_stock_products,
     (o) => o.out_of_stock_products,
   )
-  const activeOnly = (products: SalesProduct[]) =>
+  const activeOnly = (products: UnsoldProduct[]) =>
     products.filter(
       (product) => !product.status || product.status.toUpperCase() === 'ACTIVE',
     )
-  const unsold = useList<SalesProduct>(
+  const unsold = useList<UnsoldProduct>(
     params,
     activeOnly(overview.unsold_products),
     (o) => activeOnly(o.unsold_products),
@@ -350,226 +360,93 @@ export function SalesLists({
       index === 0 ||
       (unsold.rows[index - 1].total_inventory ?? 0) >= (product.total_inventory ?? 0),
   )
-  const recentDays = outOfStock.rows.find((product) => product.recent_days)?.recent_days
+
+  const head = (
+    <tr>
+      <th scope="col" className={`${TH_LEFT} pl-4 align-middle`}>
+        Product
+      </th>
+      <th scope="col" className={`${TH_C} w-32`}>
+        Inventory
+      </th>
+      <th scope="col" className={`${TH_C} w-28`}>
+        Units Sold
+      </th>
+      <th scope="col" className={`${TH_C} w-24`}>
+        Orders
+      </th>
+      <th scope="col" className={`${TH_C} w-36`}>
+        Revenue
+      </th>
+      <th scope="col" className={`${TH_C} w-40`}>
+        Last Sold
+      </th>
+    </tr>
+  )
+
+  /** The same row in all four lists: title, stock, units, orders (a link), revenue, last sold. */
+  const row = (product: RowProduct) => (
+    <tr key={product.id} className={ROW}>
+      <ProductCell product={product} />
+      <StockCell value={product.total_inventory} />
+      <td className={`${TD} text-center`}>{formatCount(product.units_sold ?? 0)}</td>
+      <td className={`${TD} text-center`}>
+        <Link
+          to={ordersPath(product.id, overview)}
+          title="Show this product's orders"
+          className="text-accent font-semibold no-underline hover:underline"
+        >
+          {formatCount(product.orders ?? 0)}
+        </Link>
+      </td>
+      <td className={`${TD} text-center font-semibold`}>
+        {product.revenue == null ? '—' : formatPrice(product.revenue, currency)}
+      </td>
+      <LastSoldCell day={product.last_sold_on} />
+    </tr>
+  )
+
+  const lists: Record<
+    TabKey,
+    { list: ListState<RowProduct>; empty: string; note?: string }
+  > = {
+    top_products: { list: top, empty: 'Nothing sold in this period.' },
+    out_of_stock_products: {
+      list: outOfStock,
+      empty: 'No active product is out of stock.',
+    },
+    unsold_products: {
+      list: unsold,
+      empty: 'Every active product sold something in this period.',
+      note:
+        mostStockFirst && unsold.rows.length > 1
+          ? 'Most stock first: money sitting on the shelves. A product marked New may simply not have sold yet.'
+          : undefined,
+    },
+    low_products: {
+      list: low,
+      empty: 'No low sellers in this period.',
+      note: hasFree
+        ? `Rows at ${formatPrice(0, currency)} sold units but brought in no revenue.`
+        : undefined,
+    },
+  }
 
   const panel = (key: TabKey) => {
-    switch (key) {
-      case 'top_products':
-        return (
-          <ListPanel
-            title={titleOf(key)}
-            total={totals[key]}
-            list={top}
-            empty="Nothing sold in this period."
-            tableClass="min-w-[44rem]"
-            head={
-              <tr>
-                <th scope="col" className={`${TH_LEFT} pl-4 align-middle`}>
-                  Product
-                </th>
-                <th scope="col" className={`${TH_C} w-28`}>
-                  Inventory
-                </th>
-                <th scope="col" className={`${TH_C} w-24`}>
-                  Units Sold
-                </th>
-                <th scope="col" className={`${TH_C} w-20`}>
-                  Orders
-                </th>
-                <th scope="col" className={`${TH_C} w-28`}>
-                  Revenue
-                </th>
-                <th scope="col" className={`${TH_C} w-40`}>
-                  Last Sold
-                </th>
-              </tr>
-            }
-          >
-            {top.rows.map((product) => (
-              <tr key={product.id} className={ROW}>
-                <ProductCell product={product} />
-                <StockCell value={product.total_inventory} />
-                <td className={`${TD} text-center`}>{formatCount(product.units_sold)}</td>
-                <td className={`${TD} text-center`}>{formatCount(product.orders)}</td>
-                <td className={`${TD} text-center`}>
-                  {formatPrice(product.revenue, currency)}
-                </td>
-                <LastSoldCell day={product.last_sold_on} />
-              </tr>
-            ))}
-          </ListPanel>
-        )
-
-      case 'out_of_stock_products':
-        return (
-          <ListPanel
-            title={titleOf(key)}
-            total={totals[key]}
-            list={outOfStock}
-            empty="No active product is out of stock."
-            tableClass="min-w-[56rem]"
-            head={
-              <>
-                <tr>
-                  <th scope="col" rowSpan={2} className={`${TH_LEFT} pl-4 align-middle`}>
-                    Product
-                  </th>
-                  <th scope="col" rowSpan={2} className={`${TH_C} w-28`}>
-                    Inventory
-                  </th>
-                  <th scope="col" rowSpan={2} className={`${TH_C} w-24`}>
-                    Units Sold
-                  </th>
-                  <th scope="col" rowSpan={2} className={`${TH_C} w-20`}>
-                    Orders
-                  </th>
-                  <th scope="col" rowSpan={2} className={`${TH_C} w-28`}>
-                    Revenue
-                  </th>
-                  <th
-                    scope="colgroup"
-                    colSpan={2}
-                    className="text-text bg-[color-mix(in_srgb,var(--color-accent)_25%,var(--color-table-head))] px-2.5 py-2 text-center"
-                  >
-                    {recentDays ? `Recent (Last ${recentDays} Days)` : 'Recent'}
-                  </th>
-                  <th scope="col" rowSpan={2} className={`${TH_C} w-40`}>
-                    Last Sold
-                  </th>
-                </tr>
-                <tr>
-                  <th
-                    scope="col"
-                    className="w-28 bg-[color-mix(in_srgb,var(--color-accent)_12%,var(--color-table-head))] px-2.5 py-2 text-center"
-                  >
-                    Units Sold
-                  </th>
-                  <th
-                    scope="col"
-                    className="w-32 bg-[color-mix(in_srgb,var(--color-accent)_12%,var(--color-table-head))] px-2.5 py-2 text-center"
-                  >
-                    Revenue
-                  </th>
-                </tr>
-              </>
-            }
-          >
-            {outOfStock.rows.map((product) => (
-              <tr key={product.id} className={ROW}>
-                <ProductCell product={product} />
-                <StockCell value={product.total_inventory} />
-                <td className={`${TD} text-center`}>{formatCount(product.units_sold)}</td>
-                <td className={`${TD} text-center`}>{formatCount(product.orders)}</td>
-                <td className={`${TD} text-center`}>
-                  {product.revenue == null ? '—' : formatPrice(product.revenue, currency)}
-                </td>
-                <td className={`${TD} bg-accent-tint/70 text-center`}>
-                  <span className="inline-flex items-center justify-center gap-2 font-bold">
-                    <BarChartIcon width={15} height={15} className="text-accent" />
-                    {formatCount(product.recent_units_sold)}
-                  </span>
-                </td>
-                <td className={`${TD} bg-accent-tint/70 text-center font-bold`}>
-                  {product.recent_revenue == null
-                    ? '—'
-                    : formatPrice(product.recent_revenue, currency)}
-                </td>
-                <LastSoldCell day={product.last_sold_on} />
-              </tr>
-            ))}
-          </ListPanel>
-        )
-
-      case 'unsold_products':
-        return (
-          <ListPanel
-            title={titleOf(key)}
-            total={totals[key]}
-            list={unsold}
-            empty="Every active product sold something in this period."
-            note={
-              mostStockFirst && unsold.rows.length > 1
-                ? 'Most stock first: money sitting on the shelves.'
-                : undefined
-            }
-            tableClass="min-w-[32rem]"
-            head={
-              <tr>
-                <th scope="col" className={`${TH_LEFT} pl-4 align-middle`}>
-                  Product
-                </th>
-                <th scope="col" className={`${TH_C} w-28`}>
-                  Inventory
-                </th>
-                <th scope="col" className={`${TH_C} w-40`}>
-                  Last Sold
-                </th>
-              </tr>
-            }
-          >
-            {unsold.rows.map((product) => (
-              <tr key={product.id} className={ROW}>
-                <ProductCell product={product} />
-                <StockCell value={product.total_inventory} />
-                <LastSoldCell day={product.last_sold_on} />
-              </tr>
-            ))}
-          </ListPanel>
-        )
-
-      case 'low_products':
-        return (
-          <ListPanel
-            title={titleOf(key)}
-            total={totals[key]}
-            list={low}
-            empty="No low sellers in this period."
-            note={
-              hasFree
-                ? `Rows at ${formatPrice(0, currency)} sold units but brought in no revenue.`
-                : undefined
-            }
-            tableClass="min-w-[46rem]"
-            head={
-              <tr>
-                <th scope="col" className={`${TH_LEFT} pl-4 align-middle`}>
-                  Product
-                </th>
-                <th scope="col" className={`${TH_C} w-28`}>
-                  Inventory
-                </th>
-                <th scope="col" className={`${TH_C} w-24`}>
-                  Units Sold
-                </th>
-                <th scope="col" className={`${TH_C} w-20`}>
-                  Orders
-                </th>
-                <th scope="col" className={`${TH_C} w-28`}>
-                  Revenue
-                </th>
-                <th scope="col" className={`${TH_C} w-40`}>
-                  Last Sold
-                </th>
-              </tr>
-            }
-          >
-            {low.rows.map((product) => (
-              <tr key={product.id} className={ROW}>
-                <ProductCell product={product} />
-                <StockCell value={product.total_inventory} />
-                <td className={`${TD} text-center`}>{formatCount(product.units_sold)}</td>
-                <td className={`${TD} text-center`}>{formatCount(product.orders)}</td>
-                <td
-                  className={`${TD} text-center font-semibold ${product.revenue === 0 ? 'text-warning' : ''}`}
-                >
-                  {formatPrice(product.revenue, currency)}
-                </td>
-                <LastSoldCell day={product.last_sold_on} />
-              </tr>
-            ))}
-          </ListPanel>
-        )
-    }
+    const { list, empty, note } = lists[key]
+    return (
+      <ListPanel
+        title={titleOf(key)}
+        total={totals[key]}
+        list={list}
+        empty={empty}
+        note={note}
+        tableClass="min-w-[46rem]"
+        head={head}
+      >
+        {list.rows.map(row)}
+      </ListPanel>
+    )
   }
 
   return (
@@ -595,7 +472,7 @@ export function SalesLists({
               aria-controls={panelId}
               tabIndex={selected ? 0 : -1}
               onClick={() => setChosen(key)}
-              className={`flex shrink-0 cursor-pointer items-center gap-2 border-0 border-b-[3px] bg-transparent px-3 pt-3 pb-2 text-[0.84rem] font-bold whitespace-nowrap transition-colors ${
+              className={`flex shrink-0 cursor-pointer items-center gap-2 border-0 border-b-[3px] bg-transparent px-3 pt-3 pb-2 text-[0.95rem] font-bold whitespace-nowrap transition-colors ${
                 selected
                   ? 'border-accent text-text'
                   : 'text-text-muted hover:text-text border-transparent'
@@ -607,7 +484,7 @@ export function SalesLists({
               />
               {titleOf(key)}
               <span
-                className={`rounded-full px-2 text-[0.72rem] tabular-nums ${
+                className={`rounded-full px-2 text-[0.85rem] tabular-nums ${
                   key === 'out_of_stock_products'
                     ? 'bg-danger-bg text-danger'
                     : 'text-text-muted font-semibold'

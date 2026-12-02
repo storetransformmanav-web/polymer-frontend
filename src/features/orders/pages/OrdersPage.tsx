@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -26,6 +26,7 @@ import { useOrderTabs } from '../hooks/useOrderTabs.ts'
 import { ORDER_COLUMNS } from '../utils/columns.ts'
 import {
   type LinkedKind,
+  linkDay,
   orderCustomer,
   orderLabel,
   orderPath,
@@ -80,6 +81,25 @@ export function OrdersPage() {
   const creatingRoute = first === 'new'
   const activeRef = creatingRoute || linked ? null : first
   const activeShop = search.get('shop')
+
+  // A link from Analytics (`/orders?product_id=…&from=…&to=…&cancelled=false`) opens the list
+  // already narrowed to that product's orders; the address is then tidied so a later Clear All
+  // is not undone by it.
+  const productLink = search.get('product_id')
+  const { setFilters } = orders
+  const appliedLink = useRef<string | null>(null)
+  const linkKey = location.search
+  useEffect(() => {
+    if (!productLink || splat || appliedLink.current === linkKey) return
+    appliedLink.current = linkKey
+    setFilters({
+      productId: productLink,
+      from: linkDay(search.get('from')),
+      to: linkDay(search.get('to')),
+      cancelled: search.get('cancelled') === 'false' ? 'no' : '',
+    })
+    navigate(location.pathname, { replace: true })
+  }, [productLink, splat, linkKey, search, setFilters, navigate, location.pathname])
   const activeId = activeRef ? orderDetailsKey(activeRef, activeShop) : null
 
   // The "Add order" form is open (as a tab), and whether it holds anything typed. It stays

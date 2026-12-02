@@ -1443,6 +1443,8 @@ const orderListItemSchema = z.object({
   closed_at: z.string().nullish(),
   /** Whether the order is cancelled, as the backend says it. */
   is_cancelled: z.boolean().nullish(),
+  /** Why, in the backend's words ("Customer changed or cancelled order"). */
+  cancel_reason_label: z.string().nullish(),
 })
 
 const orderListResponseSchema = z.object({

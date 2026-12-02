@@ -35,10 +35,10 @@ export function AnalyticsKpis({ overview }: { overview: SalesOverview | null }) 
 
   const items: Kpi[] = [
     {
-      label: 'Revenue',
+      label: 'Net revenue (excl. VAT & shipping)',
       value: formatPrice(totals?.revenue, currency),
       note: change(totals?.revenue_change_percent),
-      info: 'After refunds and line discounts, without shipping or tax. The percentage compares with the period before.',
+      info: 'Net revenue: after refunds and line discounts, without VAT or shipping. The percentage compares with the period before.',
       icon: PoundIcon,
     },
     {

@@ -426,7 +426,13 @@ export function OrdersList({
                 <tr
                   key={order.id}
                   className="border-border even:bg-surface hover:bg-accent-tint/60 border-b transition-colors"
-                  title={isCancelled(order) ? 'Cancelled order' : undefined}
+                  title={
+                    isCancelled(order)
+                      ? order.cancel_reason_label
+                        ? `Cancelled: ${order.cancel_reason_label}`
+                        : 'Cancelled order'
+                      : undefined
+                  }
                 >
                   <td className={TD}>
                     {isCancelled(order) && (

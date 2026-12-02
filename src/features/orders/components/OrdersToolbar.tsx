@@ -216,6 +216,39 @@ export function OrdersToolbar({
           </div>
         </div>
 
+        {(filters.productId || filters.cancelled) && (
+          <p className="text-text m-0 flex flex-wrap items-center gap-2 text-[0.85rem]">
+            {filters.productId && (
+              <span className="bg-accent-tint inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold">
+                Only orders containing one product
+                <button
+                  type="button"
+                  aria-label="Show orders of every product"
+                  onClick={() => onChange({ productId: '' })}
+                  className="text-text-muted hover:text-danger cursor-pointer border-none bg-transparent p-0.5"
+                >
+                  <XIcon width={12} height={12} />
+                </button>
+              </span>
+            )}
+            {filters.cancelled && (
+              <span className="bg-accent-tint inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold">
+                {filters.cancelled === 'no'
+                  ? 'Cancelled orders are hidden'
+                  : 'Only cancelled orders'}
+                <button
+                  type="button"
+                  aria-label="Show cancelled orders too"
+                  onClick={() => onChange({ cancelled: '' })}
+                  className="text-text-muted hover:text-danger cursor-pointer border-none bg-transparent p-0.5"
+                >
+                  <XIcon width={12} height={12} />
+                </button>
+              </span>
+            )}
+          </p>
+        )}
+
         <div
           id="order-filter-grid"
           inert={!filtersOpen}

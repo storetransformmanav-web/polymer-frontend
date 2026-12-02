@@ -2,7 +2,7 @@ import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import { XIcon } from '../../../components/ui/icons.tsx'
 import type { SalesOverview } from '../../../lib/api/salesOverview.ts'
 import type { SalesRange } from '../hooks/useSalesOverview.ts'
-import { formatPeriod, SALES_RANGE_PRESETS } from '../utils/format.ts'
+import { formatPeriod, formatTime, SALES_RANGE_PRESETS } from '../utils/format.ts'
 
 /**
  * The filter card under the figures, looking like the Products page's: the period, Clear All and,
@@ -19,6 +19,7 @@ export function AnalyticsToolbar({
   onChange: (range: SalesRange) => void
 }) {
   const filtered = Boolean(range.from || range.to)
+  const until = period?.previous_until ? formatTime(period.previous_until) : null
 
   return (
     <section
@@ -53,7 +54,11 @@ export function AnalyticsToolbar({
             {formatPeriod(period.date_from, period.date_to)}
           </strong>
           {period.previous_from && period.previous_to && (
-            <> · compared with {formatPeriod(period.previous_from, period.previous_to)}</>
+            <>
+              {' '}
+              · compared with {formatPeriod(period.previous_from, period.previous_to)}
+              {until && <> until {until}</>}
+            </>
           )}
         </p>
       )}

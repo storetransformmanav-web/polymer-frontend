@@ -1,5 +1,6 @@
 import type { BadgeTone } from '../../../components/ui/Badge.tsx'
 import type { OrderListItem } from '../../../lib/api/endpoints.ts'
+import { storeDateKey } from '../../../lib/storeTime.ts'
 
 /** "PARTIALLY_REFUNDED" → "Partially refunded". */
 export function humanize(value: string | null | undefined): string {
@@ -42,6 +43,18 @@ export function orderStatus(
   return fulfilled && paid
     ? { label: 'Completed', tone: 'success' }
     : { label: 'Open', tone: 'warning' }
+}
+
+/**
+ * The day a link's `from` / `to` stands for, as the page's date picker holds it (`YYYY-MM-DD`):
+ * a day as it is; a time without a zone is store time, so its day is its first ten characters;
+ * a time with a zone (`Z`, `+01:00`) is the store's calendar day it falls on. Anything else is ''.
+ */
+export function linkDay(value: string | null | undefined): string {
+  const text = (value ?? '').trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(text)) return ''
+  return /(Z|[+-]\d{2}:?\d{2})$/i.test(text) ? storeDateKey(text) : text.slice(0, 10)
 }
 
 /** The backend's `is_cancelled`; only an answer without it is judged by `cancelled_at`. */

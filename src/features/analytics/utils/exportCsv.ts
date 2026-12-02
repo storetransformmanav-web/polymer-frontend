@@ -52,8 +52,6 @@ export function buildSalesReportCsv(overview: SalesOverview): string {
     item.share_percent,
     item.total_inventory,
     item.last_sold_on,
-    '',
-    '',
   ])
   for (const item of overview.out_of_stock_products) {
     productRows.push([
@@ -68,8 +66,6 @@ export function buildSalesReportCsv(overview: SalesOverview): string {
       item.share_percent ?? 0,
       item.total_inventory,
       item.last_sold_on,
-      item.recent_units_sold ?? '',
-      item.recent_revenue ?? '',
     ])
   }
   for (const item of overview.unsold_products) {
@@ -85,8 +81,6 @@ export function buildSalesReportCsv(overview: SalesOverview): string {
       0,
       item.total_inventory,
       item.last_sold_on,
-      '',
-      '',
     ])
   }
   sections.push(
@@ -103,8 +97,6 @@ export function buildSalesReportCsv(overview: SalesOverview): string {
         'Share %',
         'Inventory',
         'Last sold',
-        'Units sold, recent days',
-        'Revenue, recent days',
       ],
       productRows,
     ),

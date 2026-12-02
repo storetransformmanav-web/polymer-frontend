@@ -21,6 +21,16 @@ const productSchema = z.object({
   last_sold_on: optionalText,
 })
 
+/** An active product that sold nothing in the period: its figures are always 0. */
+const unsoldProductSchema = productSchema.extend({
+  units_sold: optionalNumber,
+  orders: optionalNumber,
+  revenue: amount.nullish(),
+  created_at: optionalText,
+  /** Added during the period, so it may simply not have sold yet. */
+  is_new: z.boolean().nullish(),
+})
+
 /** A product of the best or lowest list: it sold something in the period. */
 const soldProductSchema = productSchema.extend({
   units_sold: z.number(),
@@ -33,11 +43,7 @@ const soldProductSchema = productSchema.extend({
   label: optionalText,
 })
 
-/**
- * A product of the out-of-stock list: active, no stock left, best sellers first. It carries what it
- * sold in the period and — so a product that sold out (and so stopped selling) still shows its
- * demand — what it sold in the last `recent_days` days.
- */
+/** A product of the out-of-stock list: active, no stock left, best sellers of the period first. */
 const outOfStockProductSchema = productSchema.extend({
   units_sold: optionalNumber,
   revenue: amount.nullish(),
@@ -46,9 +52,6 @@ const outOfStockProductSchema = productSchema.extend({
   rank: optionalNumber,
   level: optionalText,
   label: optionalText,
-  recent_units_sold: optionalNumber,
-  recent_revenue: amount.nullish(),
-  recent_days: optionalNumber,
 })
 
 /** A list's own title, count and explanation, in the order the backend wants them shown. */
@@ -73,6 +76,8 @@ const overviewSchema = z.object({
     days: optionalNumber,
     previous_from: optionalText,
     previous_to: optionalText,
+    /** The moment the previous period is compared up to (ISO), for "compared with … until 11:09". */
+    previous_until: optionalText,
     group_by: optionalText,
   }),
   currency: z.string().nullish(),
@@ -82,6 +87,8 @@ const overviewSchema = z.object({
     orders: z.number(),
     average_order_value: amount.nullish(),
     products_sold: optionalNumber,
+    sale_orders: optionalNumber,
+    refunded_orders: optionalNumber,
     units_change_percent: optionalNumber,
     revenue_change_percent: optionalNumber,
     orders_change_percent: optionalNumber,
@@ -97,10 +104,14 @@ const overviewSchema = z.object({
   }),
   top_products: z.array(soldProductSchema),
   low_products: z.array(soldProductSchema),
-  unsold_products: z.array(productSchema),
+  unsold_products: z.array(unsoldProductSchema),
   /** Not in older answers, so it may be missing. */
   out_of_stock_products: z.array(outOfStockProductSchema).default([]),
   sections: z.array(sectionSchema).default([]),
+  /** The orders the figures count: the order list's own dates and cancelled filter. */
+  orders_filter: z
+    .object({ from: optionalText, to: optionalText, cancelled: z.boolean().nullish() })
+    .nullish(),
   trend: z.array(trendPointSchema),
 })
 
@@ -113,6 +124,7 @@ export type SalesOverview = z.infer<typeof overviewSchema>
 export type SalesTrendPoint = z.infer<typeof trendPointSchema>
 export type SoldProduct = z.infer<typeof soldProductSchema>
 export type SalesProduct = z.infer<typeof productSchema>
+export type UnsoldProduct = z.infer<typeof unsoldProductSchema>
 export type OutOfStockProduct = z.infer<typeof outOfStockProductSchema>
 export type SalesSection = z.infer<typeof sectionSchema>
 

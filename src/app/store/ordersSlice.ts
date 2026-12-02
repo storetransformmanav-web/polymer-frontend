@@ -43,6 +43,8 @@ export interface OrderFilters {
   /** Payment gateway, e.g. shopify_payments. */
   gateway: string
   tag: string
+  /** Only orders containing this product (its CRM id); set by a link from Analytics, '' = any. */
+  productId: string
   cancelled: '' | 'yes' | 'no'
   /** Whole days (`YYYY-MM-DD`) from the date-range picker, or ''. */
   from: string
@@ -67,6 +69,7 @@ export const DEFAULT_ORDER_FILTERS: OrderFilters = {
   source: '',
   gateway: '',
   tag: '',
+  productId: '',
   cancelled: '',
   ...defaultDateRange(),
   sort: 'created_at',
@@ -98,6 +101,7 @@ export function toOrderParams(filters: OrderFilters): OrderListParams {
   if (filters.source) params.source = filters.source
   if (filters.gateway) params.gateway = filters.gateway
   if (filters.tag) params.tag = filters.tag
+  if (filters.productId) params.product_id = filters.productId
   if (filters.cancelled) params.cancelled = filters.cancelled === 'yes'
 
   const from = dayBoundary(filters.from, '00:00:00')
@@ -142,6 +146,7 @@ export function hasActiveOrderFilters(filters: OrderFilters): boolean {
     filters.source !== '' ||
     filters.gateway !== '' ||
     filters.tag !== '' ||
+    filters.productId !== '' ||
     filters.cancelled !== '' ||
     // The last 30 days is the starting range, so it isn't a narrowing filter.
     filters.from !== defaultRange.from ||
