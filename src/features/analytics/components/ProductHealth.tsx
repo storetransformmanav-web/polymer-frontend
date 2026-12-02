@@ -6,7 +6,7 @@ import { CARD, CardTitle } from './AnalyticsCard.tsx'
 
 const LEVELS = [
   { key: 'top', label: 'Top (strong sellers)', fill: 'bg-accent' },
-  { key: 'good', label: 'Good (steady sales)', fill: 'bg-accent/45' },
+  { key: 'good', label: 'Good (Consistent sales)', fill: 'bg-accent/45' },
   { key: 'low', label: 'Low (few sales)', fill: 'bg-warning/75' },
   { key: 'none', label: 'No sales', fill: 'bg-text-muted/25' },
 ] as const
