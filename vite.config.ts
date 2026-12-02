@@ -6,7 +6,7 @@ import { defineConfig } from 'vite'
 // The backend only allows CORS from its own deployed origins, so in dev (and
 // `vite preview`) the browser talks to same-origin `/api` and Vite forwards it.
 const apiProxy = {
-  '/api': { target: 'https://polymeruk-api.vercel.app', changeOrigin: true },
+  '/api': { target: 'https://api.polymeruk.com', changeOrigin: true },
 }
 
 // Sharing the dev server with other people: `npm run dev:share` (or `preview:share`) listens on

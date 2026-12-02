@@ -372,7 +372,7 @@ function ListCard({
           role="region"
           aria-label={`${title}, scrollable list`}
           className={`border-border relative min-h-0 overflow-auto border-t ${
-            list.open ? 'max-h-[36rem]' : ''
+            list.open ? 'max-h-[26rem]' : 'max-h-[18rem]'
           }`}
         >
           <table
