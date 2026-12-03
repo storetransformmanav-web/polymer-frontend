@@ -11,7 +11,7 @@ import {
   DEFAULT_IDLE_TIMEOUT_MINUTES,
   readIdleTimeoutMinutes,
 } from '../../lib/idleTimeout.ts'
-import { api, type AuthUser } from '../../lib/api/endpoints.ts'
+import { api, type AuthUser, type SwitchedBy } from '../../lib/api/endpoints.ts'
 
 export const SESSION_STORAGE_KEY = 'polymer-crm:session'
 /** When the signed-in person last did something, shared by every tab (see useSessionGuard). */
@@ -33,6 +33,10 @@ export interface Session {
    * timer follows it (`useSessionGuard`); a session without it uses the default (1440).
    */
   idleTimeoutMinutes?: number
+  /** Set while an admin is "logged in as" this user: who the admin is, and until when. */
+  switchedBy?: SwitchedBy
+  /** While switched: when the admin's own session was due to end, given back on switching back. */
+  adminExpiresAt?: string
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -73,6 +77,14 @@ function buildSession(
       readIdleTimeoutMinutes(response.idle_timeout_minutes) ??
       DEFAULT_IDLE_TIMEOUT_MINUTES,
   }
+}
+
+/** The earlier of two times; a missing or unreadable second one changes nothing. */
+function sooner(time: string, other: string | null | undefined): string {
+  const limit = Date.parse(other ?? '')
+  return Number.isFinite(limit) && limit < Date.parse(time)
+    ? new Date(limit).toISOString()
+    : time
 }
 
 type RequestStatus = 'idle' | 'loading' | 'error'
@@ -151,8 +163,20 @@ function getStoredSession(): Session | null {
       expiresAt: stored.expiresAt,
       user: stored.user,
       ...(idleTimeoutMinutes !== null ? { idleTimeoutMinutes } : {}),
+      ...(typeof stored.switchedBy === 'object' && stored.switchedBy !== null
+        ? { switchedBy: stored.switchedBy }
+        : {}),
+      ...(typeof stored.adminExpiresAt === 'string'
+        ? { adminExpiresAt: stored.adminExpiresAt }
+        : {}),
     }
-    const kept = new Set(['expiresAt', 'user', 'idleTimeoutMinutes'])
+    const kept = new Set([
+      'expiresAt',
+      'user',
+      'idleTimeoutMinutes',
+      'switchedBy',
+      'adminExpiresAt',
+    ])
     if (Object.keys(stored).some((key) => !kept.has(key))) {
       window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
     }
@@ -329,10 +353,20 @@ export const restoreSession = createAsyncThunk<
     // answer says how long the session may sit idle, which is what the idle timer follows.
     const fromCsrf = await api.auth.csrf().catch(() => undefined)
     const stored = getState().auth.session
+    // `null` says "not switched". An answer that doesn't mention it at all keeps the switch this
+    // browser made for the same user, so the "Switch back" bar can't be lost on a reload.
+    const remembered = stored?.user.id === me.user.id ? stored.switchedBy : undefined
+    const switchedBy =
+      me.switched_by === undefined ? remembered : (me.switched_by ?? undefined)
+    // Keep the expiry the sign-in set; a session found only by its cookie gets the default. A
+    // switch that has ended gives the admin their own expiry back.
+    const kept =
+      stored?.switchedBy && !switchedBy ? stored.adminExpiresAt : stored?.expiresAt
+    const expiresAt = kept ?? sessionExpiry(me.expires_at, Date.now(), false)
     return {
       user: me.user,
-      // Keep the expiry the sign-in set; a session found only by its cookie gets the default.
-      expiresAt: stored?.expiresAt ?? sessionExpiry(me.expires_at, Date.now(), false),
+      expiresAt: switchedBy ? sooner(expiresAt, switchedBy.expires_at) : expiresAt,
+      ...(switchedBy ? { switchedBy, adminExpiresAt: stored?.adminExpiresAt } : {}),
       idleTimeoutMinutes:
         fromCsrf?.idleTimeoutMinutes ??
         readIdleTimeoutMinutes(me.idle_timeout_minutes) ??
@@ -395,6 +429,12 @@ const authSlice = createSlice({
       state.session = null
       state.signedOutReason = 'expired'
       state.signedOutMessage = action.payload ?? null
+    },
+    /** The session became another user's (a switch) or the admin's again (switching back). */
+    sessionSwitched(state, action: PayloadAction<Session>) {
+      state.session = action.payload
+      state.signedOutReason = null
+      state.signedOutMessage = null
     },
     /** The security PIN the backend asked for has been set (`pin_change_required`). */
     pinChangeCompleted(state) {
@@ -476,6 +516,7 @@ export const {
   rememberMeChanged,
   sessionCleared,
   sessionEnded,
+  sessionSwitched,
 } = authSlice.actions
 export const authReducer = authSlice.reducer
 
@@ -494,6 +535,65 @@ export const signOutDevices = createAsyncThunk<
     const result = await api.auth.logoutAll(keepThisDevice)
     if (!keepThisDevice) dispatch(sessionCleared())
     return result
+  } catch (error) {
+    return rejectWithValue(toMessage(error))
+  }
+})
+
+/**
+ * An admin "logs in as" another user (`POST /auth/switch/{user_id}`). The new session is stored;
+ * the caller then reloads the app, so every menu, permission and cached list is the other user's.
+ */
+export const switchUser = createAsyncThunk<
+  void,
+  { userId: string; reason: string },
+  { state: AuthRootState; rejectValue: string }
+>(
+  'auth/switchUser',
+  async ({ userId, reason }, { dispatch, getState, rejectWithValue }) => {
+    const admin = getState().auth.session
+    try {
+      const response = await api.auth.switchUser(userId, reason)
+      // `GET /auth/me` says the same after the reload; this covers an answer without it.
+      const switchedBy: SwitchedBy = response.switched_by ?? {
+        full_name: admin?.user.full_name,
+        email: admin?.user.email,
+        expires_at: response.expires_at,
+      }
+      const session = buildSession(response, true)
+      dispatch(
+        sessionSwitched({
+          ...session,
+          expiresAt: sooner(session.expiresAt, switchedBy.expires_at),
+          switchedBy,
+          adminExpiresAt: admin?.expiresAt,
+        }),
+      )
+    } catch (error) {
+      return rejectWithValue(toMessage(error))
+    }
+  },
+)
+
+/**
+ * Ends a switch (`POST /auth/switch-back`): the admin is signed in again; the caller reloads the
+ * app. A 401 means the admin's own login has ended — the API client then opens the login page.
+ */
+export const switchBack = createAsyncThunk<
+  void,
+  void,
+  { state: AuthRootState; rejectValue: string }
+>('auth/switchBack', async (_arg, { dispatch, getState, rejectWithValue }) => {
+  const switched = getState().auth.session
+  try {
+    const response = await api.auth.switchBack()
+    const session = buildSession(response, true)
+    dispatch(
+      sessionSwitched({
+        ...session,
+        expiresAt: sooner(session.expiresAt, switched?.adminExpiresAt),
+      }),
+    )
   } catch (error) {
     return rejectWithValue(toMessage(error))
   }

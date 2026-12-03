@@ -16,6 +16,7 @@ import type { Role, Shop } from '../../../lib/api/endpoints.ts'
 import { formatDateTimeAmPm, initials } from '../../../lib/format.ts'
 import type { useUserDetails } from '../hooks/useUserDetails.ts'
 import { roleLabel, userName } from '../utils/format.ts'
+import { SwitchUserControl } from './SwitchUserControl.tsx'
 import { UserRoleCell, UserStatusCell } from './UserEditCells.tsx'
 import { UserOverviewPanel, UserSecurityAccessPanel } from './UserDetailPanels.tsx'
 import { UserUpdateDialog, type UserUpdateRequest } from './UserUpdateDialog.tsx'
@@ -141,6 +142,7 @@ export function UserDetailsView({
                 />
               )
             )}
+            {user && <SwitchUserControl key={user.id} user={user} />}
             {details.isRefreshing && (
               <span className="text-text-muted text-[0.75rem]" role="status">
                 Updating…

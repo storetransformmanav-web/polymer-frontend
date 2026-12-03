@@ -110,6 +110,10 @@ export function createAppStore() {
 
     if (auth.session !== previousSession) {
       const signedIn = previousSession === null
+      const otherUser =
+        previousSession !== null &&
+        auth.session !== null &&
+        previousSession.user.id !== auth.session.user.id
       previousSession = auth.session
       setSessionActive(auth.session !== null)
       // The CSRF token belongs to the session: gone with it (and never written anywhere).
@@ -117,7 +121,7 @@ export function createAppStore() {
       // Signing out (or an expired session) must not leave anything the last
       // user was allowed to see — activity logs, user lists — in memory for
       // the next one. (The Redux caches reset themselves on `sessionCleared`.)
-      if (!auth.session) queryClient.clear()
+      if (!auth.session || otherUser) queryClient.clear()
       try {
         if (auth.session) {
           window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(auth.session))

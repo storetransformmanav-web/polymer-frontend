@@ -10,6 +10,7 @@ import { initials, useCurrentUser } from './currentUser.ts'
 import { NavAccordion } from './NavAccordion.tsx'
 import { NavGroupFlyout } from './NavGroupFlyout.tsx'
 import { NavItemLink } from './NavItemLink.tsx'
+import { SidebarSwitchBack } from './SidebarSwitchBack.tsx'
 
 /**
  * Primary left-hand navigation. Collapses to icons-only (persisted via
@@ -68,6 +69,8 @@ export function Navbar() {
           ),
         )}
       </ul>
+
+      <SidebarSwitchBack collapsed={collapsed} />
 
       <div
         className={`border-border flex items-center gap-2 border-t py-3.5 ${

@@ -126,6 +126,19 @@ export function useSessionGuard() {
         (event.key === SESSION_STORAGE_KEY || event.key === null) &&
         event.newValue === null
       if (sessionRemoved) dispatch(sessionCleared())
+      // Another tab switched user (or switched back): the cookie is theirs now, so start again.
+      else if (event.key === SESSION_STORAGE_KEY && isOtherUser(event.newValue)) {
+        window.location.reload()
+      }
+    }
+
+    function isOtherUser(stored: string | null) {
+      try {
+        const id = JSON.parse(stored ?? '')?.user?.id
+        return typeof id === 'string' && id !== session?.user.id
+      } catch {
+        return false
+      }
     }
 
     function handleVisibility() {

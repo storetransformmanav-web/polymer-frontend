@@ -23,7 +23,7 @@ import {
   type ProductUpdateBody,
   type ProductWriteResult,
 } from '../../lib/api/endpoints.ts'
-import { sessionCleared } from './authSlice.ts'
+import { sessionCleared, sessionSwitched } from './authSlice.ts'
 import type { StoredProductMedia } from './productMediaStorage.ts'
 import {
   hideRemovedImages,
@@ -892,6 +892,8 @@ const productsSlice = createSlice({
     builder
       // Leaving the session (logout / expired token) drops every cached page.
       .addCase(sessionCleared, () => initialState)
+      // Another user from here on (a switch): nothing of the last one is kept.
+      .addCase(sessionSwitched, () => initialState)
       // The top-bar store changed: query that store (from page 1), showing it at once if cached.
       .addCase(shopSelected, (state, action) => {
         const next = {

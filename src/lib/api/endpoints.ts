@@ -103,6 +103,10 @@ export const ENDPOINTS = {
     logout: '/auth/logout',
     /** `POST` ends every session of this account (`?keep_this_device=true` keeps this one). */
     logoutAll: '/auth/logout-all',
+    /** `POST` — an admin logs in as another user (body `{ reason }`); `userId` is their UUID. */
+    switchUser: (userId: string) => `/auth/switch/${encodeURIComponent(userId)}`,
+    /** `POST` (no body) — ends the switch: the admin is signed in again. */
+    switchBack: '/auth/switch-back',
   },
   shops: {
     list: '/shops',
@@ -571,6 +575,10 @@ const userEmployeeSchema = z.object({
  */
 const userDetailSchema = userItemSchema.extend({
   updated_at: z.string().nullish(),
+  /** The signed-in admin may "log in as" this user. */
+  can_switch: z.boolean().nullish().catch(undefined),
+  /** Why not, in the backend's words ("Administrators can't be switched to."). */
+  switch_note: z.string().nullish().catch(undefined),
   reminder_emails: z.boolean().nullish().catch(undefined),
   employee_code: z.string().nullish(),
   /** Employment, personal, tax, emergency-contact and PIN-status details (the PIN itself is never kept). */
@@ -1260,7 +1268,16 @@ export interface ActivityListParams {
  * read it), so nothing here is a credential the app keeps: an `access_token` that may still be in
  * the answer is ignored and never stored.
  */
+/** Who is really signed in while an admin is "logged in as" someone else, and until when. */
+const switchedBySchema = z.object({
+  full_name: z.string().nullish(),
+  email: z.string().nullish(),
+  expires_at: z.string().nullish(),
+})
+
 const loginResponseSchema = z.object({
+  /** Set only while the session is a switched one. */
+  switched_by: switchedBySchema.nullish().catch(undefined),
   access_token: z.string().nullish(),
   /** This session's CSRF token: kept in memory only (`setCsrfToken`), sent on every change. */
   csrf_token: z.string().nullish(),
@@ -1280,14 +1297,22 @@ const loginResponseSchema = z.object({
  */
 const meResponseSchema = z.preprocess(
   (value) => {
-    if (value && typeof value === 'object' && 'user' in value) {
-      const { user, ...rest } = value as { user: unknown }
-      return { ...rest, user }
-    }
-    return { user: value }
+    if (!value || typeof value !== 'object') return { user: value }
+    const answer = value as Record<string, unknown>
+    const wrapped = 'user' in answer
+    const user = wrapped ? answer.user : answer
+    // `switched_by` is read beside the user or inside it. Not named at all stays `undefined`,
+    // which is not the same as `null` ("not switched"): see `restoreSession`.
+    const inUser =
+      user && typeof user === 'object'
+        ? (user as Record<string, unknown>).switched_by
+        : undefined
+    const switched_by = answer.switched_by === undefined ? inUser : answer.switched_by
+    return { ...(wrapped ? answer : {}), user, switched_by }
   },
   z.object({
     user: authUserSchema,
+    switched_by: switchedBySchema.nullish().catch(undefined),
     expires_at: z.string().nullish(),
     idle_timeout_minutes: z.unknown().optional(),
     pin_change_required: z.unknown().optional(),
@@ -4321,6 +4346,7 @@ export type Shop = z.infer<typeof shopSchema>
 export type AuthUser = z.infer<typeof authUserSchema>
 export type OtpRequestResponse = z.infer<typeof otpRequestResponseSchema>
 export type LoginResponse = z.infer<typeof loginResponseSchema>
+export type SwitchedBy = z.infer<typeof switchedBySchema>
 export type MeResponse = z.infer<typeof meResponseSchema>
 
 // ---------------------------------------------------------------------------
@@ -5876,6 +5902,24 @@ export const api = {
       )
       const message = data && typeof data.message === 'string' ? data.message : ''
       return { message }
+    },
+
+    /**
+     * "Log in as" another user (`POST /auth/switch/{user_id}`): the session cookie becomes theirs.
+     * Answers like a sign-in, with a new CSRF token. Needs the cookie login. Never retried.
+     */
+    async switchUser(userId: string, reason: string): Promise<LoginResponse> {
+      const data = await apiClient.post(
+        ENDPOINTS.auth.switchUser(userId),
+        reason ? { reason } : {},
+      )
+      return keepCsrfToken(withPinFlag(loginResponseSchema.parse(data)))
+    },
+
+    /** Ends a switch (`POST /auth/switch-back`): answers like a sign-in, for the admin. */
+    async switchBack(): Promise<LoginResponse> {
+      const data = await apiClient.post(ENDPOINTS.auth.switchBack)
+      return keepCsrfToken(withPinFlag(loginResponseSchema.parse(data)))
     },
 
     /**
