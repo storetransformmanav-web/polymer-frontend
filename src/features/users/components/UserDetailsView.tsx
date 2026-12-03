@@ -11,7 +11,6 @@ import {
   CalendarIcon,
   ClockIcon,
   TagIcon,
-  UserCogIcon,
 } from '../../../components/ui/icons.tsx'
 import type { Role, Shop } from '../../../lib/api/endpoints.ts'
 import { formatDateTimeAmPm, initials } from '../../../lib/format.ts'
@@ -152,16 +151,15 @@ export function UserDetailsView({
         chips={
           known && (
             <>
-              <HeaderChip icon={UserCogIcon} label="Role">
-                {labelled(
-                  'Role',
-                  user ? (
-                    <UserRoleCell user={user} roles={roles} onAsk={ask} />
-                  ) : (
-                    roleLabel(known)
-                  ),
+              {/* The role is just its dropdown: no chip outline, icon or label around it. */}
+              <span className="flex min-w-0 items-center">
+                <span className="sr-only">Role: </span>
+                {user ? (
+                  <UserRoleCell user={user} roles={roles} onAsk={ask} />
+                ) : (
+                  <span className="font-semibold">{roleLabel(known)}</span>
                 )}
-              </HeaderChip>
+              </span>
               {(user?.employee_code ?? user?.employee?.employee_code) && (
                 <HeaderChip icon={TagIcon} label="Employee code">
                   {labelled(
