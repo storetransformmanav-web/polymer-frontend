@@ -37,6 +37,8 @@
   --color-info-bg: #e3ecfd;
   --color-violet: #7c3aed;
   --color-violet-bg: #ece5fb;
+  /* Attendance: holidays and week offs, in grey. */
+  --color-day-off: #4b5563;
   /* HRMS → Settings: its design’s deeper green, darker grey and pale tile. */
   --color-hr-accent: #46684f;
   --color-hr-muted: #5c5c5c;
@@ -94,6 +96,7 @@
     --color-info-bg: #1c2a44;
     --color-violet: #a78bfa;
     --color-violet-bg: #2b2350;
+    --color-day-off: #d1d5db;
     --color-hr-accent: #8fb59a;
     --color-hr-muted: #9ca3af;
     --color-hr-soft: #1c1e24;
@@ -125,6 +128,7 @@
   --color-info-bg: #1c2a44;
   --color-violet: #a78bfa;
   --color-violet-bg: #2b2350;
+  --color-day-off: #d1d5db;
   --color-hr-accent: #8fb59a;
   --color-hr-muted: #9ca3af;
   --color-hr-soft: #1c1e24;

@@ -103,9 +103,9 @@ export const CELL_STYLES: Record<Exclude<CellKind, 'blank'>, string> = {
   incomplete: 'border-warning/40 bg-warning-bg text-warning',
   live: 'border-info/40 bg-info-bg text-info',
   absent: 'border-danger/40 border-dashed bg-transparent text-danger',
-  holiday: 'border-violet/40 bg-violet-bg text-violet',
-  // A week off is drawn exactly like a holiday.
-  week_off: 'border-violet/40 bg-violet-bg text-violet',
+  // Days off share the design of an absence (a dashed, unfilled box), in grey.
+  holiday: 'border-day-off/40 border-dashed bg-transparent text-day-off',
+  week_off: 'border-day-off/40 border-dashed bg-transparent text-day-off',
 }
 
 /** The key to the colours, shown above the grid. */

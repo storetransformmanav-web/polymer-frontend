@@ -9,16 +9,38 @@ import { humanize } from './format.ts'
  */
 type StatusFilters = Pick<OrderFilters, 'orderStatus' | 'financial' | 'fulfillment'>
 
-/** `wanted` may name several values ("REFUNDED,PARTIALLY_REFUNDED"). A row with no value is left in. */
-function isOneOf(value: string | null | undefined, wanted: string) {
+/** The payment statuses of an order that is not paid yet. */
+const NOT_PAID = ['PENDING', 'AUTHORIZED', 'PARTIALLY_PAID', 'EXPIRED']
+
+/**
+ * Payment choices that stand for other statuses on a row. UNPAID is any order not paid yet; DUE is
+ * one of those with payment terms set, which the row's status alone can't show.
+ */
+const PAYMENT_GROUPS: Record<string, string[]> = {
+  UNPAID: ['UNPAID', ...NOT_PAID],
+  DUE: ['DUE', 'UNPAID', ...NOT_PAID],
+}
+
+/**
+ * `wanted` may name several values ("REFUNDED,PARTIALLY_REFUNDED"); `groups` says which row values
+ * a choice covers. A row with no value is left in.
+ */
+function isOneOf(
+  value: string | null | undefined,
+  wanted: string,
+  groups: Record<string, string[]> = {},
+) {
   if (!wanted || !value) return true
   const have = value.trim().toUpperCase()
-  return wanted.split(',').some((choice) => choice.toUpperCase() === have)
+  return wanted.split(',').some((choice) => {
+    const key = choice.trim().toUpperCase()
+    return (groups[key] ?? [key]).includes(have)
+  })
 }
 
 export const matchesStatusFilters = (order: OrderListItem, filters: StatusFilters) =>
   isOneOf(order.order_status, filters.orderStatus) &&
-  isOneOf(order.financial_status, filters.financial) &&
+  isOneOf(order.financial_status, filters.financial, PAYMENT_GROUPS) &&
   isOneOf(order.fulfillment_status, filters.fulfillment)
 
 /** The chosen statuses in words: "Order status: Open, Payment status: Pending". */

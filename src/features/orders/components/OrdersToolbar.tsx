@@ -14,7 +14,6 @@ import {
   XIcon,
 } from '../../../components/ui/icons.tsx'
 import { SearchableSelectField } from '../../../components/ui/SearchableSelectField.tsx'
-import { withAll } from '../../../components/ui/selectOptions.ts'
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField.tsx'
 import { shopValue } from '../../../app/store/shopSlice.ts'
 import { useDebouncedField } from '../../../hooks/useDebouncedField.ts'
@@ -63,14 +62,9 @@ const ORDER_OPTIONS: SelectOption[] = [
 ]
 const PAYMENT_OPTIONS: SelectOption[] = [
   { value: '', label: 'All Payments' },
+  ...ORDER_FINANCIAL_STATUSES.map((value) => ({ value, label: humanize(value) })),
+  // Two statuses at once: what the Refunded Orders card filters by.
   { value: 'REFUNDED,PARTIALLY_REFUNDED', label: 'Refunded or partially refunded' },
-  // No standalone "Refunded" or "Voided" choice; the combined option matches the summary card.
-  ...ORDER_FINANCIAL_STATUSES.filter(
-    (value) => value !== 'REFUNDED' && value !== 'VOIDED',
-  ).map((value) => ({
-    value,
-    label: humanize(value),
-  })),
 ]
 
 interface OrdersToolbarProps {
@@ -87,7 +81,7 @@ interface OrdersToolbarProps {
 /**
  * One card, like the products and customers lists: the search row — search box, **Order Date**
  * range, the Filters button and Clear All — and the collapsible grid of selects under it, whose
- * first fields are the order status and the fulfillment status. Typing in the
+ * first fields are the order status, payment, fulfillment status and tag. Typing in the
  * search box is instant locally and sent to the API once the user pauses (see
  * useDebouncedField); selects and the date range apply immediately.
  */
@@ -285,26 +279,6 @@ export function OrdersToolbar({
               />
               <SelectField
                 compact
-                id="filter-fulfillment"
-                label="Fulfillment status"
-                icon={ListChecksIcon}
-                value={filters.fulfillment}
-                options={fulfillmentOptions}
-                onChange={(fulfillment) =>
-                  onChange({ fulfillment: fulfillment as OrderFulfillmentStatus | '' })
-                }
-              />
-              <SelectField
-                compact
-                id="filter-channel"
-                label="Channel"
-                icon={StoreIcon}
-                value={filters.source}
-                options={channelOptions}
-                onChange={(source) => onChange({ source })}
-              />
-              <SelectField
-                compact
                 id="filter-payment"
                 label="Payment"
                 icon={DollarSignIcon}
@@ -316,12 +290,14 @@ export function OrdersToolbar({
               />
               <SelectField
                 compact
-                id="filter-gateway"
-                label="Payment gateway"
-                icon={DollarSignIcon}
-                value={filters.gateway}
-                options={withAll('All gateways', facets.gateways, filters.gateway)}
-                onChange={(gateway) => onChange({ gateway })}
+                id="filter-fulfillment"
+                label="Fulfillment status"
+                icon={ListChecksIcon}
+                value={filters.fulfillment}
+                options={fulfillmentOptions}
+                onChange={(fulfillment) =>
+                  onChange({ fulfillment: fulfillment as OrderFulfillmentStatus | '' })
+                }
               />
               <SearchableSelectField
                 compact
@@ -332,6 +308,15 @@ export function OrdersToolbar({
                 values={tagChoices}
                 allLabel="All Tags"
                 onChange={(tag) => onChange({ tag })}
+              />
+              <SelectField
+                compact
+                id="filter-channel"
+                label="Channel"
+                icon={StoreIcon}
+                value={filters.source}
+                options={channelOptions}
+                onChange={(source) => onChange({ source })}
               />
               <SelectField
                 compact

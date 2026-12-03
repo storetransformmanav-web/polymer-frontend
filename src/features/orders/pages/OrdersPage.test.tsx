@@ -480,7 +480,7 @@ describe('OrdersPage', () => {
     })
   })
 
-  it('offers tags and payment gateways seen so far and filters by them', async () => {
+  it('offers the tags seen so far and filters by them (no payment gateway filter)', async () => {
     const user = userEvent.setup()
     renderWithProviders(<OrdersPage />)
     await screen.findByText('17002')
@@ -494,14 +494,7 @@ describe('OrdersPage', () => {
       expect(list).toHaveBeenCalledWith(expect.objectContaining({ tag: 'b2b' })),
     )
 
-    const gateway = screen.getByLabelText('Payment gateway')
-    expect(within(gateway).getByRole('option', { name: 'manual' })).toBeInTheDocument()
-    await user.selectOptions(gateway, 'manual')
-    await waitFor(() =>
-      expect(list).toHaveBeenCalledWith(
-        expect.objectContaining({ tag: 'b2b', gateway: 'manual' }),
-      ),
-    )
+    expect(screen.queryByLabelText('Payment gateway')).not.toBeInTheDocument()
   })
 
   it('queries the store picked in the top bar', async () => {
@@ -710,14 +703,7 @@ describe('OrdersPage', () => {
 
     const grid = document.getElementById('order-filter-grid')!.querySelector('.grid')!
     expect(grid.className).toContain('xl:grid-cols-5')
-    for (const label of [
-      'Fulfillment status',
-      'Payment',
-      'Payment gateway',
-      'Tag',
-      'Sort by',
-      'Order',
-    ]) {
+    for (const label of ['Fulfillment status', 'Payment', 'Tag', 'Sort by', 'Order']) {
       const select = screen.getByLabelText(label)
       expect(select.className, label).toContain('h-8')
       expect(select.className, label).toContain('text-[0.76rem]')

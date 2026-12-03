@@ -1370,16 +1370,21 @@ const productListResponseSchema = z.object({
 /** `order_status` of the list: open (neither archived nor cancelled), archived, cancelled. */
 export const ORDER_STATUSES = ['open', 'archived', 'cancelled'] as const
 export type OrderStatusFilter = (typeof ORDER_STATUSES)[number]
+/**
+ * `financial_status` of the list, as in Shopify's filter. DUE: payment terms set and not paid yet.
+ * UNPAID: not paid yet (pending, authorized, partially paid or expired). Several values may be
+ * sent separated by commas (any of them).
+ */
 export const ORDER_FINANCIAL_STATUSES = [
-  'PAID',
-  'PENDING',
   'AUTHORIZED',
+  'DUE',
+  'EXPIRED',
+  'PAID',
   'PARTIALLY_PAID',
   'PARTIALLY_REFUNDED',
-  'DUE',
-  'UNPAID',
-  'EXPIRED',
+  'PENDING',
   'REFUNDED',
+  'UNPAID',
   'VOIDED',
 ] as const
 export const ORDER_FULFILLMENT_STATUSES = [
