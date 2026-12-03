@@ -21,6 +21,8 @@ function useApply() {
       current ? patch(current) : current,
     )
     void client.invalidateQueries({ queryKey: KEY })
+    // Working days, hours and holidays change what attendance shows: read it again next time.
+    void client.invalidateQueries({ queryKey: ['attendance'] })
   }
 }
 

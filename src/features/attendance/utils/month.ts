@@ -52,7 +52,14 @@ export function monthRange(month: string): { from: string; to: string } {
 
 /** How a day's cell is drawn. */
 export type CellKind =
-  'full' | 'short' | 'incomplete' | 'live' | 'absent' | 'holiday' | 'blank'
+  'full' | 'short' | 'incomplete' | 'live' | 'absent' | 'holiday' | 'week_off' | 'blank'
+
+/** The backend's word for a day the member's role does not work (set in HRMS → Settings). */
+export const WEEK_OFF = 'week_off'
+
+/** A week off for this member: the backend says so, from their role's schedule. */
+export const isWeekOff = (cell: MonthCell) =>
+  cell.status === WEEK_OFF || cell.day_type === WEEK_OFF
 
 /**
  * The backend's `tone` decides the colour. A tone it adds later, or hours worked on a day off, falls
@@ -70,6 +77,7 @@ export function cellKind(cell: MonthCell): CellKind {
   }
   if (worked > 0) return worked >= (cell.expected_minutes ?? 0) ? 'full' : 'short'
   if (cell.status === 'holiday') return 'holiday'
+  if (isWeekOff(cell)) return WEEK_OFF
   return 'blank'
 }
 
@@ -80,6 +88,8 @@ export const CELL_STYLES: Record<Exclude<CellKind, 'blank'>, string> = {
   live: 'border-info/40 bg-info-bg text-info',
   absent: 'border-danger/40 border-dashed bg-transparent text-danger',
   holiday: 'border-violet/40 bg-violet-bg text-violet',
+  // A week off is drawn exactly like a holiday.
+  week_off: 'border-violet/40 bg-violet-bg text-violet',
 }
 
 /** The key to the colours, shown above the grid. */
@@ -89,5 +99,5 @@ export const CELL_LEGEND: { kind: Exclude<CellKind, 'blank'>; label: string }[] 
   { kind: 'incomplete', label: 'Incomplete' },
   { kind: 'live', label: 'Working now' },
   { kind: 'absent', label: 'Absent' },
-  { kind: 'holiday', label: 'Holiday' },
+  { kind: 'holiday', label: 'Holiday / Week off' },
 ]

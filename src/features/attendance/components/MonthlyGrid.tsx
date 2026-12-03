@@ -16,7 +16,14 @@ import {
   formatMinutes,
   humanize,
 } from '../utils/format.ts'
-import { CELL_LEGEND, CELL_STYLES, cellKind, monthLabel } from '../utils/month.ts'
+import {
+  CELL_LEGEND,
+  CELL_STYLES,
+  cellKind,
+  isWeekOff,
+  monthLabel,
+  WEEK_OFF,
+} from '../utils/month.ts'
 
 /** Column widths in rem: the table is fixed-layout, and its least width follows the days shown. */
 const MEMBER_REM = 15
@@ -67,7 +74,9 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
   const summary = cellSummary(cell, day)
   const hasHours = (cell.worked_minutes ?? 0) > 0
   const holiday = day.holiday_name?.trim()
-  if (holiday && !hasHours && (kind === 'holiday' || kind === 'blank')) {
+  // What makes it a day off: the holiday's name, else the member's own week off.
+  const dayOff = holiday || (isWeekOff(cell) ? humanize(WEEK_OFF) : '')
+  if (holiday && !hasHours && ['holiday', WEEK_OFF, 'blank'].includes(kind)) {
     return (
       <span
         title={summary}
@@ -116,12 +125,12 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
           {under}
         </span>
       )}
-      {holiday && (
+      {dayOff && hasHours && (
         <span
           aria-hidden="true"
           className="max-w-full truncate text-[0.58rem] font-semibold"
         >
-          {holiday}
+          {dayOff}
         </span>
       )}
       <span className="sr-only">{summary}</span>
