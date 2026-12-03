@@ -5,6 +5,7 @@ import {
   ORDER_SYNC_DAYS_MAX,
   ORDER_SYNC_DAYS_MIN,
 } from '../../../lib/api/endpoints.ts'
+import { canTypeDays } from '../../../lib/syncDays.ts'
 import type { OrdersSyncRequest } from '../hooks/useOrdersSync.ts'
 
 /** The number of days is typed in a box that takes one digit (1–5). */
@@ -93,8 +94,18 @@ export function SyncOrdersPanel({
             maxLength={DAYS_MAX_LENGTH}
             value={days}
             aria-invalid={problem ? true : undefined}
+            // The one digit is selected, so typing a number replaces it.
+            onFocus={(event) => event.target.select()}
             onChange={(event) => {
-              setDays(event.target.value)
+              const typed = event.target.value
+              // Anything outside the range never gets into the box.
+              if (!canTypeDays(typed, ORDER_SYNC_DAYS_MIN, ORDER_SYNC_DAYS_MAX)) {
+                setProblem(
+                  `Between ${ORDER_SYNC_DAYS_MIN} and ${ORDER_SYNC_DAYS_MAX} days.`,
+                )
+                return
+              }
+              setDays(typed)
               setProblem(null)
             }}
             className="border-border bg-bg text-text placeholder:text-text-muted focus:border-accent focus:outline-accent-tint aria-[invalid=true]:border-danger h-9 min-w-0 flex-1 rounded-lg border px-2.5 text-[0.84rem] outline-none focus:outline-2"
