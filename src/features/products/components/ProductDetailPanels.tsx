@@ -57,6 +57,8 @@ import type { LocalMediaItem } from '../../../app/store/productsSlice.ts'
 import { ScrollRow } from '../../../components/ui/ScrollRow.tsx'
 import { useAddLocalMedia, useLocalMedia } from '../hooks/useLocalMedia.ts'
 import { usePendingMedia } from '../hooks/usePendingMedia.ts'
+import { useMediaReorder } from '../hooks/useMediaReorder.ts'
+import { MainImageMark, MediaOrderNote } from './MediaOrderNote.tsx'
 import { useImageAltSave } from '../hooks/useImageAltSave.ts'
 import { useLockKeys } from '../hooks/useLockKeys.ts'
 import {
@@ -186,10 +188,12 @@ interface OverviewProps {
 export function OverviewPanel({ product, preview, onSaved }: OverviewProps) {
   const title = product?.title ?? preview?.title ?? ''
   const imageUrl =
-    product?.featured_image_url ?? product?.images[0]?.url ?? preview?.image_url ?? null
+    // The images come sorted, the first being the main one.
+    product?.images[0]?.url ?? product?.featured_image_url ?? preview?.image_url ?? null
   const heroSrc = safeUrl(imageUrl)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const altEditor = useImageAltSave(product, onSaved)
+  const order = useMediaReorder(product, onSaved)
   // Which of the product's tags are lock keys (marked with a small lock).
   const lockKeys = useLockKeys(product?.shop?.key)
 
@@ -230,7 +234,7 @@ export function OverviewPanel({ product, preview, onSaved }: OverviewProps) {
       ),
     [local.items],
   )
-  const gallery = useMemo(
+  const gallery = useMemo<LightboxSlide[]>(
     () => [
       ...(product ? toSlides(product.images, title) : []),
       ...localImages.map((item) => ({ src: item.previewUrl, alt: item.name })),
@@ -278,16 +282,19 @@ export function OverviewPanel({ product, preview, onSaved }: OverviewProps) {
         </div>
 
         {gallery.length > 0 && (
-          <div className={`${CARD} p-3`}>
+          <div ref={order.container} className={`${CARD} flex flex-col gap-2 p-3`}>
             {/* One row of thumbnails that scrolls sideways — however many images there are. */}
             <ScrollRow label="Product media">
               {gallery.map((slide, index) => (
                 <li
-                  key={`${slide.src}-${index}`}
-                  className="w-[4.5rem] shrink-0 snap-start"
+                  key={slide.id ?? `${slide.src}-${index}`}
+                  {...order.itemProps(slide.id)}
+                  className={`relative w-[4.5rem] shrink-0 snap-start rounded-lg ${order.enabled && slide.id ? 'cursor-grab' : ''} ${order.itemClass(slide.id)}`}
                 >
+                  {index === 0 && order.movable && <MainImageMark />}
                   <button
                     type="button"
+                    {...order.keyProps(slide.id)}
                     onClick={() => setLightboxIndex(index + offset)}
                     aria-label={`Open image ${index + 1} of ${gallery.length}`}
                     className="hover:border-accent focus-visible:outline-accent block w-full cursor-zoom-in overflow-hidden rounded-lg border border-transparent bg-transparent p-0 transition-colors focus-visible:outline-2"
@@ -306,6 +313,7 @@ export function OverviewPanel({ product, preview, onSaved }: OverviewProps) {
                 </li>
               ))}
             </ScrollRow>
+            <MediaOrderNote order={order} />
           </div>
         )}
 
@@ -878,6 +886,7 @@ function MediaView({
 }) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const altEditor = useImageAltSave(product, onSaved)
+  const order = useMediaReorder(product, onSaved)
   // Only images with a safe (http/https) URL are shown; each keeps its own record for Delete.
   const tiles = useMemo<MediaTile[]>(
     () =>
@@ -971,86 +980,98 @@ function MediaView({
           </button>
         </div>
       )}
-      <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
-        {tiles.map((tile, index) => (
-          <li key={tile.image.id} className="flex flex-col">
-            <div className={`${CARD} relative overflow-hidden`}>
-              <button
-                type="button"
-                onClick={() => setLightboxIndex(index)}
-                aria-label={`Open image ${index + 1} of ${tiles.length}`}
-                className="focus-visible:outline-accent block w-full cursor-zoom-in border-none bg-transparent p-0 focus-visible:outline-2"
+      {order.movable && (
+        <div className="mb-2.5 flex flex-col gap-1">
+          <MediaOrderNote order={order} />
+        </div>
+      )}
+      <div ref={order.container}>
+        <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
+          {tiles.map((tile, index) => (
+            <li key={tile.image.id} className="flex flex-col">
+              <div
+                {...order.itemProps(tile.image.id)}
+                className={`${CARD} relative overflow-hidden ${order.enabled ? 'cursor-grab' : ''} ${order.itemClass(tile.image.id)}`}
               >
-                <ProductImage src={tile.src} alt={tile.alt} size="xl" />
-              </button>
-              <div className="absolute top-2 right-2">
-                <IconAction
-                  label="Delete"
-                  accessibleLabel={`Delete image ${index + 1}`}
-                  icon={TrashIcon}
-                  tone="danger"
-                  onClick={() => onDelete(tile.image, index + 1)}
-                />
+                {index === 0 && order.movable && <MainImageMark />}
+                <button
+                  type="button"
+                  {...order.keyProps(tile.image.id)}
+                  onClick={() => setLightboxIndex(index)}
+                  aria-label={`Open image ${index + 1} of ${tiles.length}`}
+                  className="focus-visible:outline-accent block w-full cursor-zoom-in border-none bg-transparent p-0 focus-visible:outline-2"
+                >
+                  <ProductImage src={tile.src} alt={tile.alt} size="xl" />
+                </button>
+                <div className="absolute top-2 right-2">
+                  <IconAction
+                    label="Delete"
+                    accessibleLabel={`Delete image ${index + 1}`}
+                    icon={TrashIcon}
+                    tone="danger"
+                    onClick={() => onDelete(tile.image, index + 1)}
+                  />
+                </div>
+                <p className="text-text-muted truncate px-2.5 pt-1.5 text-[0.7rem]">
+                  {tile.width && tile.height ? `${tile.width} × ${tile.height}` : 'Image'}
+                </p>
+                <p
+                  className="text-text truncate px-2.5 pb-1.5 text-[0.7rem] font-medium"
+                  title={usedBy(tile.image).join(', ')}
+                >
+                  {usedBy(tile.image).length > 0
+                    ? `Variant: ${usedBy(tile.image).join(', ')}`
+                    : 'Product image'}
+                </p>
               </div>
-              <p className="text-text-muted truncate px-2.5 pt-1.5 text-[0.7rem]">
-                {tile.width && tile.height ? `${tile.width} × ${tile.height}` : 'Image'}
-              </p>
-              <p
-                className="text-text truncate px-2.5 pb-1.5 text-[0.7rem] font-medium"
-                title={usedBy(tile.image).join(', ')}
-              >
-                {usedBy(tile.image).length > 0
-                  ? `Variant: ${usedBy(tile.image).join(', ')}`
-                  : 'Product image'}
-              </p>
-            </div>
-            {(tile.image.alt_text ?? '').trim() !== '' && (
-              <AltCaption
-                product={product}
-                imageId={tile.image.id}
-                alt={(tile.image.alt_text ?? '').trim()}
-                position={index + 1}
-                editor={altEditor}
-              />
-            )}
-          </li>
-        ))}
-
-        {pending.map((item, index) => (
-          <li
-            key={`pending-${item.url}-${index}`}
-            aria-label="Processing"
-            className={`${CARD} border-accent/40 relative overflow-hidden`}
-          >
-            <div className="relative">
-              <ProductImage src={item.url} alt={item.alt ?? ''} size="xl" />
-              <div className="bg-bg/70 absolute inset-0 flex flex-col items-center justify-center gap-2 backdrop-blur-[1px]">
-                <SpinnerIcon
-                  width={22}
-                  height={22}
-                  className="text-accent animate-spin"
+              {(tile.image.alt_text ?? '').trim() !== '' && (
+                <AltCaption
+                  product={product}
+                  imageId={tile.image.id}
+                  alt={(tile.image.alt_text ?? '').trim()}
+                  position={index + 1}
+                  editor={altEditor}
                 />
-                <span className="text-text text-[0.78rem] font-semibold">
-                  Processing…
-                </span>
-              </div>
-            </div>
-            <p className="text-text-muted truncate px-3 py-2 text-[0.75rem]">
-              {slow ? 'Still waiting for the store' : 'Waiting for the store'}
-            </p>
-          </li>
-        ))}
+              )}
+            </li>
+          ))}
 
-        {local.map((item) => (
-          <LocalMediaTile
-            key={`local-${item.key}`}
-            item={item}
-            slow={localSlow}
-            onRetry={() => onRetryLocal(item)}
-            onRemove={() => onRemoveLocal(item)}
-          />
-        ))}
-      </ul>
+          {pending.map((item, index) => (
+            <li
+              key={`pending-${item.url}-${index}`}
+              aria-label="Processing"
+              className={`${CARD} border-accent/40 relative overflow-hidden`}
+            >
+              <div className="relative">
+                <ProductImage src={item.url} alt={item.alt ?? ''} size="xl" />
+                <div className="bg-bg/70 absolute inset-0 flex flex-col items-center justify-center gap-2 backdrop-blur-[1px]">
+                  <SpinnerIcon
+                    width={22}
+                    height={22}
+                    className="text-accent animate-spin"
+                  />
+                  <span className="text-text text-[0.78rem] font-semibold">
+                    Processing…
+                  </span>
+                </div>
+              </div>
+              <p className="text-text-muted truncate px-3 py-2 text-[0.75rem]">
+                {slow ? 'Still waiting for the store' : 'Waiting for the store'}
+              </p>
+            </li>
+          ))}
+
+          {local.map((item) => (
+            <LocalMediaTile
+              key={`local-${item.key}`}
+              item={item}
+              slow={localSlow}
+              onRetry={() => onRetryLocal(item)}
+              onRemove={() => onRemoveLocal(item)}
+            />
+          ))}
+        </ul>
+      </div>
 
       <ProductLightbox
         slides={slides}

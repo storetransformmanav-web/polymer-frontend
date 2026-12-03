@@ -38,7 +38,7 @@ import type {
 } from '../hooks/useCollections.ts'
 import { isSmart } from '../utils/collectionDraft.ts'
 import { useProductsView } from '../hooks/useProductsView.ts'
-import { useDragOrder } from '../hooks/useDragOrder.ts'
+import { useDragOrder } from '../../../hooks/useDragOrder.ts'
 import { CollectionProductGrid, MoveHandle } from './CollectionProductGrid.tsx'
 import { CollectionConfirm } from './CollectionConfirm.tsx'
 import { ProductPicker, type PickedProduct } from './CollectionFormParts.tsx'

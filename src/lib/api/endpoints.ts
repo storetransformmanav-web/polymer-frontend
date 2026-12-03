@@ -364,6 +364,8 @@ export const ENDPOINTS = {
     /** `POST` asks for a place to upload a file from the computer (`id` is the product's CRM UUID). */
     uploadTarget: (id: string) =>
       `/products/${encodeURIComponent(id)}/media/upload-target`,
+    /** `PUT` saves the order of the product's images (`attachment_ids`, the first is the main one). */
+    mediaOrder: (id: string) => `/products/${encodeURIComponent(id)}/media/order`,
     /** `DELETE` removes one media attachment (its CRM UUID) from the product. */
     mediaItem: (id: string, attachmentId: string) =>
       `/products/${encodeURIComponent(id)}/media/${encodeURIComponent(attachmentId)}`,
@@ -2403,6 +2405,13 @@ const productWriteResponseSchema = z.union([
   productWriteResultSchema,
   z.object({ result: productWriteResultSchema }).transform((body) => body.result),
 ])
+
+/** What saving the images' order answered (`PUT /products/{id}/media/order`). */
+export interface MediaOrderAnswer {
+  /** The usual write result, when the answer is one. */
+  write: ProductWriteResult | null
+  message: string
+}
 
 // --- Creating a product (POST /products) ---------------------------------------
 
@@ -5407,6 +5416,27 @@ export const api = {
         timeout: PRODUCT_IMPORT_TIMEOUT_MS,
       })
       return readUploadedMediaUrl(data)
+    },
+
+    /**
+     * Saves the order of a product's images: every image id, in order — the first becomes the main
+     * image. The answer's fields are not documented, so it is only read for what it may carry: the
+     * usual write result (the push to the store) and a `message`. Never retried automatically.
+     */
+    async setMediaOrder(
+      id: string,
+      attachmentIds: string[],
+      shop?: string | null,
+    ): Promise<MediaOrderAnswer> {
+      const data = await apiClient.put<unknown>(
+        ENDPOINTS.products.mediaOrder(id),
+        { attachment_ids: attachmentIds },
+        { params: shop ? { shop } : undefined },
+      )
+      const write = productWriteResponseSchema.safeParse(data)
+      if (write.success) return { write: write.data, message: write.data.message }
+      const message = z.object({ message: z.string() }).safeParse(data)
+      return { write: null, message: message.success ? message.data.message : '' }
     },
 
     /** Removes one media attachment from a product ("Media removal queued"). Never retried automatically. */

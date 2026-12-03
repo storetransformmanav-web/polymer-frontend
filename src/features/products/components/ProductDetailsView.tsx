@@ -101,7 +101,7 @@ export function ProductDetailsView({
   const status = product?.status ?? preview?.status
   const vendor = product?.vendor ?? preview?.vendor
   const imageUrl =
-    product?.featured_image_url ?? product?.images[0]?.url ?? preview?.image_url ?? null
+    product?.images[0]?.url ?? product?.featured_image_url ?? preview?.image_url ?? null
 
   // Price and stock come from the full record when it's loaded, otherwise
   // from the list row, so the header is complete the moment the page opens.

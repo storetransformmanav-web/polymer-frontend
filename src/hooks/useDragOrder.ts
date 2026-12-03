@@ -2,7 +2,7 @@ import { useState, type DragEvent } from 'react'
 
 /**
  * Dragging items (tiles or table rows) into a new order with the browser's own drag and drop:
- * `onMove(from, to)` is called once per drop, with the rows' places on the page shown.
+ * `onMove(from, to)` is called once per drop, with the items' places in the list shown.
  */
 export function useDragOrder(
   enabled: boolean,

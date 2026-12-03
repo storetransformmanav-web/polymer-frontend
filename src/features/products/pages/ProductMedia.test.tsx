@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,6 +24,7 @@ vi.mock('../../../lib/api/endpoints.ts', async (importOriginal) => ({
       addMedia: vi.fn(),
       uploadTarget: vi.fn(),
       removeMedia: vi.fn(),
+      setMediaOrder: vi.fn(),
       push: vi.fn(),
       syncHistory: vi.fn(),
     },
@@ -127,6 +128,7 @@ const addMedia = vi.mocked(api.products.addMedia)
 const removeMedia = vi.mocked(api.products.removeMedia)
 const uploadTarget = vi.mocked(api.products.uploadTarget)
 const syncHistory = vi.mocked(api.products.syncHistory)
+const setMediaOrder = vi.mocked(api.products.setMediaOrder)
 const never = () => new Promise<never>(() => undefined)
 
 const TARGET = {
@@ -175,6 +177,66 @@ describe('adding and deleting media', () => {
     await user.click(screen.getByRole('tab', { name: /^Media/ }))
     return user
   }
+
+  describe('dragging into a new order', () => {
+    const picture = (position: number) =>
+      screen.getByRole('button', { name: `Open image ${position} of 2` })
+    const shown = () =>
+      [1, 2].map((position) =>
+        within(picture(position)).getByRole('img').getAttribute('alt'),
+      )
+    function drag(from: number, to: number) {
+      const dataTransfer = { setData: vi.fn() }
+      fireEvent.dragStart(picture(from), { dataTransfer })
+      fireEvent.dragOver(picture(to), { dataTransfer })
+      fireEvent.drop(picture(to), { dataTransfer })
+    }
+
+    for (const tab of ['Overview', 'Media']) {
+      it(`saves a drop on the ${tab} tab and shows it at once`, async () => {
+        setMediaOrder.mockReturnValue(never())
+        if (tab === 'Media') await openMediaTab()
+        else renderPage()
+        await screen.findByRole('button', { name: 'Open image 2 of 2' })
+
+        drag(2, 1)
+
+        expect(setMediaOrder).toHaveBeenCalledWith('id-1', [IMG_2, IMG_1], SHOP.key)
+        expect(shown()).toEqual(['Two', 'One'])
+        expect(screen.getByText('Saving the new order…')).toBeInTheDocument()
+        // One move at a time.
+        drag(2, 1)
+        expect(setMediaOrder).toHaveBeenCalledTimes(1)
+      })
+    }
+
+    it('moves a focused image with the arrow keys', async () => {
+      setMediaOrder.mockReturnValue(never())
+      const user = await openMediaTab()
+      await screen.findByRole('button', { name: 'Open image 2 of 2' })
+
+      picture(1).focus()
+      await user.keyboard('{ArrowRight}')
+
+      expect(setMediaOrder).toHaveBeenCalledWith('id-1', [IMG_2, IMG_1], SHOP.key)
+      expect(picture(2)).toHaveFocus()
+    })
+
+    it('puts the old order back and says why when it is refused', async () => {
+      setMediaOrder.mockRejectedValue(
+        new ApiError('The store refused the order.', { status: 422 }),
+      )
+      await openMediaTab()
+      await screen.findByRole('button', { name: 'Open image 2 of 2' })
+
+      drag(2, 1)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The store refused the order.',
+      )
+      expect(shown()).toEqual(['One', 'Two'])
+    })
+  })
 
   it('shows how many images there are, with the pencil and Add media together in one row', async () => {
     await openMediaTab()

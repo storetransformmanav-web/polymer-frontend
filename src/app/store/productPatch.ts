@@ -298,6 +298,10 @@ export function patchListFigures(
   body: ProductUpdateBody,
 ): ProductListItem {
   let next = item
+  // A new order of the images can change the main one, which is the row's picture.
+  if (body.media_order?.length && detail.featured_image_url) {
+    next = { ...next, image_url: detail.featured_image_url }
+  }
   if (body.variants?.some((edit) => edit.stock)) {
     next = { ...next, total_inventory: detail.total_inventory ?? next.total_inventory }
   }

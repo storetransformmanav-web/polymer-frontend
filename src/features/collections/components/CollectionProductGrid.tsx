@@ -4,7 +4,7 @@ import { Highlight } from '../../../components/ui/Highlight.tsx'
 import { GripIcon } from '../../../components/ui/icons.tsx'
 import type { useLinkedState } from '../../../hooks/useLinkedState.ts'
 import type { CollectionProduct } from '../../../lib/api/endpoints.ts'
-import type { DragOrder } from '../hooks/useDragOrder.ts'
+import type { DragOrder } from '../../../hooks/useDragOrder.ts'
 import { collectionProductPath } from '../utils/ui.ts'
 import { CollectionImage } from './CollectionParts.tsx'
 

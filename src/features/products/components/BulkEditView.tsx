@@ -403,7 +403,10 @@ function ProductRows({ row, preview, columns, expanded, onToggle, edit }: RowsPr
       <tr className={PRODUCT_ROW}>
         <td className={`${TD} ${PRODUCT_ROW_BAR}`}>
           <div className="flex items-center gap-2 pl-3">
-            <ProductImage src={product.featured_image_url ?? null} alt="" />
+            <ProductImage
+              src={product.images[0]?.url ?? product.featured_image_url ?? null}
+              alt=""
+            />
             <div className="min-w-0 flex-1">
               <TextCell
                 label={`Title for ${product.title}`}

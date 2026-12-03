@@ -8,6 +8,7 @@ import {
 import { toUserMessage } from '../../lib/api/ApiError.ts'
 import {
   api,
+  type MediaOrderAnswer,
   type ProductDetail,
   type ProductCreateBody,
   type ProductCreateResult,
@@ -214,6 +215,8 @@ export interface ProductsState {
    * read of the product can still list them; they stay hidden until it stops doing so.
    */
   removedMedia: Record<string, RemovedImage[]>
+  /** By product id: the image order being saved (dragged into place, not yet confirmed). */
+  reorderingMedia: Record<string, string[]>
   /**
    * The picture each just-created product was given, by product id: its list row shows
    * it (instead of no image) until the store has downloaded the file and the row has an
@@ -297,6 +300,7 @@ const initialState: ProductsState = {
   localMedia: {},
   removedMedia: {},
   previewImages: {},
+  reorderingMedia: {},
 }
 
 interface FetchArg {
@@ -539,6 +543,67 @@ export const addProductMedia = createAsyncThunk<
     return rejectWithValue(toUserMessage(error))
   }
 })
+
+interface ReorderMediaArg {
+  id: string
+  /** Every image id of the product in its new order; the first is the main image. */
+  attachmentIds: string[]
+  /** The order before the move, put back if the backend refuses. */
+  previousIds: string[]
+  shop?: string | null
+}
+
+/**
+ * Saves the order the product's images were dragged into. The new order is on screen at once
+ * (`pending`), and the old one comes back if it can't be saved. One move at a time per product.
+ * Never retried automatically.
+ */
+export const reorderProductMedia = createAsyncThunk<
+  MediaOrderAnswer,
+  ReorderMediaArg,
+  { state: ProductsRootState; rejectValue: string }
+>(
+  'products/reorderMedia',
+  async ({ id, attachmentIds, shop }, { rejectWithValue }) => {
+    try {
+      return await api.products.setMediaOrder(id, attachmentIds, shop)
+    } catch (error) {
+      return rejectWithValue(toUserMessage(error))
+    }
+  },
+  { condition: ({ id }, { getState }) => !getState().products.reorderingMedia[id] },
+)
+
+/**
+ * Puts the images in this order in every cached copy, without marking anything stale: a re-read
+ * while the order is still being saved would bring the old one back.
+ */
+function showMediaOrder(state: ProductsState, id: string, attachmentIds: string[]) {
+  const body = { media_order: attachmentIds }
+  let patched: ProductDetail | null = null
+  for (const key of [detailsKey(id), detailsKey(id, true)]) {
+    const entry = state.details[key]
+    if (!entry?.data) continue
+    entry.data = patchDetail(entry.data, body)
+    patched = entry.data
+  }
+  if (!patched) return
+  const detail = patched
+  const patchRows = (data: ProductListResponse): ProductListResponse => ({
+    ...data,
+    items: data.items.map((item) =>
+      item.id === id ? patchListFigures(item, detail, body) : item,
+    ),
+  })
+  for (const entry of Object.values(state.entries)) {
+    if (entry.data?.items.some((item) => item.id === id)) {
+      entry.data = patchRows(entry.data)
+    }
+  }
+  if (state.lastData?.items.some((item) => item.id === id)) {
+    state.lastData = patchRows(state.lastData)
+  }
+}
 
 interface RemoveMediaArg {
   id: string
@@ -903,6 +968,9 @@ const productsSlice = createSlice({
             delete state.removedMedia[data.id]
           }
         }
+        // An answer read while a new image order is being saved still has the old one.
+        const order = data ? state.reorderingMedia[data.id] : undefined
+        if (data && order) data = patchDetail(data, { media_order: order })
         state.details[detailsKey(id, raw)] = {
           data,
           fetchedAt,
@@ -941,6 +1009,22 @@ const productsSlice = createSlice({
       })
       .addCase(addProductMedia.fulfilled, (state, action) => {
         patchCachedProduct(state, action.meta.arg.id, {})
+      })
+      .addCase(reorderProductMedia.pending, (state, action) => {
+        const { id, attachmentIds } = action.meta.arg
+        state.reorderingMedia[id] = attachmentIds
+        showMediaOrder(state, id, attachmentIds)
+      })
+      .addCase(reorderProductMedia.fulfilled, (state, action) => {
+        const { id, attachmentIds } = action.meta.arg
+        delete state.reorderingMedia[id]
+        patchCachedProduct(state, id, { media_order: attachmentIds })
+      })
+      .addCase(reorderProductMedia.rejected, (state, action) => {
+        if (action.meta.condition) return
+        const { id, previousIds } = action.meta.arg
+        delete state.reorderingMedia[id]
+        showMediaOrder(state, id, previousIds)
       })
       .addCase(removeProductMedia.fulfilled, (state, action) => {
         const { id, attachmentId } = action.meta.arg

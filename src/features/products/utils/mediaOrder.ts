@@ -23,3 +23,17 @@ export function frontOrder(
     ...images.slice(baseline + count),
   ].map((image) => image.id)
 }
+
+/** The ids with the one at `from` moved to `to`; null when that changes nothing. */
+export function movedIds(
+  ids: readonly string[],
+  from: number,
+  to: number,
+): string[] | null {
+  const inside = (index: number) => index >= 0 && index < ids.length
+  if (from === to || !inside(from) || !inside(to)) return null
+  const next = [...ids]
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved)
+  return next
+}
