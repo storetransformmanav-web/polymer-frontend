@@ -79,7 +79,6 @@ export function DashboardLayout() {
       <Navbar />
       <div className={`flex min-w-0 flex-1 flex-col ${fill ? 'lg:min-h-0' : ''}`}>
         <SystemNote />
-        <SwitchedUserBar />
         <AppBar />
         <main
           className={`bg-page flex-1 px-3 pt-4 pb-10 sm:px-6 sm:pt-6 lg:px-8 lg:pt-7 ${
