@@ -26,7 +26,6 @@ import type {
   UnsoldProduct,
 } from '../../../lib/api/salesOverview.ts'
 import { formatPrice } from '../../../lib/format.ts'
-import { safeUrl } from '../../../lib/safeUrl.ts'
 import { useCardOrder } from '../hooks/useCardOrder.ts'
 import { useFullSalesLists } from '../hooks/useFullSalesLists.ts'
 import { moveCard } from '../utils/cardOrder.ts'
@@ -97,7 +96,6 @@ function listKeys(overview: SalesOverview): ListKey[] {
 interface RowProduct {
   id: string
   title: string
-  image_url?: string | null
   /** Its share of the period's revenue, in percent (the backend's own figure). */
   share_percent?: number | null
   total_inventory?: number | null
@@ -111,7 +109,7 @@ interface RowProduct {
 }
 
 /**
- * A product's cell in every list: its thumbnail, its name (opens its details), the backend's label
+ * A product's cell in every list: its name (opens its details), the backend's label
  * and a "New" mark. In Out of stock a subtle red badge says there is none left; in Low sellers an
  * amber badge says what it is (the label, else "Low seller").
  */
@@ -126,59 +124,42 @@ function ProductCell({
   outOfStock?: boolean
   lowSeller?: boolean
 }) {
-  const picture = safeUrl(product.image_url)
   const label = product.label || (lowSeller ? 'Low seller' : null)
   const amber = lowSeller || product.level?.toLowerCase() === 'low'
   return (
     <td className="py-1.5 pr-2.5 pl-4 align-middle">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="bg-surface flex h-9 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md"
+      <div className="min-w-0">
+        <button
+          type="button"
+          onClick={() => onShowProduct(product.id)}
+          title={product.title}
+          className="text-text hover:text-accent line-clamp-2 max-w-full cursor-pointer border-none bg-transparent p-0 text-left text-[0.88rem] leading-snug font-semibold hover:underline"
         >
-          {picture && (
-            <img
-              src={picture}
-              alt=""
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-contain"
-            />
-          )}
-        </span>
-        <div className="min-w-0">
-          <button
-            type="button"
-            onClick={() => onShowProduct(product.id)}
-            title={product.title}
-            className="text-text hover:text-accent line-clamp-2 max-w-full cursor-pointer border-none bg-transparent p-0 text-left text-[0.88rem] leading-snug font-semibold hover:underline"
-          >
-            {product.title}
-          </button>
-          {(outOfStock || label || product.is_new) && (
-            <span className="mt-0.5 flex flex-wrap gap-1.5">
-              {outOfStock && (
-                <span className="bg-danger-bg text-danger inline-block rounded-md px-1.5 py-px text-[0.72rem] font-bold">
-                  0 in stock
-                </span>
-              )}
-              {product.is_new && (
-                <span className="bg-info-bg text-info inline-block rounded-md px-1.5 py-px text-[0.72rem] font-bold">
-                  New
-                </span>
-              )}
-              {label && (
-                <span
-                  className={`inline-block rounded-md px-1.5 py-px text-[0.72rem] font-bold ${
-                    amber ? 'bg-warning-bg text-warning' : 'bg-accent-tint text-text'
-                  }`}
-                >
-                  {label}
-                </span>
-              )}
-            </span>
-          )}
-        </div>
+          {product.title}
+        </button>
+        {(outOfStock || label || product.is_new) && (
+          <span className="mt-0.5 flex flex-wrap gap-1.5">
+            {outOfStock && (
+              <span className="bg-danger-bg text-danger inline-block rounded-md px-1.5 py-px text-[0.72rem] font-bold">
+                0 in stock
+              </span>
+            )}
+            {product.is_new && (
+              <span className="bg-info-bg text-info inline-block rounded-md px-1.5 py-px text-[0.72rem] font-bold">
+                New
+              </span>
+            )}
+            {label && (
+              <span
+                className={`inline-block rounded-md px-1.5 py-px text-[0.72rem] font-bold ${
+                  amber ? 'bg-warning-bg text-warning' : 'bg-accent-tint text-text'
+                }`}
+              >
+                {label}
+              </span>
+            )}
+          </span>
+        )}
       </div>
     </td>
   )

@@ -21,15 +21,22 @@ import { isAdminRole, roleLabel, roleTone, userName } from '../utils/format.ts'
 import { UserRoleCell, UserStatusCell, type AskUserUpdate } from './UserEditCells.tsx'
 import { UserReminderToggle } from './UserReminderToggle.tsx'
 
+// No alignment in the bases: the User column adds `text-left`, every other column `text-center`,
+// header and cells alike, so each heading sits exactly over its values.
 const TH_BASE =
-  'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3.5 py-3 text-left text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
-// No alignment in the cell base: cells are left-aligned by default, and a
-// `text-left` here would fight any `text-center`/`text-right` added later.
-const TD = 'px-3.5 py-2.5 whitespace-nowrap'
+  'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-3 text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
+const TH = `${TH_BASE} text-center`
+const TD_BASE = 'px-3 py-2.5 align-middle whitespace-nowrap'
+const TD = `${TD_BASE} text-center`
 // Wider-screen-only columns, so the table never needs sideways scrolling on laptops.
 const FROM_XL = 'hidden xl:table-cell'
 const FROM_2XL = 'hidden 2xl:table-cell'
 const SKELETON_ROWS = 8
+/** A user's name: opens their details, like the View button. */
+const NAME_LINK =
+  'text-text hover:text-accent focus-visible:outline-accent min-w-0 cursor-pointer self-start truncate border-none bg-transparent p-0 text-left font-semibold hover:underline focus-visible:outline-2'
+/** One entry per column, in order: the classes that hide it on narrower screens. */
+const SKELETON_COLUMNS = ['', '', '', '', '', FROM_XL, '', FROM_XL, '', FROM_2XL, '']
 
 interface UsersListProps {
   items: UserItem[]
@@ -124,13 +131,19 @@ function Stores({
   if (user.shop_keys.length === 0) return <span className="text-text-muted">None</span>
 
   const names = user.shop_keys.map((key) => shopNames[key] ?? key)
-  return <ExpandableChips values={names} chipWidth="max-w-28" label="Store access" />
+  return (
+    <ExpandableChips values={names} chipWidth="max-w-28" label="Store access" centered />
+  )
 }
 
 function LastLogin({ value }: { value: string | null | undefined }) {
   if (!value) return <span className="text-text-muted">Never</span>
   return <span title={formatDateTime(value)}>{formatDate(value)}</span>
 }
+
+/** The staff number, from the user or its `employee` block. */
+const employeeCode = (user: UserItem) =>
+  user.employee_code || user.employee?.employee_code || ''
 
 const dateOrDash = (value: string | null | undefined) => (value ? formatDate(value) : '—')
 
@@ -234,9 +247,13 @@ export function UsersList({
                   <Avatar name={name} />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex items-start justify-between gap-2">
-                      <span className="truncate text-[0.88rem] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => onOpen(user)}
+                        className={`${NAME_LINK} text-[0.88rem]`}
+                      >
                         <Highlight text={name} />
-                      </span>
+                      </button>
                       <RowActions
                         user={user}
                         name={name}
@@ -247,6 +264,11 @@ export function UsersList({
                     <span className="text-text-muted truncate text-[0.78rem]">
                       <Highlight text={user.email} />
                     </span>
+                    {employeeCode(user) && (
+                      <span className="text-text-muted text-[0.78rem]">
+                        Employee code: {employeeCode(user)}
+                      </span>
+                    )}
                     <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.82rem]">
                       <Badge tone={roleTone(user.role)}>{roleLabel(user)}</Badge>
                       <StatusBadge active={user.is_active} />
@@ -276,20 +298,21 @@ export function UsersList({
       className="max-h-[min(68svh,760px)] overflow-auto"
     >
       <table
-        className={`w-full min-w-[820px] border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
+        className={`w-full min-w-[940px] border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
       >
         <thead>
           <tr>
-            <th className={TH_BASE}>User</th>
-            <th className={TH_BASE}>Role</th>
-            <th className={TH_BASE}>Status</th>
-            <th className={TH_BASE}>Email Reminders</th>
-            <th className={`${TH_BASE} ${FROM_XL}`}>Phone</th>
-            <th className={TH_BASE}>Stores</th>
-            <th className={`${TH_BASE} ${FROM_XL}`}>Sign-in</th>
-            <th className={TH_BASE}>Last Login</th>
-            <th className={`${TH_BASE} ${FROM_2XL}`}>Created</th>
-            <th className={`${TH_BASE} w-24 text-center`}>Actions</th>
+            <th className={`${TH_BASE} text-left`}>User</th>
+            <th className={TH}>Employee Code</th>
+            <th className={TH}>Role</th>
+            <th className={TH}>Status</th>
+            <th className={TH}>Email Reminders</th>
+            <th className={`${TH} ${FROM_XL}`}>Phone</th>
+            <th className={TH}>Stores</th>
+            <th className={`${TH} ${FROM_XL}`}>Sign-in</th>
+            <th className={TH}>Last Login</th>
+            <th className={`${TH} ${FROM_2XL}`}>Created</th>
+            <th className={`${TH} w-24`}>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -301,9 +324,9 @@ export function UsersList({
           {isPending
             ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
                 <tr key={row} aria-hidden="true" className="border-border border-b">
-                  {Array.from({ length: 8 }, (_, cell) => (
-                    <td key={cell} className={TD}>
-                      <div className="bg-border/70 h-4 w-full max-w-24 animate-pulse rounded" />
+                  {SKELETON_COLUMNS.map((hidden, cell) => (
+                    <td key={cell} className={`${TD} ${hidden}`}>
+                      <div className="bg-border/70 mx-auto h-4 w-full max-w-24 animate-pulse rounded" />
                     </td>
                   ))}
                 </tr>
@@ -315,13 +338,18 @@ export function UsersList({
                     key={user.id}
                     className="border-border even:bg-surface hover:bg-accent-tint/60 border-b transition-colors"
                   >
-                    <td className={TD}>
+                    <td className={`${TD_BASE} text-left`}>
                       <span className="flex items-center gap-3">
                         <Avatar name={name} />
                         <span className="flex min-w-0 flex-col">
-                          <span className="max-w-56 truncate font-semibold" title={name}>
+                          <button
+                            type="button"
+                            title={name}
+                            onClick={() => onOpen(user)}
+                            className={`${NAME_LINK} max-w-56`}
+                          >
                             <Highlight text={name} />
-                          </span>
+                          </button>
                           <span
                             className="text-text-muted max-w-56 truncate text-[0.78rem]"
                             title={user.email}
@@ -330,6 +358,9 @@ export function UsersList({
                           </span>
                         </span>
                       </span>
+                    </td>
+                    <td className={`${TD} font-medium tabular-nums`}>
+                      {employeeCode(user) || <span className="text-text-muted">—</span>}
                     </td>
                     <td className={TD}>
                       {canEdit ? (
@@ -368,7 +399,7 @@ export function UsersList({
                       <LastLogin value={user.last_login_at} />
                     </td>
                     <td className={`${TD} ${FROM_2XL}`}>{dateOrDash(user.created_at)}</td>
-                    <td className={`${TD} text-center`}>
+                    <td className={TD}>
                       <RowActions
                         user={user}
                         name={name}

@@ -483,6 +483,9 @@ const userItemSchema = z.object({
    * the name is a guess to check in the Network tab.
    */
   reminders_enabled: z.boolean().nullish().catch(undefined),
+  /** The staff number, e.g. "PBP-1003" — on the user itself or inside its `employee` block. */
+  employee_code: z.string().nullish().catch(undefined),
+  employee: z.object({ employee_code: z.string().nullish() }).nullish().catch(undefined),
 })
 
 const userListResponseSchema = z.object({
