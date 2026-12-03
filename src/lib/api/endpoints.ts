@@ -1024,6 +1024,8 @@ const monthCellSchema = z.object({
   date: z.string(),
   day_type: z.string().nullish(),
   status: z.string().nullish(),
+  /** The backend's wording of the status ("Week off"). */
+  status_label: z.string().nullish(),
   /** How the backend wants the cell coloured: off, absent, short, incomplete, live, none… */
   tone: z.string().nullish(),
   worked_minutes: z.number().nullish(),

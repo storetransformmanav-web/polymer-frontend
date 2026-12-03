@@ -14,6 +14,7 @@ import { MonthlyKpis } from '../components/MonthlyKpis.tsx'
 import { MonthlyToolbar } from '../components/MonthlyToolbar.tsx'
 import { useMonthlyAttendance } from '../hooks/useMonthlyAttendance.ts'
 import { employeeKey, employeeName } from '../utils/employee.ts'
+import { visibleDays } from '../utils/month.ts'
 
 const LIST_PATH = '/hrms/attendance'
 const MAX_TABS = 10
@@ -45,7 +46,7 @@ export function AttendancePage() {
   const attendance = useMonthlyAttendance()
   const { filters, data } = attendance
   const rows = data?.items ?? []
-  const days = (data?.days ?? []).filter((day) => !day.is_future)
+  const days = visibleDays(data?.days ?? [], rows)
   // The answer says who may see the team; until it arrives, an administrator is assumed to.
   const isTeam = data?.scope ? data.scope !== 'own' : role?.toLowerCase() === 'admin'
 

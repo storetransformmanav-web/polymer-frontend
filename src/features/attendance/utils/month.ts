@@ -1,5 +1,5 @@
 import { toYmd } from '../../../components/ui/dateRange.ts'
-import type { MonthCell } from '../../../lib/api/endpoints.ts'
+import type { MonthCell, MonthDay, MonthRow } from '../../../lib/api/endpoints.ts'
 import { storeToday } from '../../../lib/storeTime.ts'
 
 /** How far back the month dropdown goes. */
@@ -60,6 +60,22 @@ export const WEEK_OFF = 'week_off'
 /** A week off for this member: the backend says so, from their role's schedule. */
 export const isWeekOff = (cell: MonthCell) =>
   cell.status === WEEK_OFF || cell.day_type === WEEK_OFF
+
+/** What a week-off box says: the backend's label for it, else "Week off". */
+export const weekOffLabel = (cell: MonthCell) =>
+  (cell.status === WEEK_OFF && cell.status_label?.trim()) || 'Week off'
+
+/**
+ * The days drawn as columns: those up to today — and the whole month once the backend says
+ * something about a coming day (a member's week off or holiday on it).
+ */
+export function visibleDays(days: MonthDay[], rows: MonthRow[]): MonthDay[] {
+  const coming = new Set(days.filter((day) => day.is_future).map((day) => day.date))
+  const known = rows.some((row) =>
+    row.days.some((cell) => coming.has(cell.date) && (cell.day_type || cell.status)),
+  )
+  return known ? days : days.filter((day) => !day.is_future)
+}
 
 /**
  * The backend's `tone` decides the colour. A tone it adds later, or hours worked on a day off, falls

@@ -23,6 +23,7 @@ import {
   isWeekOff,
   monthLabel,
   WEEK_OFF,
+  weekOffLabel,
 } from '../utils/month.ts'
 
 /** Column widths in rem: the table is fixed-layout, and its least width follows the days shown. */
@@ -51,7 +52,7 @@ function Message({ children }: { children: ReactNode }) {
 function cellSummary(cell: MonthCell, day: MonthDay): string {
   const lines = [formatDayLongName(cell.date)]
   if (day.holiday_name) lines.push(day.holiday_name)
-  if (cell.status) lines.push(humanize(cell.status))
+  if (cell.status) lines.push(cell.status_label?.trim() || humanize(cell.status))
   if (cell.check_in_time) lines.push(`In ${formatClock(null, cell.check_in_time)}`)
   if (cell.check_out_time) lines.push(`Out ${formatClock(null, cell.check_out_time)}`)
   if ((cell.worked_minutes ?? 0) > 0 || (cell.expected_minutes ?? 0) > 0) {
@@ -75,7 +76,7 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
   const hasHours = (cell.worked_minutes ?? 0) > 0
   const holiday = day.holiday_name?.trim()
   // What makes it a day off: the holiday's name, else the member's own week off.
-  const dayOff = holiday || (isWeekOff(cell) ? humanize(WEEK_OFF) : '')
+  const dayOff = holiday || (isWeekOff(cell) ? weekOffLabel(cell) : '')
   if (holiday && !hasHours && ['holiday', WEEK_OFF, 'blank'].includes(kind)) {
     return (
       <span
@@ -102,7 +103,9 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
   }
   const value = hasHours
     ? (cell.worked ?? formatMinutes(cell.worked_minutes))
-    : humanize(kind === 'live' ? 'working' : kind)
+    : kind === WEEK_OFF
+      ? weekOffLabel(cell)
+      : humanize(kind === 'live' ? 'working' : kind)
   const under = cell.check_in_time
     ? `${cell.is_late ? 'Late' : 'In'} ${formatClock(null, cell.check_in_time)}`
     : null
@@ -208,7 +211,7 @@ const dayShade = (day: MonthDay) =>
 
 interface MonthlyGridProps {
   month: string
-  /** The days to draw as columns (none in the future). */
+  /** The days to draw as columns (see `visibleDays`). */
   days: MonthDay[]
   rows: MonthRow[]
   sort: MonthlyAttendanceSort
@@ -225,8 +228,8 @@ interface MonthlyGridProps {
 }
 
 /**
- * The month's grid, in its own scrolling box: one row per member, one column per day up to today and
- * the total hours. The header, the member column and (from `sm`) the total column stay in place.
+ * The month's grid, in its own scrolling box: one row per member, one column per day (see
+ * `visibleDays`) and the total hours. The header, the member column and (from `sm`) the total column stay in place.
  */
 export function MonthlyGrid({
   month,
