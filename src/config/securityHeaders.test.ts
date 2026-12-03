@@ -81,7 +81,7 @@ describe('vercel.json security headers', () => {
     // and YouTube's privacy-friendly player for videos in the description editor.
     expect(csp['connect-src']).toEqual([
       "'self'",
-      'https://api.polymeruk.com',
+      'https://polymeruk-api.vercel.app',
       'https://accounts.google.com/gsi/',
       // Shopify's own upload buckets (pictures, videos, 3D models), where a file chosen from the
       // computer goes. Exact names: `*.storage.googleapis.com` would also allow a bucket anybody

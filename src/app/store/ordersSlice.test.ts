@@ -5,7 +5,6 @@ import {
   DEFAULT_ORDER_FILTERS,
   fetchOrderDetails,
   fetchOrders,
-  fulfillmentCountFilters,
   hasActiveOrderFilters,
   orderFiltersChanged,
   orderDetailsKey,
@@ -105,29 +104,12 @@ describe('toOrderParams', () => {
   })
 })
 
-describe('cache keys and tab counts', () => {
+describe('cache keys and filters', () => {
   it('gives two filter sets that make the same request the same key', () => {
     expect(ordersCacheKey(filters({ search: '  a ' }))).toBe(
       ordersCacheKey(filters({ search: 'a' })),
     )
     expect(ordersCacheKey(filters())).not.toBe(ordersCacheKey(filters({ page: 2 })))
-  })
-
-  it('counts a tab with the other filters, one row, and the default sort', () => {
-    const counted = fulfillmentCountFilters(
-      filters({ search: 'x', financial: 'PAID', sort: 'total', order: 'asc', page: 4 }),
-      'ON_HOLD',
-    )
-
-    expect(counted).toMatchObject({
-      search: 'x',
-      financial: 'PAID',
-      fulfillment: 'ON_HOLD',
-      page: 1,
-      pageSize: 1,
-      sort: 'created_at',
-      order: 'desc',
-    })
   })
 
   it('knows when a narrowing filter is set (not sort, paging or the store)', () => {

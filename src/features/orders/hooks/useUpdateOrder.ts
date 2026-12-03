@@ -21,7 +21,7 @@ export function useUpdateOrder(orderId: string, ref: string, shop: string | null
     retry: false,
     onSuccess: () => {
       void dispatch(fetchOrderDetails({ ref, shop, force: true }))
-      refreshList(true)
+      refreshList()
     },
   })
 

@@ -12,6 +12,10 @@ export function humanize(value: string | null | undefined): string {
 const FINANCIAL_TONES: Record<string, BadgeTone> = {
   PAID: 'success',
   PENDING: 'warning',
+  PARTIALLY_PAID: 'warning',
+  DUE: 'warning',
+  UNPAID: 'warning',
+  EXPIRED: 'danger',
   AUTHORIZED: 'default',
   PARTIALLY_REFUNDED: 'warning',
   REFUNDED: 'neutral',
@@ -23,7 +27,17 @@ const FULFILLMENT_TONES: Record<string, BadgeTone> = {
   PARTIALLY_FULFILLED: 'warning',
   UNFULFILLED: 'neutral',
   ON_HOLD: 'danger',
+  SCHEDULED: 'default',
 }
+
+const ORDER_STATUS_TONES: Record<string, BadgeTone> = {
+  open: 'success',
+  archived: 'neutral',
+  cancelled: 'danger',
+}
+
+export const orderStatusTone = (status: string | null | undefined): BadgeTone =>
+  (status && ORDER_STATUS_TONES[status.toLowerCase()]) || 'neutral'
 
 export const financialTone = (status: string | null | undefined): BadgeTone =>
   (status && FINANCIAL_TONES[status.toUpperCase()]) || 'neutral'

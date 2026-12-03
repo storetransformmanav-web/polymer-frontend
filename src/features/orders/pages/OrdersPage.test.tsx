@@ -102,7 +102,16 @@ function respond(params: OrderListParams): OrderListResponse {
   const count = Math.max(0, Math.min(pageSize, matches - start))
 
   return {
-    items: Array.from({ length: count }, (_, i) => makeOrder(start + i + 1)),
+    items: Array.from({ length: count }, (_, i) => ({
+      ...makeOrder(start + i + 1),
+      ...(params.order_status ? { order_status: params.order_status } : {}),
+      ...(params.financial_status
+        ? { financial_status: params.financial_status.split(',')[0] }
+        : {}),
+      ...(params.fulfillment_status
+        ? { fulfillment_status: params.fulfillment_status }
+        : {}),
+    })),
     totals: {
       orders: matches,
       total_price: '593213.32',
@@ -178,6 +187,7 @@ describe('OrdersPage', () => {
       'Customer name',
       'Email',
       'Channel',
+      'Order status',
       'Payment status',
       'Fulfillment status',
       'Items',
@@ -189,11 +199,12 @@ describe('OrdersPage', () => {
     const paid = within(row('17003'))
     const cells = paid.getAllByRole('cell').map((cell) => cell.textContent)
     // (cells[1] is the created date, in the store's time: "22 Oct at 10:20 am".)
-    expect([cells[0], ...cells.slice(2, 9)]).toEqual([
+    expect([cells[0], ...cells.slice(2, 10)]).toEqual([
       '17003',
       'Customer 3',
       'buyer3@example.com',
       'Online Store',
+      '—',
       'Paid',
       'Fulfilled',
       '4',
@@ -236,7 +247,7 @@ describe('OrdersPage', () => {
       page: 1,
     })
 
-    const orderHeader = screen.getByRole('columnheader', { name: /Order/ })
+    const orderHeader = screen.getByRole('columnheader', { name: /^Order(?! status)/ })
     await user.click(within(orderHeader).getByRole('button', { name: 'Order' }))
     expect(orderHeader).toHaveAttribute('aria-sort', 'ascending')
     expect(store.getState().orders.filters).toMatchObject({
@@ -589,46 +600,21 @@ describe('OrdersPage', () => {
     expect(await screen.findByText('17002')).toBeInTheDocument()
   })
 
-  it('shows a count on every fulfillment choice, honouring the other filters', async () => {
-    list.mockImplementation((params) => {
-      const byStatus = {
-        UNFULFILLED: 30,
-        PARTIALLY_FULFILLED: 5,
-        FULFILLED: 20,
-        ON_HOLD: 1,
-      }
-      const total = params.fulfillment_status ? byStatus[params.fulfillment_status] : 56
-      return Promise.resolve({ ...respond(params), total })
-    })
+  it('asks for the list once per filter change, with a count on the chosen choice only', async () => {
     const user = userEvent.setup()
     renderWithProviders(<OrdersPage />)
     await screen.findByText('17002')
     await user.click(screen.getByRole('button', { name: 'Filters' }))
+    const before = list.mock.calls.length
 
     const select = screen.getByLabelText('Fulfillment status')
-    expect(
-      await within(select).findByRole('option', { name: 'All Orders (56)' }),
-    ).toBeInTheDocument()
-    for (const name of [
-      'Unfulfilled (30)',
-      'Partially fulfilled (5)',
-      'Fulfilled (20)',
-      'On hold (1)',
-    ]) {
-      expect(within(select).getByRole('option', { name })).toBeInTheDocument()
-    }
+    await user.selectOptions(select, 'UNFULFILLED')
 
-    // The search narrows every choice's count (the count queries carry it).
-    await user.type(screen.getByRole('searchbox', { name: 'Search orders' }), '1001')
-    await waitFor(() =>
-      expect(list).toHaveBeenCalledWith(
-        expect.objectContaining({
-          search: '1001',
-          fulfillment_status: 'UNFULFILLED',
-          page_size: 1,
-        }),
-      ),
-    )
+    expect(
+      await within(select).findByRole('option', { name: 'Unfulfilled (60)' }),
+    ).toBeInTheDocument()
+    expect(within(select).getByRole('option', { name: 'Fulfilled' })).toBeInTheDocument()
+    expect(list.mock.calls.length).toBe(before + 1)
   })
 
   it('keeps the previous results on screen, dimmed, while a new query loads', async () => {
@@ -636,17 +622,21 @@ describe('OrdersPage', () => {
     renderWithProviders(<OrdersPage />)
     await screen.findByText('17002')
 
-    // Anything new never arrives (the tab counts still do).
+    // Anything new never arrives.
     list.mockImplementation((params) =>
       isCountQuery(params)
         ? Promise.resolve(respond(params))
         : new Promise<never>(() => undefined),
     )
     await user.click(screen.getByRole('button', { name: 'Filters' }))
-    await user.selectOptions(screen.getByLabelText('Fulfillment status'), 'UNFULFILLED')
+    await user.selectOptions(screen.getByLabelText('Sort by'), 'total')
 
     expect(screen.getByText('17002')).toBeInTheDocument()
     expect(screen.getByRole('table').parentElement).toHaveAttribute('aria-busy', 'true')
+
+    // Another status: the old rows go, so they never look like its answer.
+    await user.selectOptions(screen.getByLabelText('Fulfillment status'), 'UNFULFILLED')
+    expect(screen.queryByText('17002')).not.toBeInTheDocument()
   })
 
   it('has the order-management layout: figures, then one card with the search row (order date, Filters, Clear All), then the table', async () => {
@@ -779,6 +769,7 @@ describe('OrdersPage', () => {
         'Customer name',
         'Email',
         'Channel',
+        'Order status',
         'Payment status',
         'Fulfillment status',
         'Items',
@@ -799,6 +790,7 @@ describe('OrdersPage', () => {
         'Customer name',
         'Email',
         'Channel',
+        'Order status',
         'Payment status',
         'Fulfillment status',
         'Items',
@@ -843,6 +835,7 @@ describe('OrdersPage', () => {
         'Customer name',
         'Email',
         'Channel',
+        'Order status',
         'Payment status',
         'Fulfillment status',
         'Total price',
@@ -874,6 +867,7 @@ describe('OrdersPage', () => {
         'Customer name',
         'Email',
         'Channel',
+        'Order status',
         'Payment status',
         'Total price',
         'Fulfillment status',
@@ -910,5 +904,57 @@ describe('OrdersPage', () => {
         add.compareDocumentPosition(columns) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     })
+  })
+  describe('status filters', () => {
+    const choices = [
+      ['Order status', 'open', 'order_status', 'order_status', 'open', 'archived'],
+      ['Payment', 'PENDING', 'financial_status', 'financial_status', 'PENDING', 'PAID'],
+      [
+        'Fulfillment status',
+        'FULFILLED',
+        'fulfillment_status',
+        'fulfillment_status',
+        'FULFILLED',
+        'UNFULFILLED',
+      ],
+    ] as const
+
+    it.each(choices)(
+      '%s: sends the choice and lists only the orders that match it',
+      async (label, value, param, field, right, wrong) => {
+        // A server that sends one order of another status along with the right ones.
+        list.mockImplementation((params) => {
+          const answer = respond(params)
+          return Promise.resolve({
+            ...answer,
+            items: answer.items.map((item, i) => ({
+              ...item,
+              [field]: params[param] && i === 0 ? wrong : right,
+            })),
+          })
+        })
+        const user = userEvent.setup()
+        renderWithProviders(<OrdersPage />)
+        await screen.findByText('17002')
+
+        await user.click(screen.getByRole('button', { name: /^filters/i }))
+        await user.selectOptions(screen.getByLabelText(label), value)
+
+        await waitFor(() =>
+          expect(pageCalls().some(([params]) => params[param] === value)).toBe(true),
+        )
+        expect(
+          await screen.findByText(/did not match the chosen filter/),
+        ).toHaveTextContent('1 order on this page')
+        expect(screen.getByText('17002')).toBeInTheDocument()
+        expect(screen.queryByText('17001')).not.toBeInTheDocument()
+
+        await user.selectOptions(screen.getByLabelText(label), '')
+        expect(await screen.findByText('17001')).toBeInTheDocument()
+        expect(
+          screen.queryByText(/did not match the chosen filter/),
+        ).not.toBeInTheDocument()
+      },
+    )
   })
 })

@@ -33,6 +33,7 @@ import {
   orderPathFor,
   orderRef,
 } from '../utils/format.ts'
+import { describeStatusFilters } from '../utils/statusFilter.ts'
 
 const LIST_PATH = '/orders'
 // The "Add order" form is a tab of its own, at /orders/new (no order is called that).
@@ -367,6 +368,15 @@ export function OrdersPage() {
                 : 'opacity-0'
             }`}
           />
+
+          {orders.mismatched > 0 && (
+            <p role="status" className="bg-warning-bg text-text px-3 py-2 text-[0.8rem]">
+              {orders.mismatched} {orders.mismatched === 1 ? 'order' : 'orders'} on this
+              page did not match the chosen filter ({describeStatusFilters(filters)}) and{' '}
+              {orders.mismatched === 1 ? 'is' : 'are'} hidden. The server sent them, so
+              its totals and page count still include them.
+            </p>
+          )}
 
           <HighlightQuery query={filters.search}>
             <OrdersList

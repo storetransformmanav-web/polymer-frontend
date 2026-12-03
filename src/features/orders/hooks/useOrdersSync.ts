@@ -149,7 +149,7 @@ export function useOrdersSync() {
     if (Date.now() - lastRead.current < SYNC_LIST_REFRESH_MS) return
     lastProgress.current = progress
     lastRead.current = Date.now()
-    refreshList(false)
+    refreshList()
   }, [phase, processed, saved, refreshList])
 
   // The run ended: refresh what is on screen (once), then stop showing the result after a while.
@@ -158,7 +158,7 @@ export function useOrdersSync() {
     if (!tracked || (phase !== 'done' && phase !== 'failed')) return undefined
     if (refreshedFor.current !== tracked.startedAt) {
       refreshedFor.current = tracked.startedAt
-      refreshList(true)
+      refreshList()
     }
     const timer = window.setTimeout(() => setTracked(null), SHOW_RESULT_MS)
     return () => window.clearTimeout(timer)

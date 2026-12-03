@@ -13,7 +13,7 @@ export function useCreateOrder() {
   const mutation = useMutation({
     mutationFn: (body: OrderCreateBody) => api.orders.create(body),
     retry: false,
-    onSuccess: () => refreshList(true),
+    onSuccess: () => refreshList(),
   })
 
   return {

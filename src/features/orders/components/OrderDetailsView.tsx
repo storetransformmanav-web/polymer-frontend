@@ -98,7 +98,7 @@ export function OrderDetailsView({
   const refreshList = useRefreshOrderList()
   const orderChanged = () => {
     void details.retry()
-    refreshList(true)
+    refreshList()
     void queryClient.invalidateQueries({ queryKey: ['order-summary'] })
   }
   const known = order ?? preview

@@ -22,13 +22,14 @@ import { useShops } from '../../../hooks/useShops.ts'
 import {
   ORDER_FINANCIAL_STATUSES,
   ORDER_SORTS,
+  ORDER_STATUSES,
   type OrderFinancialStatusFilter,
   type OrderFulfillmentStatus,
   type OrderSort,
+  type OrderStatusFilter,
 } from '../../../lib/api/endpoints.ts'
 import { mergeTags, useStoreTags } from '../../products/index.ts'
 import { useOrderChannels } from '../hooks/useOrderChannels.ts'
-import { useOrderFulfillmentCounts } from '../hooks/useOrderFulfillmentCounts.ts'
 import { humanize } from '../utils/format.ts'
 
 const FULFILLMENT_TABS: { value: OrderFulfillmentStatus | ''; label: string }[] = [
@@ -37,8 +38,13 @@ const FULFILLMENT_TABS: { value: OrderFulfillmentStatus | ''; label: string }[] 
   { value: 'PARTIALLY_FULFILLED', label: 'Partially fulfilled' },
   { value: 'FULFILLED', label: 'Fulfilled' },
   { value: 'ON_HOLD', label: 'On hold' },
+  { value: 'SCHEDULED', label: 'Scheduled' },
 ]
-const FULFILLMENT_VALUES = FULFILLMENT_TABS.map((tab) => tab.value)
+
+const ORDER_STATUS_OPTIONS: SelectOption[] = [
+  { value: '', label: 'All order statuses' },
+  ...ORDER_STATUSES.map((value) => ({ value, label: humanize(value) })),
+]
 
 const SORT_LABELS: Record<OrderSort, string> = {
   created_at: 'Date created',
@@ -81,7 +87,7 @@ interface OrdersToolbarProps {
 /**
  * One card, like the products and customers lists: the search row — search box, **Order Date**
  * range, the Filters button and Clear All — and the collapsible grid of selects under it, whose
- * first field is the fulfillment status with a count on every choice. Typing in the
+ * first fields are the order status and the fulfillment status. Typing in the
  * search box is instant locally and sent to the API once the user pauses (see
  * useDebouncedField); selects and the date range apply immediately.
  */
@@ -96,18 +102,15 @@ export function OrdersToolbar({
 }: OrdersToolbarProps) {
   // Collapsed by default on every screen size; the Filters button reveals the grid.
   const [filtersOpen, setFiltersOpen] = useState(false)
-  // The counts are only shown in the dropdown, so they are requested once the grid is open.
-  const counts = useOrderFulfillmentCounts(filters, FULFILLMENT_VALUES, filtersOpen)
-  // The fulfillment choices, each with its count ("Unfulfilled (82)"). The open one can fall
-  // back to the list's own total while its count loads.
-  const fulfillmentOptions: SelectOption[] = FULFILLMENT_TABS.map((tab) => {
-    const count = counts[tab.value] ?? (filters.fulfillment === tab.value ? total : null)
-    return {
-      value: tab.value,
-      label:
-        count === null ? tab.label : `${tab.label} (${count.toLocaleString('en-GB')})`,
-    }
-  })
+  // Only the chosen fulfillment status shows a count ("Unfulfilled (82)"): it is the list's own
+  // total. Counting the others would cost one more request each on every change of filter.
+  const fulfillmentOptions: SelectOption[] = FULFILLMENT_TABS.map((tab) => ({
+    value: tab.value,
+    label:
+      filters.fulfillment === tab.value && total !== null
+        ? `${tab.label} (${total.toLocaleString('en-GB')})`
+        : tab.label,
+  }))
 
   // The channels come from the channels API, each with its number of orders; asked for once the
   // grid is open. A chosen channel the new dates or store don't list stays in the box.
@@ -265,6 +268,21 @@ export function OrdersToolbar({
               </p>
             )}
             <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+              <SelectField
+                compact
+                id="filter-order-status"
+                label="Order status"
+                icon={ListChecksIcon}
+                value={filters.orderStatus}
+                options={ORDER_STATUS_OPTIONS}
+                // The status says what happens to cancelled orders, so that older choice is dropped.
+                onChange={(orderStatus) =>
+                  onChange({
+                    orderStatus: orderStatus as OrderStatusFilter | '',
+                    cancelled: '',
+                  })
+                }
+              />
               <SelectField
                 compact
                 id="filter-fulfillment"

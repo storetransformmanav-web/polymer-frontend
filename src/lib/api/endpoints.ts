@@ -1365,11 +1365,18 @@ const productListResponseSchema = z.object({
 
 // --- Orders (GET /orders) ------------------------------------------------------
 
+/** `order_status` of the list: open (neither archived nor cancelled), archived, cancelled. */
+export const ORDER_STATUSES = ['open', 'archived', 'cancelled'] as const
+export type OrderStatusFilter = (typeof ORDER_STATUSES)[number]
 export const ORDER_FINANCIAL_STATUSES = [
   'PAID',
   'PENDING',
   'AUTHORIZED',
+  'PARTIALLY_PAID',
   'PARTIALLY_REFUNDED',
+  'DUE',
+  'UNPAID',
+  'EXPIRED',
   'REFUNDED',
   'VOIDED',
 ] as const
@@ -1378,6 +1385,7 @@ export const ORDER_FULFILLMENT_STATUSES = [
   'PARTIALLY_FULFILLED',
   'FULFILLED',
   'ON_HOLD',
+  'SCHEDULED',
 ] as const
 export const ORDER_SORTS = [
   'created_at',
@@ -1448,6 +1456,9 @@ const orderListItemSchema = z.object({
   is_cancelled: z.boolean().nullish(),
   /** Why, in the backend's words ("Customer changed or cancelled order"). */
   cancel_reason_label: z.string().nullish(),
+  /** "open", "archived" or "cancelled", and the backend's wording of it. */
+  order_status: z.string().nullish(),
+  order_status_label: z.string().nullish(),
 })
 
 const orderListResponseSchema = z.object({
@@ -1785,6 +1796,7 @@ export type OrderChannelParams = Pick<OrderListParams, 'from' | 'to' | 'shop'>
 export interface OrderListParams {
   /** Order number (#1001 or 1001), customer name, email, SKU or product title (≤ 200). */
   search?: string
+  order_status?: OrderStatusFilter
   financial_status?: OrderFinancialStatusFilter
   fulfillment_status?: OrderFulfillmentStatus
   /** Orders of one customer / containing one product (UUIDs; the page has no filter for these). */
@@ -4382,6 +4394,7 @@ async function findByNumber(
   const match = /^#?\s*(\d{3,12})$/.exec(params.search?.trim() ?? '')
   if (!match || (params.page ?? 1) !== 1) return null
   const narrowed =
+    params.order_status ||
     params.financial_status ||
     params.fulfillment_status ||
     params.customer_id ||

@@ -14,6 +14,7 @@ import {
   type OrderListParams,
   type OrderListResponse,
   type OrderSort,
+  type OrderStatusFilter,
 } from '../../lib/api/endpoints.ts'
 import { RANGE_PRESETS } from '../../components/ui/dateRange.ts'
 import { sessionCleared } from './authSlice.ts'
@@ -35,6 +36,8 @@ export interface OrderFilters {
   search: string
   /** The store picked in the top bar ('' = all). Set by `shopSelected`, not by this page's toolbar. */
   shop: string
+  /** Open, archived or cancelled ('' = every order). */
+  orderStatus: OrderStatusFilter | ''
   financial: OrderFinancialStatusFilter | ''
   /** The tab strip: '' = every order. */
   fulfillment: OrderFulfillmentStatus | ''
@@ -64,6 +67,7 @@ function defaultDateRange(): { from: string; to: string } {
 export const DEFAULT_ORDER_FILTERS: OrderFilters = {
   search: '',
   shop: '',
+  orderStatus: '',
   financial: '',
   fulfillment: '',
   source: '',
@@ -96,6 +100,7 @@ export function toOrderParams(filters: OrderFilters): OrderListParams {
   const search = filters.search.trim()
   if (search) params.search = search
   if (filters.shop) params.shop = filters.shop
+  if (filters.orderStatus) params.order_status = filters.orderStatus
   if (filters.financial) params.financial_status = filters.financial
   if (filters.fulfillment) params.fulfillment_status = filters.fulfillment
   if (filters.source) params.source = filters.source
@@ -118,22 +123,22 @@ export function ordersCacheKey(filters: OrderFilters): string {
 }
 
 /**
- * The query that yields one fulfillment tab's count: the same narrowing filters
- * (search, payment, source, dates, ...) with that fulfillment status, one row per page —
- * only `total` is read. Sort/order are pinned so changing them reuses the cached count.
+ * The status filters of a query. Rows read for other statuses are never left on screen while the
+ * new ones load: they would look like the answer to the status just chosen.
  */
-export function fulfillmentCountFilters(
+export function orderStatusesKey(filters: OrderFilters): string {
+  const { orderStatus, financial, fulfillment, cancelled } = filters
+  return [orderStatus, financial, fulfillment, cancelled].join('|')
+}
+
+/** Remembers the results to keep on screen, and the statuses they were read for. */
+function keepOnScreen(
+  state: OrdersState,
+  data: OrderListResponse,
   filters: OrderFilters,
-  fulfillment: OrderFulfillmentStatus | '',
-): OrderFilters {
-  return {
-    ...filters,
-    fulfillment,
-    page: 1,
-    pageSize: 1,
-    sort: DEFAULT_ORDER_FILTERS.sort,
-    order: DEFAULT_ORDER_FILTERS.order,
-  }
+) {
+  state.lastData = data
+  state.lastStatuses = orderStatusesKey(filters)
 }
 
 /** True when any narrowing filter (not sort/paging) is applied. */
@@ -141,6 +146,7 @@ export function hasActiveOrderFilters(filters: OrderFilters): boolean {
   const defaultRange = defaultDateRange()
   return (
     filters.search.trim() !== '' ||
+    filters.orderStatus !== '' ||
     filters.financial !== '' ||
     filters.fulfillment !== '' ||
     filters.source !== '' ||
@@ -200,6 +206,8 @@ export interface OrdersState {
   entries: Record<string, OrdersEntry>
   /** The most recent results shown, kept on screen while the next query loads. */
   lastData: OrderListResponse | null
+  /** `orderStatusesKey` of the query `lastData` answered. */
+  lastStatuses?: string
   /** Distinct values seen so far — the API has no "list options" endpoint. */
   facets: OrdersFacets
   /** Order details, cached by `orderDetailsKey`. */
@@ -342,7 +350,7 @@ const ordersSlice = createSlice({
 
       // Cached already? Show it in the same render — no empty flash.
       const cached = state.entries[ordersCacheKey(next)]?.data
-      if (cached) state.lastData = cached
+      if (cached) keepOnScreen(state, cached, next)
     },
     /** "Clear all": drops every narrowing filter, keeps sort and page size. */
     filtersReset(state) {
@@ -358,7 +366,7 @@ const ordersSlice = createSlice({
         shop,
       }
       const cached = state.entries[ordersCacheKey(state.filters)]?.data
-      if (cached) state.lastData = cached
+      if (cached) keepOnScreen(state, cached, state.filters)
     },
     /** Opens (or refreshes the label of) an order tab; existing tabs keep their place. */
     tabOpened(
@@ -401,7 +409,7 @@ const ordersSlice = createSlice({
         }
         state.filters = next
         const cached = state.entries[ordersCacheKey(next)]?.data
-        if (cached) state.lastData = cached
+        if (cached) keepOnScreen(state, cached, next)
       })
       .addCase(fetchOrders.pending, (state, action) => {
         const key = ordersCacheKey(action.meta.arg.filters)
@@ -418,7 +426,9 @@ const ordersSlice = createSlice({
         const { data, fetchedAt } = action.payload
         state.entries[key] = { data, fetchedAt, error: null, isFetching: false }
 
-        if (key === ordersCacheKey(state.filters)) state.lastData = data
+        if (key === ordersCacheKey(state.filters)) {
+          keepOnScreen(state, data, action.meta.arg.filters)
+        }
         addSorted(
           state.facets.tags,
           data.items.flatMap((item) => item.tags),

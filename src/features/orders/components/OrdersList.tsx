@@ -21,6 +21,7 @@ import {
   customerPath,
   financialTone,
   fulfillmentTone,
+  orderStatusTone,
   humanize,
   isCancelled,
   orderCustomer,
@@ -40,7 +41,7 @@ const PILL = 'w-[9.5rem]'
 // A cancelled order's text: grey with a line through it, links too. The status pills are left as
 // they are, and so are the copy and View buttons.
 const STRUCK = 'text-text-muted line-through [&_a]:text-text-muted'
-const PILL_COLUMNS = new Set(['payment_status', 'fulfillment_status'])
+const PILL_COLUMNS = new Set(['order_status', 'payment_status', 'fulfillment_status'])
 
 interface OrdersListProps {
   items: OrderListItem[]
@@ -169,6 +170,17 @@ function ColumnCell({
           {formatPrice(order.total_price, order.currency)}
         </span>
       )
+    case 'order_status': {
+      // The backend's wording of it ("Open"); its raw value only when it sends no label.
+      const label = order.order_status_label || humanize(order.order_status)
+      return label ? (
+        <Badge tone={orderStatusTone(order.order_status)} className={PILL}>
+          {label}
+        </Badge>
+      ) : (
+        DASH
+      )
+    }
     case 'store':
       return <TextCell value={order.shop?.name?.trim() ?? ''} />
     case 'channel':
