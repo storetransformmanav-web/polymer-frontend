@@ -385,9 +385,6 @@ export function OrdersPage() {
                 })
                 navigate(orderPath(order))
               }}
-              onPrefetch={(order) =>
-                orders.prefetchDetails(orderRef(order), order.shop?.key)
-              }
               onRetry={orders.retry}
               onClearFilters={orders.resetFilters}
               columns={columnChoice.columns}

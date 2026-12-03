@@ -23,6 +23,7 @@ import {
   type CollectionUpdateBody,
   type MetafieldDefinitionBody,
 } from '../../../lib/api/endpoints.ts'
+import { useShopSettled } from '../../../hooks/useShopSettled.ts'
 
 const STALE_MS = 30_000
 
@@ -78,6 +79,7 @@ export function useCollectionShop() {
 /** `GET /collections`: one page, searched, filtered and sorted by the backend. */
 export function useCollections(shop: string) {
   const [filters, setFiltersState] = useState(DEFAULT_COLLECTION_FILTERS)
+  const storeKnown = useShopSettled()
   const params: CollectionListParams = {
     sort: filters.sort,
     order: filters.order,
@@ -90,6 +92,7 @@ export function useCollections(shop: string) {
   const query = useQuery({
     queryKey: [ROOT, 'list', params],
     queryFn: () => api.collections.list(params),
+    enabled: storeKnown,
     placeholderData: keepPreviousData,
     staleTime: STALE_MS,
   })

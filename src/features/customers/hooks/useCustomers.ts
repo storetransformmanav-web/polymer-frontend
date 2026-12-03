@@ -4,12 +4,12 @@ import {
   customerFiltersChanged,
   customerFiltersReset,
   customersCacheKey,
-  fetchCustomerDetails,
   fetchCustomers,
   hasActiveCustomerFilters,
   prefetchCustomers,
   type CustomerFilters,
 } from '../../../app/store/customersSlice.ts'
+import { useShopSettled } from '../../../hooks/useShopSettled.ts'
 
 /**
  * Everything the Customers page needs, backed by the `customers` Redux
@@ -33,9 +33,11 @@ export function useCustomers() {
 
   // Load the current page (a no-op if it's cached and fresh) whenever the
   // query changes; stale cached data is shown instantly and refreshed here.
+  // Not before the starting store is known, or the list would be read twice.
+  const storeKnown = useShopSettled()
   useEffect(() => {
-    dispatch(prefetchCustomers())
-  }, [dispatch, key])
+    if (storeKnown) dispatch(prefetchCustomers())
+  }, [dispatch, key, storeKnown])
 
   const failed = entry?.error != null && entry.data == null
   const data = entry?.data ?? (failed ? null : lastData)
@@ -58,8 +60,5 @@ export function useCustomers() {
       dispatch(customerFiltersChanged(changes)),
     resetFilters: () => dispatch(customerFiltersReset()),
     retry: () => dispatch(fetchCustomers({ filters, force: true })),
-
-    /** Start loading a customer's details (e.g. on hover) so opening is instant. */
-    prefetchDetails: (id: string) => void dispatch(fetchCustomerDetails({ id })),
   }
 }

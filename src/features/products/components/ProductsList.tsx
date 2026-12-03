@@ -72,8 +72,6 @@ interface ProductsListProps {
   statusErrors: Readonly<Record<string, string>>
   /** Asks to delete a product (the trash in its row — the page confirms first). */
   onDelete: (product: ProductListItem) => void
-  /** Hover/focus on View or an image: start loading details so opening is instant. */
-  onPrefetch: (id: string) => void
   /** Ids of the ticked rows (the checkbox column). */
   selected: ReadonlySet<string>
   /** Products just saved from the bulk editor: their rows are highlighted for a moment. */
@@ -251,7 +249,6 @@ export function ProductsList({
   statusPending,
   statusErrors,
   onDelete,
-  onPrefetch,
   selected,
   highlighted = NONE_HIGHLIGHTED,
   onToggleSelected,
@@ -335,8 +332,6 @@ export function ProductsList({
                 <button
                   type="button"
                   onClick={() => onOpen(product)}
-                  onPointerEnter={() => onPrefetch(product.id)}
-                  onFocus={() => onPrefetch(product.id)}
                   aria-label={`View ${product.title}`}
                   className={`hover:border-accent flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
                     highlighted.has(product.id)
@@ -477,8 +472,6 @@ export function ProductsList({
                       type="button"
                       aria-label={`Quick view ${product.title}`}
                       onClick={() => onQuickView(product)}
-                      onPointerEnter={() => onPrefetch(product.id)}
-                      onFocus={() => onPrefetch(product.id)}
                       className="focus-visible:outline-accent block cursor-zoom-in rounded-md border-none bg-transparent p-0 transition-transform duration-150 hover:scale-110 focus-visible:outline-2"
                     >
                       <ProductImage
@@ -494,8 +487,6 @@ export function ProductsList({
                         type="button"
                         title={product.title}
                         onClick={() => onOpen(product)}
-                        onPointerEnter={() => onPrefetch(product.id)}
-                        onFocus={() => onPrefetch(product.id)}
                         className="hover:text-accent focus-visible:outline-accent block h-5 min-w-0 cursor-pointer truncate rounded-sm border-none bg-transparent p-0 text-left leading-5 font-medium underline-offset-2 transition-colors hover:underline focus-visible:outline-2"
                       >
                         <Highlight text={product.title} />
@@ -548,8 +539,6 @@ export function ProductsList({
                         aria-label={`View ${product.title}`}
                         title="View"
                         onClick={() => onOpen(product)}
-                        onPointerEnter={() => onPrefetch(product.id)}
-                        onFocus={() => onPrefetch(product.id)}
                         className={ROW_ACTION}
                       >
                         <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />

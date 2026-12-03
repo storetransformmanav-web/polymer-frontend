@@ -390,7 +390,6 @@ export function CustomersPage() {
               hasFilters={customers.hasFilters}
               isStale={customers.isShowingPrevious}
               onOpen={openCustomer}
-              onPrefetch={customers.prefetchDetails}
               onDelete={(customer) => {
                 setNotice(null)
                 setDeleting({

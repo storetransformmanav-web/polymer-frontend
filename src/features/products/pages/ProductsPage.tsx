@@ -44,6 +44,7 @@ import { PRODUCT_COLUMNS } from '../utils/columns.ts'
 import { lockPagePath, statusLabel } from '../utils/format.ts'
 import { useProducts } from '../hooks/useProducts.ts'
 import { useStockSummary } from '../hooks/useStockSummary.ts'
+import { isPageHidden } from '../../../lib/polling.ts'
 
 /** How long the products just saved from the bulk editor stay highlighted in the list. */
 const UPDATED_HIGHLIGHT_MS = 10_000
@@ -298,6 +299,8 @@ export function ProductsPage() {
         setAwaitingImage(null)
         return
       }
+      // In a background tab, wait: it looks again once someone is there.
+      if (isPageHidden()) return
       ticks += 1
       // Once it is taking long, look less often (every fourth time).
       if (age > IMAGE_GIVE_UP_MS && ticks % (IMAGE_SLOW_POLL_MS / IMAGE_POLL_MS) !== 0) {
@@ -659,7 +662,6 @@ export function ProductsPage() {
               statusPending={status.pending}
               statusErrors={status.errors}
               onDelete={askDelete}
-              onPrefetch={products.prefetchDetails}
               selected={selected}
               highlighted={updatedIds}
               onToggleSelected={toggleSelected}

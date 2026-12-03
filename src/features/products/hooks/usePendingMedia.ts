@@ -9,6 +9,7 @@ import type { ProductDetail } from '../../../lib/api/endpoints.ts'
 import { frontOrder } from '../utils/mediaOrder.ts'
 import { useRefreshProductList } from './useRefreshProductList.ts'
 import { useSaveProduct } from './useSaveProduct.ts'
+import { isPageHidden } from '../../../lib/polling.ts'
 
 /**
  * How often to look for the files the store has finished downloading: often at first (a
@@ -102,7 +103,10 @@ export function usePendingMediaSync(product: ProductDetail | null) {
     function look() {
       const age = Date.now() - begun
       if (age > STOP_AFTER_MS) return
-      void dispatch(fetchProductDetails({ id: id as string, force: true }))
+      // In a background tab, wait: it looks again once someone is there.
+      if (!isPageHidden()) {
+        void dispatch(fetchProductDetails({ id: id as string, force: true }))
+      }
       timer = window.setTimeout(look, pollDelay(age))
     }
     timer = window.setTimeout(look, FAST_POLL_MS)

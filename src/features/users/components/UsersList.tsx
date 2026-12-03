@@ -42,8 +42,6 @@ interface UsersListProps {
   shopNames: Record<string, string>
   /** The View button of a row / card: open this user's details. */
   onOpen: (user: UserItem) => void
-  /** Hovering or focusing View: read the details ahead of the click. */
-  onPrefetch: (id: string) => void
   /** The trash button of a row / card: ask to delete this user. */
   onDelete: (user: UserItem) => void
   /** Every role (the role dropdown of a row). */
@@ -71,12 +69,11 @@ interface RowActionsProps {
   user: UserItem
   name: string
   onOpen: (user: UserItem) => void
-  onPrefetch: (id: string) => void
   onDelete: (user: UserItem) => void
 }
 
 /** View (opens the details page) and Delete — the same icon buttons as the other lists. */
-function RowActions({ user, name, onOpen, onPrefetch, onDelete }: RowActionsProps) {
+function RowActions({ user, name, onOpen, onDelete }: RowActionsProps) {
   return (
     <span className={ROW_ACTIONS}>
       <button
@@ -84,8 +81,6 @@ function RowActions({ user, name, onOpen, onPrefetch, onDelete }: RowActionsProp
         aria-label={`View ${name}`}
         title="View"
         onClick={() => onOpen(user)}
-        onPointerEnter={() => onPrefetch(user.id)}
-        onFocus={() => onPrefetch(user.id)}
         className={ROW_ACTION}
       >
         <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
@@ -163,7 +158,6 @@ export function UsersList({
   isStale,
   shopNames,
   onOpen,
-  onPrefetch,
   onDelete,
   roles,
   canEdit,
@@ -247,7 +241,6 @@ export function UsersList({
                         user={user}
                         name={name}
                         onOpen={onOpen}
-                        onPrefetch={onPrefetch}
                         onDelete={onDelete}
                       />
                     </span>
@@ -380,7 +373,6 @@ export function UsersList({
                         user={user}
                         name={name}
                         onOpen={onOpen}
-                        onPrefetch={onPrefetch}
                         onDelete={onDelete}
                       />
                     </td>

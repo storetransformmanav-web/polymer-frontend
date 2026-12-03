@@ -167,7 +167,6 @@ export function InventoryPage() {
                 )
               }
               onOpen={openVariant}
-              onPrefetch={inventory.prefetchDetails}
               onRetry={inventory.retry}
               onClearFilters={inventory.resetFilters}
             />

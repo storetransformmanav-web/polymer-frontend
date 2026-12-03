@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '../../../app/store/hooks.ts'
 import {
-  fetchOrderDetails,
   fetchOrders,
   hasActiveOrderFilters,
   orderFiltersChanged,
@@ -10,6 +9,7 @@ import {
   prefetchOrders,
   type OrderFilters,
 } from '../../../app/store/ordersSlice.ts'
+import { useShopSettled } from '../../../hooks/useShopSettled.ts'
 
 /**
  * Everything the Orders page needs, backed by the `orders` Redux slice (see
@@ -32,9 +32,11 @@ export function useOrders() {
 
   // Load the current page (a no-op if it's cached and fresh) whenever the
   // query changes; stale cached data is shown instantly and refreshed here.
+  // Not before the starting store is known, or the list would be read twice.
+  const storeKnown = useShopSettled()
   useEffect(() => {
-    dispatch(prefetchOrders())
-  }, [dispatch, key])
+    if (storeKnown) dispatch(prefetchOrders())
+  }, [dispatch, key, storeKnown])
 
   const failed = entry?.error != null && entry.data == null
   const data = entry?.data ?? (failed ? null : lastData)
@@ -57,9 +59,5 @@ export function useOrders() {
       dispatch(orderFiltersChanged(changes)),
     resetFilters: () => dispatch(orderFiltersReset()),
     retry: () => dispatch(fetchOrders({ filters, force: true })),
-
-    /** Start loading an order's details (e.g. on hover) so opening it is instant. */
-    prefetchDetails: (ref: string, shop?: string | null) =>
-      void dispatch(fetchOrderDetails({ ref, shop })),
   }
 }

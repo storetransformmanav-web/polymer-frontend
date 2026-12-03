@@ -9,10 +9,17 @@ describe('shouldRetry', () => {
     }
   })
 
-  it('retries a server error or a dropped connection once', () => {
-    expect(shouldRetry(0, new ApiError('down', { status: 503 }))).toBe(true)
-    expect(shouldRetry(0, new ApiError('offline', { code: 'ERR_NETWORK' }))).toBe(true)
-    expect(shouldRetry(1, new ApiError('down', { status: 503 }))).toBe(false)
+  it('retries a server error once', () => {
+    expect(shouldRetry(0, new ApiError('broke', { status: 500 }))).toBe(true)
+    expect(shouldRetry(1, new ApiError('broke', { status: 500 }))).toBe(false)
+  })
+
+  it('does not add retries to what the API client already retried, or to a timeout', () => {
+    for (const status of [502, 503, 504]) {
+      expect(shouldRetry(0, new ApiError('down', { status }))).toBe(false)
+    }
+    expect(shouldRetry(0, new ApiError('offline', { code: 'ERR_NETWORK' }))).toBe(false)
+    expect(shouldRetry(0, new ApiError('slow', { code: 'ECONNABORTED' }))).toBe(false)
   })
 
   it('retries an unexpected (non-API) error once', () => {

@@ -82,8 +82,6 @@ interface InventoryListProps {
   onSort: (sort: InventorySort) => void
   /** Opens a variant's stock page. */
   onOpen: (item: InventoryItem) => void
-  /** Hover/focus on View: start loading so opening is instant. */
-  onPrefetch: (id: string) => void
   onRetry: () => void
   onClearFilters: () => void
 }
@@ -109,7 +107,6 @@ export function InventoryList({
   order,
   onSort,
   onOpen,
-  onPrefetch,
   onRetry,
   onClearFilters,
 }: InventoryListProps) {
@@ -178,8 +175,6 @@ export function InventoryList({
                   <button
                     type="button"
                     onClick={() => onOpen(item)}
-                    onPointerEnter={() => onPrefetch(item.variant_id)}
-                    onFocus={() => onPrefetch(item.variant_id)}
                     aria-label={`View ${item.title}${name ? ` ${name}` : ''}`}
                     className="border-border bg-bg hover:border-accent flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors"
                   >
@@ -303,8 +298,6 @@ export function InventoryList({
                         <button
                           type="button"
                           onClick={() => onOpen(item)}
-                          onPointerEnter={() => onPrefetch(item.variant_id)}
-                          onFocus={() => onPrefetch(item.variant_id)}
                           className="flex max-w-96 cursor-pointer items-center gap-2.5 border-none bg-transparent p-0 text-left"
                         >
                           <VariantImage src={item.image_url} />
@@ -383,8 +376,6 @@ export function InventoryList({
                             aria-label={`View ${item.title}${name ? ` ${name}` : ''}`}
                             title="View"
                             onClick={() => onOpen(item)}
-                            onPointerEnter={() => onPrefetch(item.variant_id)}
-                            onFocus={() => onPrefetch(item.variant_id)}
                             className={ROW_ACTION}
                           >
                             <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />

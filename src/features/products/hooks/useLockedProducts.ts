@@ -7,7 +7,8 @@ import { api, type AccessLock } from '../../../lib/api/endpoints.ts'
 const PAGE_SIZE = 100
 /** A safety stop: 20 pages is 2,000 locks. */
 const MAX_PAGES = 20
-const FIVE_MINUTES = 5 * 60_000
+/** Locks change rarely; a lock saved in the CRM re-reads them at once (the `['locks']` key). */
+const KEEP_MS = 30 * 60_000
 
 /** Every lock of one store, from `GET /access/locks` (all pages). */
 async function loadLocks(shop: string): Promise<AccessLock[]> {
@@ -29,7 +30,7 @@ interface ProductRef {
  * The lock of each product on screen, or null when it has none — for the small lock icon beside a
  * name in the products list, and for the lock side panel that icon opens (which draws from this
  * very row, so it needs no request of its own). The list answer says nothing about locks, so the
- * locks of each store shown are read once from `GET /access/locks` (every page, cached five
+ * locks of each store shown are read once from `GET /access/locks` (every page, cached thirty
  * minutes under `['locks', …]`, so any lock write — Add lock, Delete lock — refreshes it) and a
  * product is locked when its handle is among them. Only stores that have a product on screen are asked, and nothing is asked for a
  * user who may not view Lock Management (the backend would refuse) or while `enabled` is false.
@@ -51,7 +52,9 @@ export function useLockedProducts(products: readonly ProductRef[], enabled = tru
       queryKey: ['locks', 'by-shop', shop],
       queryFn: () => loadLocks(shop),
       enabled: enabled && canView,
-      staleTime: FIVE_MINUTES,
+      staleTime: KEEP_MS,
+      // Kept while other pages are open, so coming back to Products asks for nothing.
+      gcTime: KEEP_MS,
       retry: false,
       // The list is the page's real content: re-reading on focus would only add requests.
       refetchOnWindowFocus: false,

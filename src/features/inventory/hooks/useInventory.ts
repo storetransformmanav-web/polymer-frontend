@@ -4,13 +4,13 @@ import {
   baseKey,
   cacheKey,
   fetchInventory,
-  fetchVariantStock,
   filtersChanged,
   filtersReset,
   hasActiveFilters,
   prefetchInventory,
   type InventoryFilters,
 } from '../../../app/store/inventorySlice.ts'
+import { useShopSettled } from '../../../hooks/useShopSettled.ts'
 
 /**
  * Everything the Inventory list needs, backed by the `inventory` Redux slice (see
@@ -31,9 +31,11 @@ export function useInventory() {
   const key = cacheKey(filters)
 
   // Load the current page (a no-op if it is cached and fresh) whenever the query changes.
+  // Not before the starting store is known, or the list would be read twice.
+  const storeKnown = useShopSettled()
   useEffect(() => {
-    dispatch(prefetchInventory())
-  }, [dispatch, key])
+    if (storeKnown) dispatch(prefetchInventory())
+  }, [dispatch, key, storeKnown])
 
   const failed = entry?.error != null && entry.data == null
   const data = entry?.data ?? (failed ? null : lastData)
@@ -60,8 +62,5 @@ export function useInventory() {
     setFilters: (changes: Partial<InventoryFilters>) => dispatch(filtersChanged(changes)),
     resetFilters: () => dispatch(filtersReset()),
     retry: () => dispatch(fetchInventory({ filters, force: true })),
-
-    /** Start loading a variant's stock (on hover) so opening it is instant. */
-    prefetchDetails: (id: string) => void dispatch(fetchVariantStock({ ref: id })),
   }
 }

@@ -5,6 +5,7 @@ import { useShops } from '../../../hooks/useShops.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api, type OrderSyncOptions, type SyncRun } from '../../../lib/api/endpoints.ts'
 import { useRefreshOrderList } from './useRefreshOrderList.ts'
+import { SYNC_LIST_REFRESH_MS } from '../../../lib/polling.ts'
 
 export type OrdersSyncPhase = 'idle' | 'running' | 'done' | 'failed'
 
@@ -134,14 +135,20 @@ export function useOrdersSync() {
 
   // While the run goes, show what it has saved so far: refresh the list each time its progress moved.
   const lastProgress = useRef('')
+  const lastRead = useRef(0)
   useEffect(() => {
-    if (!tracked) lastProgress.current = ''
+    if (tracked) return
+    lastProgress.current = ''
+    lastRead.current = 0
   }, [tracked])
   useEffect(() => {
     if (phase !== 'running') return
     const progress = `${processed}:${saved}`
     if (progress === '0:0' || progress === lastProgress.current) return
+    // Progress moves every few seconds; the list does not need reading that often.
+    if (Date.now() - lastRead.current < SYNC_LIST_REFRESH_MS) return
     lastProgress.current = progress
+    lastRead.current = Date.now()
     refreshList(false)
   }, [phase, processed, saved, refreshList])
 

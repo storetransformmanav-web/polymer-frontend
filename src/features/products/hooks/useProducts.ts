@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '../../../app/store/hooks.ts'
 import {
   cacheKey,
-  fetchProductDetails,
   fetchProducts,
   filtersChanged,
   filtersReset,
@@ -10,6 +9,7 @@ import {
   prefetchProducts,
   type ProductFilters,
 } from '../../../app/store/productsSlice.ts'
+import { useShopSettled } from '../../../hooks/useShopSettled.ts'
 
 /**
  * Everything the Products page needs, backed by the `products` Redux slice
@@ -31,9 +31,11 @@ export function useProducts() {
 
   // Load the current page (a no-op if it's cached and fresh) whenever the
   // query changes; stale cached data is shown instantly and refreshed here.
+  // Not before the starting store is known, or the list would be read twice.
+  const storeKnown = useShopSettled()
   useEffect(() => {
-    dispatch(prefetchProducts())
-  }, [dispatch, key])
+    if (storeKnown) dispatch(prefetchProducts())
+  }, [dispatch, key, storeKnown])
 
   const failed = entry?.error != null && entry.data == null
   const data = entry?.data ?? (failed ? null : lastData)
@@ -55,8 +57,5 @@ export function useProducts() {
     setFilters: (changes: Partial<ProductFilters>) => dispatch(filtersChanged(changes)),
     resetFilters: () => dispatch(filtersReset()),
     retry: () => dispatch(fetchProducts({ filters, force: true })),
-
-    /** Start loading a product's details (e.g. on hover) so opening it is instant. */
-    prefetchDetails: (id: string) => void dispatch(fetchProductDetails({ id })),
   }
 }

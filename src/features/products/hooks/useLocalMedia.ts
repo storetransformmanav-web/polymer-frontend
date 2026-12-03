@@ -22,6 +22,7 @@ import { UPLOAD_CONCURRENCY, uploadFileToProduct } from './useFileUpload.ts'
 import { pollDelay, SLOW_AFTER_MS, STOP_AFTER_MS } from './usePendingMedia.ts'
 import { useRefreshAfterSave, useSaveProduct } from './useSaveProduct.ts'
 import { useRefreshProductList } from './useRefreshProductList.ts'
+import { isPageHidden } from '../../../lib/polling.ts'
 
 /** The product a file is added to. */
 export interface MediaTarget {
@@ -295,7 +296,10 @@ export function useLocalMediaSync(product: ProductDetail | null) {
     function look() {
       const age = Date.now() - begun
       if (age > STOP_AFTER_MS) return
-      void dispatch(fetchProductDetails({ id: id as string, force: true }))
+      // In a background tab, wait: it looks again once someone is there.
+      if (!isPageHidden()) {
+        void dispatch(fetchProductDetails({ id: id as string, force: true }))
+      }
       timer = window.setTimeout(look, pollDelay(age))
     }
     timer = window.setTimeout(look, pollDelay(Date.now() - begun))

@@ -23,7 +23,7 @@ import { UsersList } from '../components/UsersList.tsx'
 import { UsersToolbar } from '../components/UsersToolbar.tsx'
 import { useCreateUser } from '../hooks/useCreateUser.ts'
 import { useRoles } from '../hooks/useRoles.ts'
-import { usePrefetchUserDetails, useUserDetails } from '../hooks/useUserDetails.ts'
+import { useUserDetails } from '../hooks/useUserDetails.ts'
 import { useUserTabs } from '../hooks/useUserTabs.ts'
 import { useUsers } from '../hooks/useUsers.ts'
 import { userName } from '../utils/format.ts'
@@ -51,7 +51,6 @@ export function UsersPage() {
   const { shops } = useShops()
   const createUser = useCreateUser()
   const userTabs = useUserTabs()
-  const prefetchDetails = usePrefetchUserDetails()
   const navigate = useNavigate()
   const { '*': splat } = useParams()
   const { filters, data } = users
@@ -287,7 +286,6 @@ export function UsersPage() {
               isStale={users.isShowingPrevious}
               shopNames={shopNames}
               onOpen={openUser}
-              onPrefetch={prefetchDetails}
               roles={roles.roles}
               canEdit={canManage}
               onAsk={(user, request) => {

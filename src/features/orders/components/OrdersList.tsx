@@ -51,8 +51,6 @@ interface OrdersListProps {
   isStale: boolean
   /** Opens an order's details page (the eye button). */
   onOpen: (order: OrderListItem) => void
-  /** Hover/focus: start loading the details so opening is instant. */
-  onPrefetch: (order: OrderListItem) => void
   onRetry: () => void
   onClearFilters: () => void
   /** The columns to draw between Order and Actions, in order (the Columns menu's choice). */
@@ -243,7 +241,6 @@ export function OrdersList({
   hasFilters,
   isStale,
   onOpen,
-  onPrefetch,
   onRetry,
   onClearFilters,
   columns,
@@ -312,8 +309,6 @@ export function OrdersList({
                 <button
                   type="button"
                   onClick={() => onOpen(order)}
-                  onPointerEnter={() => onPrefetch(order)}
-                  onFocus={() => onPrefetch(order)}
                   aria-label={`View order ${orderLabel(order)}`}
                   className="border-border bg-bg hover:border-accent flex w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors"
                 >
@@ -443,8 +438,6 @@ export function OrdersList({
                       type="button"
                       title={`Open order ${orderLabel(order)}`}
                       onClick={() => onOpen(order)}
-                      onPointerEnter={() => onPrefetch(order)}
-                      onFocus={() => onPrefetch(order)}
                       className={`hover:text-accent block max-w-full cursor-pointer truncate border-none bg-transparent p-0 text-left font-semibold hover:underline ${
                         isCancelled(order) ? 'text-text-muted line-through' : 'text-text'
                       }`}
@@ -478,8 +471,6 @@ export function OrdersList({
                       aria-label={`View order ${orderLabel(order)}`}
                       title="View"
                       onClick={() => onOpen(order)}
-                      onPointerEnter={() => onPrefetch(order)}
-                      onFocus={() => onPrefetch(order)}
                       className={ROW_ACTION}
                     >
                       <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />

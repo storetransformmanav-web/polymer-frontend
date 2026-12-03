@@ -56,7 +56,7 @@ export const fetchShops = createAsyncThunk<
   'shop/fetch',
   async (_arg, { rejectWithValue }) => {
     try {
-      return await api.shops.list()
+      return (await api.shops.list()) ?? []
     } catch (error) {
       return rejectWithValue(toUserMessage(error))
     }

@@ -1,7 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useAppDispatch } from '../../../app/store/hooks.ts'
-import { fetchOrderDetails } from '../../../app/store/ordersSlice.ts'
 import { ArrowLeftIcon, CalendarIcon, OrdersIcon } from '../../../components/ui/icons.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
@@ -45,7 +43,6 @@ export function ProductOrdersView({
   onBack: () => void
   backLabel?: string
 }) {
-  const dispatch = useAppDispatch()
   const columnChoice = useOrderColumns()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
@@ -127,14 +124,6 @@ export function ProductOrdersView({
           hasFilters={false}
           isStale={query.isPlaceholderData}
           onOpen={openOrder}
-          onPrefetch={(item) =>
-            void dispatch(
-              fetchOrderDetails({
-                ref: orderRef(item),
-                shop: item.shop?.key ?? target.shop ?? null,
-              }),
-            )
-          }
           onRetry={() => void query.refetch()}
           onClearFilters={() => undefined}
           columns={columnChoice.columns}
