@@ -38,6 +38,15 @@ const TH_LEFT = 'bg-table-head py-2 pr-2.5 pl-4 text-left align-middle'
 const TD = 'px-2.5 py-1.5 text-center align-middle tabular-nums'
 const ROW = 'border-border hover:bg-accent-tint/60 border-b last:border-b-0'
 
+/** The columns after Product, with their widths — the same in all four lists. */
+const COLUMNS: [label: string, width: string][] = [
+  ['Inventory', 'w-24'],
+  ['Units Sold', 'w-24'],
+  ['Orders', 'w-20'],
+  ['Revenue', 'w-28'],
+  ['Last Sold', 'w-32'],
+]
+
 type ListKey =
   'top_products' | 'out_of_stock_products' | 'unsold_products' | 'low_products'
 
@@ -96,8 +105,6 @@ function listKeys(overview: SalesOverview): ListKey[] {
 interface RowProduct {
   id: string
   title: string
-  /** Its share of the period's revenue, in percent (the backend's own figure). */
-  share_percent?: number | null
   total_inventory?: number | null
   units_sold?: number | null
   orders?: number | null
@@ -133,7 +140,7 @@ function ProductCell({
           type="button"
           onClick={() => onShowProduct(product.id)}
           title={product.title}
-          className="text-text hover:text-accent line-clamp-2 max-w-full cursor-pointer border-none bg-transparent p-0 text-left text-[0.88rem] leading-snug font-semibold hover:underline"
+          className="text-text hover:text-accent block max-w-full cursor-pointer truncate border-none bg-transparent p-0 text-left text-[0.88rem] leading-snug font-semibold hover:underline"
         >
           {product.title}
         </button>
@@ -161,29 +168,6 @@ function ProductCell({
           </span>
         )}
       </div>
-    </td>
-  )
-}
-
-/** Its share of the period's revenue: the percent and a thin bar (a dash when there is none). */
-function ShareCell({ value }: { value: number | null | undefined }) {
-  if (value == null) return <td className={TD}>—</td>
-  return (
-    <td className={TD}>
-      <span className="inline-flex min-w-16 flex-col items-center gap-1">
-        <span className="font-semibold">
-          {value.toLocaleString('en-GB', { maximumFractionDigits: 1 })}%
-        </span>
-        <span
-          aria-hidden="true"
-          className="bg-accent-tint h-1 w-14 overflow-hidden rounded-full"
-        >
-          <span
-            className="bg-accent block h-full rounded-full"
-            style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
-          />
-        </span>
-      </span>
     </td>
   )
 }
@@ -405,7 +389,7 @@ function ListCard({
  * The product lists under the chart, as **four cards of their own** — top sellers, out of stock,
  * active products that sold nothing and low sellers, in the order the answer's `sections` give, two
  * across from a wide page and one under another below that. Each card has its own heading, count,
- * "View all" and columns; a title shows the product's details and an order count its orders, both
+ * "View all", with the same columns in each; a title shows the product's details and an order count its orders, both
  * in place on this page.
  */
 export function SalesLists({
@@ -539,23 +523,19 @@ export function SalesLists({
       (unsold.rows[index - 1].total_inventory ?? 0) >= (product.total_inventory ?? 0),
   )
 
-  const head = (columns: [label: string, width: string][]) => (
+  // Every list has the same columns.
+  const head = (
     <tr>
       <th scope="col" className={TH_LEFT}>
         Product
       </th>
-      {columns.map(([label, width]) => (
+      {COLUMNS.map(([label, width]) => (
         <th key={label} scope="col" className={`${TH} ${width}`}>
           {label}
         </th>
       ))}
     </tr>
   )
-  const INVENTORY: [string, string] = ['Inventory', 'w-24']
-  const UNITS: [string, string] = ['Units Sold', 'w-24']
-  const ORDERS: [string, string] = ['Orders', 'w-20']
-  const REVENUE: [string, string] = ['Revenue', 'w-28']
-  const LAST_SOLD: [string, string] = ['Last Sold', 'w-32']
 
   // The cells the lists share.
   const unitsCell = (product: RowProduct) => (
@@ -580,49 +560,15 @@ export function SalesLists({
     </td>
   )
 
-  // Top sellers: Product, Inventory, Units Sold, Orders, Revenue, Sales Share.
-  const topHead = head([INVENTORY, UNITS, ORDERS, REVENUE, ['Sales Share', 'w-28']])
-  const topRow = (product: RowProduct) => (
+  /** One product's row: the same cells in every list; only the marks beside its name differ. */
+  const row = (key: ListKey) => (product: RowProduct) => (
     <tr key={product.id} className={ROW}>
-      <ProductCell product={product} onShowProduct={onShowProduct} />
-      <StockCell value={product.total_inventory} />
-      {unitsCell(product)}
-      {ordersCell(product)}
-      {revenueCell(product)}
-      <ShareCell value={product.share_percent} />
-    </tr>
-  )
-
-  // Out of stock: Product (with a red badge), Units Sold, Orders, Revenue, Last Sold.
-  const outHead = head([UNITS, ORDERS, REVENUE, LAST_SOLD])
-  const outRow = (product: RowProduct) => (
-    <tr key={product.id} className={ROW}>
-      <ProductCell product={product} onShowProduct={onShowProduct} outOfStock />
-      {unitsCell(product)}
-      {ordersCell(product)}
-      {revenueCell(product)}
-      <LastSoldCell day={product.last_sold_on} />
-    </tr>
-  )
-
-  // Active, not selling: Product, Inventory, Last Sold ("Never" when it has not sold).
-  const unsoldHead = head([
-    ['Inventory', 'w-28'],
-    ['Last Sold', 'w-36'],
-  ])
-  const unsoldRow = (product: RowProduct) => (
-    <tr key={product.id} className={ROW}>
-      <ProductCell product={product} onShowProduct={onShowProduct} />
-      <StockCell value={product.total_inventory} />
-      <LastSoldCell day={product.last_sold_on} />
-    </tr>
-  )
-
-  // Low sellers: Product (with an amber badge), Inventory, Units Sold, Orders, Revenue, Last Sold.
-  const lowHead = head([INVENTORY, UNITS, ORDERS, REVENUE, LAST_SOLD])
-  const lowRow = (product: RowProduct) => (
-    <tr key={product.id} className={ROW}>
-      <ProductCell product={product} onShowProduct={onShowProduct} lowSeller />
+      <ProductCell
+        product={product}
+        onShowProduct={onShowProduct}
+        outOfStock={key === 'out_of_stock_products'}
+        lowSeller={key === 'low_products'}
+      />
       <StockCell value={product.total_inventory} />
       {unitsCell(product)}
       {ordersCell(product)}
@@ -638,18 +584,14 @@ export function SalesLists({
       title: titleOf(key),
       info: section(key)?.info,
       total: totals[key],
+      head,
+      tableClass: 'min-w-[44rem]',
     }
     switch (key) {
       case 'top_products':
         return (
-          <ListCard
-            {...common}
-            list={top}
-            empty="Nothing sold in this period."
-            tableClass="min-w-[38rem]"
-            head={topHead}
-          >
-            {top.rows.map(topRow)}
+          <ListCard {...common} list={top} empty="Nothing sold in this period.">
+            {top.rows.map(row(key))}
           </ListCard>
         )
       case 'out_of_stock_products':
@@ -658,10 +600,8 @@ export function SalesLists({
             {...common}
             list={outOfStock}
             empty="No active product is out of stock."
-            tableClass="min-w-[34rem]"
-            head={outHead}
           >
-            {outOfStock.rows.map(outRow)}
+            {outOfStock.rows.map(row(key))}
           </ListCard>
         )
       case 'unsold_products':
@@ -675,10 +615,8 @@ export function SalesLists({
                 ? 'Most stock first: money sitting on the shelves. A product marked New may simply not have sold yet.'
                 : undefined
             }
-            tableClass="min-w-[24rem]"
-            head={unsoldHead}
           >
-            {unsold.rows.map(unsoldRow)}
+            {unsold.rows.map(row(key))}
           </ListCard>
         )
       case 'low_products':
@@ -692,10 +630,8 @@ export function SalesLists({
                 ? `Rows at ${formatPrice(0, currency)} sold units but brought in no revenue.`
                 : undefined
             }
-            tableClass="min-w-[38rem]"
-            head={lowHead}
           >
-            {low.rows.map(lowRow)}
+            {low.rows.map(row(key))}
           </ListCard>
         )
     }
