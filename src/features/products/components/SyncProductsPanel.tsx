@@ -6,14 +6,14 @@ import {
   PRODUCT_SYNC_DAYS_MIN,
 } from '../../../lib/api/endpoints.ts'
 
-/** The number of days is typed in a box that takes at most this many characters (365). */
-const DAYS_MAX_LENGTH = 3
+/** The number of days is typed in a box that takes one digit (1–5). */
+const DAYS_MAX_LENGTH = 1
 
 /** Why a typed number of days can't be sent, or null when it can. */
 function daysProblem(text: string): string | null {
   const days = text.trim()
   if (!days) return 'Enter the number of days, or use Sync all products.'
-  if (!/^\d+$/.test(days)) return 'Whole days only, e.g. 5.'
+  if (!/^\d+$/.test(days)) return 'Whole days only, e.g. 2.'
   const value = Number(days)
   if (value < PRODUCT_SYNC_DAYS_MIN || value > PRODUCT_SYNC_DAYS_MAX) {
     return `Between ${PRODUCT_SYNC_DAYS_MIN} and ${PRODUCT_SYNC_DAYS_MAX} days.`
@@ -33,7 +33,7 @@ const SMALL_BUTTON =
 /**
  * What "Sync products" drops down: a small panel under the button, laid out exactly like the
  * orders one. On top, **the last days** (`POST /sync/products?days=N`) — a box for the number of
- * days (whole days, 1–365, 5 to begin with) with an **Execute** button beside it (Enter works
+ * days (whole days, 1–5, 2 to begin with) with an **Execute** button beside it (Enter works
  * too); every product changed in Shopify in that time is added when new and updated otherwise.
  * Below a line, **Sync all products** — a full import (no `days`) of the stores in play. Either one
  * starts the background sync and closes the panel; a number of days that can't be sent is
@@ -88,7 +88,7 @@ export function SyncProductsPanel({
             autoFocus
             inputMode="numeric"
             autoComplete="off"
-            placeholder="e.g. 5"
+            placeholder="e.g. 2"
             maxLength={DAYS_MAX_LENGTH}
             value={days}
             aria-invalid={problem ? true : undefined}

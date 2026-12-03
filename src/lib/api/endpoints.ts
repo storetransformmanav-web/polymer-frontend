@@ -2888,10 +2888,10 @@ export type SyncRun = z.infer<typeof syncRunSchema>
 export const ORDER_SYNC_MODES = ['new', 'refresh'] as const
 export type OrderSyncMode = (typeof ORDER_SYNC_MODES)[number]
 
-/** `days` of a refresh: whole days, 1 to 3650 (the API's limits; its own default is 10). */
+/** `days` of a refresh: the screen allows 1 to 5 whole days and starts on 2 (the API takes more). */
 export const ORDER_SYNC_DAYS_MIN = 1
-export const ORDER_SYNC_DAYS_MAX = 3650
-export const ORDER_SYNC_DAYS_DEFAULT = 10
+export const ORDER_SYNC_DAYS_MAX = 5
+export const ORDER_SYNC_DAYS_DEFAULT = 2
 
 export interface OrderSyncOptions {
   /** `new` = orders created or changed in Shopify since the newest one in the CRM; `refresh` = the last `days` days. */
@@ -2902,15 +2902,15 @@ export interface OrderSyncOptions {
   shop?: string | null
 }
 
-/** `days` of a products sync: whole days, 1 to 365 (the API's limits; its own default is 5). */
+/** `days` of a products sync: the screen allows 1 to 5 whole days and starts on 2 (the API takes more). */
 export const PRODUCT_SYNC_DAYS_MIN = 1
-export const PRODUCT_SYNC_DAYS_MAX = 365
-export const PRODUCT_SYNC_DAYS_DEFAULT = 5
+export const PRODUCT_SYNC_DAYS_MAX = 5
+export const PRODUCT_SYNC_DAYS_DEFAULT = 2
 
-/** `days` of a customers sync: whole days, 1 to 365 (the API's limits; its own default is 5). */
+/** `days` of a customers sync: the screen allows 1 to 5 whole days and starts on 2 (the API takes more). */
 export const CUSTOMER_SYNC_DAYS_MIN = 1
-export const CUSTOMER_SYNC_DAYS_MAX = 365
-export const CUSTOMER_SYNC_DAYS_DEFAULT = 5
+export const CUSTOMER_SYNC_DAYS_MAX = 5
+export const CUSTOMER_SYNC_DAYS_DEFAULT = 2
 
 export interface CustomerSyncOptions {
   /** The store key or domain; empty means the backend's default store. */

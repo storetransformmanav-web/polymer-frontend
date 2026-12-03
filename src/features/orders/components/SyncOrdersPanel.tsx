@@ -7,14 +7,14 @@ import {
 } from '../../../lib/api/endpoints.ts'
 import type { OrdersSyncRequest } from '../hooks/useOrdersSync.ts'
 
-/** The number of days is typed in a box that takes at most this many characters (3650). */
-const DAYS_MAX_LENGTH = 4
+/** The number of days is typed in a box that takes one digit (1–5). */
+const DAYS_MAX_LENGTH = 1
 
 /** Why a typed number of days can't be sent, or null when it can. */
 function daysProblem(text: string): string | null {
   const days = text.trim()
   if (!days) return 'Enter the number of days.'
-  if (!/^\d+$/.test(days)) return 'Whole days only, e.g. 90.'
+  if (!/^\d+$/.test(days)) return 'Whole days only, e.g. 2.'
   const value = Number(days)
   if (value < ORDER_SYNC_DAYS_MIN || value > ORDER_SYNC_DAYS_MAX) {
     return `Between ${ORDER_SYNC_DAYS_MIN} and ${ORDER_SYNC_DAYS_MAX} days.`
@@ -34,7 +34,7 @@ const SMALL_BUTTON =
 /**
  * What "Sync orders" drops down: a small panel under the button, laid out like the products one.
  * On top, **a refresh of the last days** (`mode=refresh&days=N`) — a box for the number of days
- * (whole days, 1–3650, 10 to begin with) with a **Refresh** button beside it (Enter works too);
+ * (whole days, 1–5, 2 to begin with) with a **Refresh** button beside it (Enter works too);
  * it re-reads every order created in that time and updates the ones already here. Below a line,
  * **Sync new and changed orders** (`mode=new`, the API's default) — everything created or
  * changed in Shopify since the newest order here — for the stores in play. Either one starts
@@ -89,7 +89,7 @@ export function SyncOrdersPanel({
             autoFocus
             inputMode="numeric"
             autoComplete="off"
-            placeholder="e.g. 90"
+            placeholder="e.g. 2"
             maxLength={DAYS_MAX_LENGTH}
             value={days}
             aria-invalid={problem ? true : undefined}
