@@ -57,11 +57,32 @@ function cellSummary(cell: MonthCell, day: MonthDay): string {
   return lines.join('\n')
 }
 
-/** One day of one member: the hours worked, coloured by the backend's tone. */
+/**
+ * One day of one member: the hours worked, coloured by the backend's tone. On a holiday the box
+ * names it (the day's `holiday_name`): on its own when nothing was worked, else under the hours.
+ */
 function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay }) {
   if (!cell) return <span className="text-text-muted/60">–</span>
   const kind = cellKind(cell)
   const summary = cellSummary(cell, day)
+  const hasHours = (cell.worked_minutes ?? 0) > 0
+  const holiday = day.holiday_name?.trim()
+  if (holiday && !hasHours && (kind === 'holiday' || kind === 'blank')) {
+    return (
+      <span
+        title={summary}
+        className={`flex h-11 items-center justify-center overflow-hidden rounded-lg border px-1 ${CELL_STYLES.holiday}`}
+      >
+        <span
+          aria-hidden="true"
+          className="line-clamp-3 max-w-full text-[0.6rem] leading-[1.15] font-bold break-words"
+        >
+          {holiday}
+        </span>
+        <span className="sr-only">{summary}</span>
+      </span>
+    )
+  }
   if (kind === 'blank') {
     return (
       <span className="text-text-muted/60 block py-2" title={summary}>
@@ -70,7 +91,6 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
       </span>
     )
   }
-  const hasHours = (cell.worked_minutes ?? 0) > 0
   const value = hasHours
     ? (cell.worked ?? formatMinutes(cell.worked_minutes))
     : humanize(kind === 'live' ? 'working' : kind)
@@ -94,6 +114,14 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
           className={`max-w-full truncate text-[0.6rem] ${cell.is_late ? 'text-warning font-bold' : 'opacity-80'}`}
         >
           {under}
+        </span>
+      )}
+      {holiday && (
+        <span
+          aria-hidden="true"
+          className="max-w-full truncate text-[0.58rem] font-semibold"
+        >
+          {holiday}
         </span>
       )}
       <span className="sr-only">{summary}</span>

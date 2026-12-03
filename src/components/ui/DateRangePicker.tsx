@@ -174,7 +174,7 @@ function DateField({
 
 /**
  * A date-range filter in the style of the order-management design: a dropdown of quick
- * choices — All Time, Today, Last 7/30/60 Days, **Custom Range**. Choosing Custom Range
+ * choices — All Time, Today, Yesterday, Last 7/30/60 Days, **Custom Range**. Choosing Custom Range
  * (or opening a range that isn't one of the quick choices) shows two typed `yyyy-mm-dd`
  * boxes beside it, with a month calendar that opens under the active box: choose the
  * first day, the calendar moves on to the last day and greys out the days before the

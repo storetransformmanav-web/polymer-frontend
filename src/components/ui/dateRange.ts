@@ -52,6 +52,7 @@ const span = (from: Date, to: Date): DayRange => ({ from: toYmd(from), to: toYmd
 export const RANGE_PRESETS: RangePreset[] = [
   { label: 'All Time', range: () => ({ from: '', to: '' }) },
   { label: 'Today', range: (today) => span(today, today) },
+  { label: 'Yesterday', range: (today) => span(addDays(today, -1), addDays(today, -1)) },
   { label: 'Last 7 Days', range: (today) => span(addDays(today, -6), today) },
   { label: 'Last 30 Days', range: (today) => span(addDays(today, -29), today) },
   { label: 'Last 60 Days', range: (today) => span(addDays(today, -59), today) },

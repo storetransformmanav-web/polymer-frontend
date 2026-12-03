@@ -16,6 +16,7 @@ const preset = (label: string) => RANGE_PRESETS.find((item) => item.label === la
 export const SALES_RANGE_PRESETS: RangePreset[] = [
   { label: 'Default period', range: () => ({ from: '', to: '' }) },
   preset('Today'),
+  preset('Yesterday'),
   preset('Last 7 Days'),
   preset('Last 60 Days'),
   lastDays(90),
