@@ -12,13 +12,8 @@ import {
   readIdleTimeoutMinutes,
 } from '../../lib/idleTimeout.ts'
 import { z } from 'zod'
-import {
-  api,
-  authUserSchema,
-  switchedBySchema,
-  type AuthUser,
-  type SwitchedBy,
-} from '../../lib/api/endpoints.ts'
+import { authUserSchema, switchedBySchema } from '../../lib/api/authSchemas.ts'
+import { api, type AuthUser, type SwitchedBy } from '../../lib/api/endpoints.ts'
 
 export const SESSION_STORAGE_KEY = 'polymer-crm:session'
 /** When the signed-in person last did something, shared by every tab (see useSessionGuard). */
@@ -131,15 +126,44 @@ export type SignOutReason = 'expired' | 'idle'
 type AuthRootState = { auth: AuthState }
 
 /**
- * The shape a stored session must have (localStorage can be edited or corrupted). The user is
- * checked against the same schema as the sign-in answer, so edited permissions or a malformed
- * profile are refused, not shown. Unknown keys — such as an `accessToken` saved by an older
+ * The stored user: the sign-in answer's schema, so `id`, `role` and the shape of `permissions`
+ * (only true / false per area) are checked exactly — an edited permission such as `"yes"` is
+ * refused. The display-only fields may be missing from a copy saved by an older version: they
+ * read as empty rather than throwing the session (and its "Remember me" expiry) away.
+ */
+const storedUserSchema = authUserSchema.extend({
+  email: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+  full_name: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+  phone: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+  last_login_at: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+  // A stored session belongs to someone who signed in; `GET /auth/me` gives the real value.
+  is_active: z
+    .boolean()
+    .optional()
+    .transform((value) => value ?? true),
+})
+
+/**
+ * The shape a stored session must have (localStorage can be edited or corrupted). A value that
+ * does not fit is removed, never shown. Unknown keys — such as an `accessToken` saved by an older
  * version — are dropped by the parse. The backend stays the real protection: `GET /auth/me`
  * replaces the stored user on every page load.
  */
 const storedSessionSchema = z.object({
   expiresAt: z.string(),
-  user: authUserSchema,
+  user: storedUserSchema,
   idleTimeoutMinutes: z.unknown().optional(),
   switchedBy: switchedBySchema.optional().catch(undefined),
   adminExpiresAt: z.string().optional().catch(undefined),

@@ -29,12 +29,34 @@ describe('restoring a saved session', () => {
     })
   })
 
+  it('keeps real permissions and fills missing display fields instead of signing out', async () => {
+    const restored = await loadSessionFromStorage(
+      JSON.stringify({
+        ...validSession,
+        user: {
+          ...validSession.user,
+          permissions: { users: { view: true, manage: false } },
+        },
+      }),
+    )
+
+    expect(restored?.user).toEqual({
+      ...validSession.user,
+      full_name: null,
+      phone: null,
+      last_login_at: null,
+      is_active: true,
+      permissions: { users: { view: true, manage: false } },
+    })
+  })
+
   it('never keeps a token: a session saved by an older version is rewritten without it', async () => {
     const restored = await loadSessionFromStorage(
       JSON.stringify({ ...validSession, accessToken: 'old-token', refreshToken: 'r' }),
     )
 
-    expect(restored).toEqual({ expiresAt: FUTURE, user: validSession.user })
+    expect(restored).toMatchObject({ expiresAt: FUTURE, user: validSession.user })
+    expect(restored).not.toHaveProperty('accessToken')
     const stored = JSON.parse(window.localStorage.getItem(SESSION_KEY) ?? '{}')
     expect(stored).not.toHaveProperty('accessToken')
     expect(stored).not.toHaveProperty('refreshToken')
@@ -61,6 +83,34 @@ describe('restoring a saved session', () => {
     [
       'a user without an id',
       JSON.stringify({ ...validSession, user: { role: 'admin' } }),
+    ],
+    [
+      'a user without a role',
+      JSON.stringify({ ...validSession, user: { id: 'u1', email: 'a@b.co' } }),
+    ],
+    [
+      'a role that is not text',
+      JSON.stringify({
+        ...validSession,
+        user: { ...validSession.user, role: { admin: true } },
+      }),
+    ],
+    [
+      'a permission edited to something other than true / false',
+      JSON.stringify({
+        ...validSession,
+        user: {
+          ...validSession.user,
+          permissions: { users: { view: 'yes', manage: 1 } },
+        },
+      }),
+    ],
+    [
+      'permissions that are not an object of areas',
+      JSON.stringify({
+        ...validSession,
+        user: { ...validSession.user, permissions: 'all' },
+      }),
     ],
   ])('refuses tampered or corrupted storage: %s', async (_label, stored) => {
     // The UI trusts this object, so a hand-edited value must never be accepted.

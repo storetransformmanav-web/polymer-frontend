@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { authUserSchema, featureAccessSchema, switchedBySchema } from './authSchemas.ts'
 import { ApiError } from './ApiError.ts'
 import { apiClient, refreshCsrfSession } from './client.ts'
 import { CSRF_PATH, setCsrfToken } from './csrf.ts'
@@ -386,25 +387,8 @@ export const ENDPOINTS = {
 // Schemas — the source of truth for response types (derive with z.infer)
 // ---------------------------------------------------------------------------
 
-/** What a user may do in one area (users, products, orders…) — as the backend reports it. */
-const featureAccessSchema = z.object({
-  view: z.boolean().optional(),
-  manage: z.boolean().optional(),
-})
-
-export const authUserSchema = z.object({
-  id: z.string(),
-  email: z.string().nullable(),
-  full_name: z.string().nullable(),
-  phone: z.string().nullable(),
-  role: z.string(),
-  is_active: z.boolean(),
-  last_login_at: z.string().nullable(),
-  /** The user's access by area (`products`, `users`…). Not used to hide anything yet. */
-  permissions: z.record(z.string(), featureAccessSchema).optional(),
-  /** `true`: this person must set their security PIN before using the app. */
-  pin_change_required: z.boolean().optional().catch(undefined),
-})
+// The signed-in user's schemas (`featureAccessSchema`, `authUserSchema`, `switchedBySchema`) live
+// in `authSchemas.ts`, so the auth slice can use them without importing this file.
 
 /**
  * `pin_change_required` is accepted on the user or beside it at the top of the answer; either one
@@ -1268,13 +1252,6 @@ export interface ActivityListParams {
  * read it), so nothing here is a credential the app keeps: an `access_token` that may still be in
  * the answer is ignored and never stored.
  */
-/** Who is really signed in while an admin is "logged in as" someone else, and until when. */
-export const switchedBySchema = z.object({
-  full_name: z.string().nullish(),
-  email: z.string().nullish(),
-  expires_at: z.string().nullish(),
-})
-
 const loginResponseSchema = z.object({
   /** Set only while the session is a switched one. */
   switched_by: switchedBySchema.nullish().catch(undefined),
