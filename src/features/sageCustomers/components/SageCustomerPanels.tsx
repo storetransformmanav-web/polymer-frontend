@@ -256,7 +256,13 @@ type AddressFilter = 'all' | 'invoice' | 'delivery' | 'other'
 
 type AddressEntry = NonNullable<SageCustomerDetail['addresses']>[number]
 
-/** One address card's facts at its right: tax code, country and VAT number, then any contact details. */
+/** Numbered cards sit side by side where there is room, and share out all of each row. */
+const ADDRESS_CARDS = 'flex flex-wrap gap-2 [&>*]:flex-[1_1_min(100%,26rem)]'
+
+/**
+ * One address card's facts: tax code, country and VAT number, then any contact details, as
+ * small boxes that share whatever width the card has left.
+ */
 function AddressFacts({
   taxCode,
   country,
@@ -279,16 +285,23 @@ function AddressFacts({
     ]),
   ]
   return (
-    <ul className="m-0 flex min-w-0 list-none flex-col gap-1 p-0 text-[0.72rem]">
+    <ul className="m-0 flex min-w-0 list-none flex-wrap gap-1.5 p-0 text-[0.76rem]">
       {facts.map(([Icon, label, value]) => (
-        <li key={label} className="flex min-w-0 items-start gap-2">
-          <Icon
-            width={13}
-            height={13}
-            className="text-accent mt-0.5 shrink-0"
-            aria-hidden="true"
-          />
-          <span className="text-text-muted shrink-0">{label}:</span>
+        <li
+          key={label}
+          className={`border-border bg-surface flex min-w-0 grow flex-col gap-0.5 rounded-md border px-2.5 py-1.5 ${
+            label === 'Notes' ? 'basis-full' : 'basis-[8.5rem]'
+          }`}
+        >
+          <span className="text-text-muted flex min-w-0 items-center gap-1.5 text-[0.7rem]">
+            <Icon
+              width={13}
+              height={13}
+              className="text-accent shrink-0"
+              aria-hidden="true"
+            />
+            <span className="truncate">{label}</span>
+          </span>
           <span className="min-w-0 font-semibold break-words">
             {value || <span className="text-text-muted font-normal">—</span>}
           </span>
@@ -298,7 +311,10 @@ function AddressFacts({
   )
 }
 
-/** The address (a pin and its lines) on the left, a rule, and its facts on the right. */
+/**
+ * The address (a pin and its lines) and its facts: side by side when the card is wide enough
+ * (a container query, so a half-width card decides for itself), else one under the other.
+ */
 function AddressBody({
   address,
   emptyText,
@@ -309,18 +325,20 @@ function AddressBody({
   children: ReactNode
 }) {
   return (
-    <div className="grid gap-2 min-[560px]:grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)] min-[560px]:gap-0">
-      <div className="flex min-w-0 gap-1.5 min-[560px]:pr-3">
-        <MapPinIcon
-          width={14}
-          height={14}
-          className="text-accent mt-0.5 shrink-0"
-          aria-hidden="true"
-        />
-        <AddressBlock address={address} emptyText={emptyText} compact />
-      </div>
-      <div className="border-border min-[560px]:border-l min-[560px]:pl-3">
-        {children}
+    <div className="@container">
+      <div className="grid gap-2.5 @[30rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @[30rem]:gap-0 @[60rem]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 gap-1.5 @[30rem]:pr-3">
+          <MapPinIcon
+            width={14}
+            height={14}
+            className="text-accent mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          <AddressBlock address={address} emptyText={emptyText} compact />
+        </div>
+        <div className="border-border min-w-0 @[30rem]:border-l @[30rem]:pl-3">
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -441,7 +459,7 @@ export function AddressesPanel({ detail }: PanelProps) {
 
   return (
     <div className="flex flex-col lg:min-h-0 lg:flex-1">
-      <div className="grid items-start gap-2 lg:min-h-0 lg:flex-1 lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 lg:min-h-0 lg:flex-1 lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         <nav
           aria-label="Address types"
           className="border-border-strong bg-bg flex flex-row gap-0.5 overflow-x-auto rounded-xl border p-1.5 lg:flex-col lg:self-start lg:overflow-visible"
@@ -468,7 +486,7 @@ export function AddressesPanel({ detail }: PanelProps) {
           })}
         </nav>
 
-        <div className="@container flex min-w-0 flex-col gap-2 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1 [&>*]:shrink-0">
+        <div className="flex min-w-0 flex-col gap-2 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1 [&>*]:shrink-0">
           {total === 0 && (
             <DetailEmpty icon={MapPinIcon}>This account has no addresses.</DetailEmpty>
           )}
@@ -491,7 +509,7 @@ export function AddressesPanel({ detail }: PanelProps) {
               icon={TruckIcon}
               compact
             >
-              <div className="grid gap-2 @[40rem]:grid-cols-2 @[66rem]:grid-cols-3">
+              <div className={ADDRESS_CARDS}>
                 {showDefault && (
                   <NumberedAddress
                     number={defaultNumber}
@@ -517,9 +535,7 @@ export function AddressesPanel({ detail }: PanelProps) {
               icon={MapPinIcon}
               compact
             >
-              <div className="grid gap-2 @[40rem]:grid-cols-2 @[66rem]:grid-cols-3">
-                {otherCards.map(entryCard)}
-              </div>
+              <div className={ADDRESS_CARDS}>{otherCards.map(entryCard)}</div>
             </CardShell>
           )}
         </div>
