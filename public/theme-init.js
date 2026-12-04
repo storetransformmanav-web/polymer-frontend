@@ -3,7 +3,7 @@
 // preference) unless the user explicitly picks 'dark' or 'system'.
 //
 // This is a separate same-origin file (not an inline <script>) so the
-// Content-Security-Policy in vercel.json can forbid inline scripts.
+// Content-Security-Policy in vercel.ts can forbid inline scripts.
 // Keep it in sync with src/app/store/uiSlice.ts (THEME_STORAGE_KEY).
 ;(function () {
   try {

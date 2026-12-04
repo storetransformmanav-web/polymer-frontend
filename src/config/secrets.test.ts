@@ -94,7 +94,7 @@ describe('no secrets in the browser bundle', () => {
     const files = [
       ...sourceFiles(SRC).filter((path) => path !== self),
       join(ROOT, '.env.example'),
-      join(ROOT, 'vercel.json'),
+      join(ROOT, 'vercel.ts'),
     ]
 
     const findings = files.flatMap((path) => {

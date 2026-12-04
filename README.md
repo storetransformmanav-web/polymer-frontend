@@ -25,7 +25,7 @@ React frontend for Polymer CRM — a CRM that surfaces a client's Shopify orders
 
 ```bash
 npm install
-cp .env.example .env.local   # then fill in real values
+cp .env.example .env   # then fill in real values
 npm run dev
 ```
 
@@ -46,11 +46,13 @@ Things to know: it is your **development** server — it stops when you close th
 
 ## Environment variables
 
-Copy `.env.example` to `.env.local` (git-ignored) and fill in real values. Only variables prefixed with `VITE_` are exposed to client code — see [`src/config/env.ts`](src/config/env.ts), which is the single place env vars are read from (declare new ones on `ImportMetaEnv` in [`src/vite-env.d.ts`](src/vite-env.d.ts) too, so they're typed). Never read `import.meta.env` directly elsewhere.
+Copy `.env.example` to `.env` (git-ignored, the only settings file) and fill in real values. For the live site, add the same variables in Vercel → Settings → Environment Variables and redeploy. Only variables prefixed with `VITE_` are exposed to client code — see [`src/config/env.ts`](src/config/env.ts), which is the single place env vars are read from (declare new ones on `ImportMetaEnv` in [`src/vite-env.d.ts`](src/vite-env.d.ts) too, so they're typed). Never read `import.meta.env` directly elsewhere.
 
-| Variable            | Purpose                        | Default |
-| ------------------- | ------------------------------ | ------- |
-| `VITE_API_BASE_URL` | Base URL for backend API calls | `/api`  |
+| Variable                | Purpose                                 | Default |
+| ----------------------- | --------------------------------------- | ------- |
+| `API_PROXY_TARGET`      | The backend's address `/api` is sent to | none    |
+| `VITE_API_BASE_URL`     | Base URL for backend API calls          | `/api`  |
+| `VITE_GOOGLE_CLIENT_ID` | Google sign-in; empty hides the button  | empty   |
 
 ## Commands
 

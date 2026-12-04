@@ -1,23 +1,18 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 /**
- * Locks in the security headers deployed by vercel.json, so a well-meant
+ * Locks in the security headers deployed by vercel.ts, so a well-meant
  * edit (say, adding 'unsafe-inline' to make something work) can't quietly
  * remove the protection. Verified end to end in a real browser when added.
  */
 
-interface HeaderRule {
-  source: string
-  headers: { key: string; value: string }[]
-}
-
-const config = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8')) as {
-  headers: HeaderRule[]
-  rewrites: { source: string; destination: string }[]
-}
+// A stand-in backend: the real address lives only in the environment.
+const API_URL = 'https://api.example.com'
+vi.stubEnv('API_PROXY_TARGET', API_URL)
+const { config } = await import('../../vercel.ts')
 
 function headersFor(source: string): Record<string, string> {
   const rule = config.headers.find((header) => header.source === source)
@@ -41,7 +36,7 @@ function parseCsp(csp: string): Record<string, string[]> {
 const everyPage = headersFor('/(.*)')
 const csp = parseCsp(everyPage['Content-Security-Policy'] ?? '')
 
-describe('vercel.json security headers', () => {
+describe('vercel.ts security headers', () => {
   it('sends the standard hardening headers on every page', () => {
     expect(everyPage['X-Content-Type-Options']).toBe('nosniff')
     expect(everyPage['X-Frame-Options']).toBe('DENY')
@@ -81,7 +76,7 @@ describe('vercel.json security headers', () => {
     // and YouTube's privacy-friendly player for videos in the description editor.
     expect(csp['connect-src']).toEqual([
       "'self'",
-      'https://api.polymeruk.com',
+      API_URL,
       'https://accounts.google.com/gsi/',
       // Shopify's own upload buckets (pictures, videos, 3D models), where a file chosen from the
       // computer goes. Exact names: `*.storage.googleapis.com` would also allow a bucket anybody
