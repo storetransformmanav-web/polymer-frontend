@@ -272,9 +272,9 @@ describe('the inventory list', () => {
     expect(hippo.getByText('Hippo Bag')).toBeInTheDocument()
     expect(hippo.getByText('Small')).toBeInTheDocument()
     expect(hippo.getByText('Active')).toBeInTheDocument()
-    // A variant Shopify does not track has no numbers and no edit button.
+    // A variant Shopify does not track shows its numbers, with no edit button.
     const lid = within(within(table).getByText('FL-1').closest('tr') as HTMLElement)
-    expect(lid.getByText('Not tracked')).toBeInTheDocument()
+    expect(lid.queryByText('Not tracked')).toBeNull()
     expect(lid.queryByRole('button', { name: /^Edit stock of/ })).toBeNull()
 
     expect(screen.queryByRole('group', { name: 'Stock status' })).toBeNull()

@@ -1,4 +1,5 @@
 import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
+import { z } from 'zod'
 import { env } from '../../config/env.ts'
 import { readIdleTimeoutMinutes } from '../idleTimeout.ts'
 import { findSensitiveParams } from '../urlSecurity.ts'
@@ -36,6 +37,10 @@ export function setSessionActive(active: boolean) {
 }
 
 const CSRF_HEADER = 'X-CSRF-Token'
+const csrfAnswerSchema = z.object({
+  csrf_token: z.string().min(1),
+  idle_timeout_minutes: z.unknown().optional(),
+})
 const SAFE_METHODS = new Set(['get', 'head', 'options'])
 
 // Every request that changes something carries the token; reads do not.
@@ -64,20 +69,18 @@ export async function refreshCsrfSession(): Promise<{
   token: string
   idleTimeoutMinutes: number | null
 }> {
-  const response = await axiosInstance.get<{
-    csrf_token?: unknown
-    idle_timeout_minutes?: unknown
-  }>(CSRF_PATH)
-  const token = response.data?.csrf_token
-  if (typeof token !== 'string' || token === '') {
+  const response = await axiosInstance.get<unknown>(CSRF_PATH)
+  const answer = csrfAnswerSchema.safeParse(response.data)
+  if (!answer.success) {
     throw new ApiError('The server did not send a security token.', {
       status: response.status,
     })
   }
+  const token = answer.data.csrf_token
   setCsrfToken(token)
   return {
     token,
-    idleTimeoutMinutes: readIdleTimeoutMinutes(response.data?.idle_timeout_minutes),
+    idleTimeoutMinutes: readIdleTimeoutMinutes(answer.data.idle_timeout_minutes),
   }
 }
 
@@ -89,6 +92,19 @@ function isCsrfRejection(error: unknown): boolean {
     /x-csrf-token/i.test(error.message)
   )
 }
+
+// Which session a request belongs to. It moves on when a session is left, so an answer that
+// arrives late can neither refill the caches nor end the next person's session.
+let sessionEpoch = 0
+
+declare module 'axios' {
+  interface InternalAxiosRequestConfig {
+    sessionEpoch?: number
+  }
+}
+
+/** Signing in: a 401 here is a wrong or stale code, never the end of a session. */
+const SIGN_IN_PATHS = new Set(['/auth/otp/request', '/auth/otp/verify', '/auth/google'])
 
 // Called when a request made while signed in comes back 401 (the session expired, was revoked, or
 // the server ended it after its idle limit) with the API's own message, if it sent one. The store
@@ -110,6 +126,7 @@ export function lastRequestAt(): number {
 
 axiosInstance.interceptors.request.use((config) => {
   lastRequest = Date.now()
+  config.sessionEpoch ??= sessionEpoch
   return config
 })
 
@@ -123,9 +140,14 @@ export interface ErrorBody {
  * Picks the most useful human-readable message out of a failed request:
  * the first field error for 422s (e.g. "Enter a valid email address"),
  * otherwise the backend's own `message`, otherwise a friendly network
- * message when no response arrived at all.
+ * message when no response arrived at all. A 500 is an unplanned failure whose
+ * body may describe the server's insides, so its text is never shown.
  */
 export function getErrorMessage(error: AxiosError<ErrorBody>): string {
+  if (error.response?.status === 500) {
+    return 'The server ran into a problem (500). Please try again shortly.'
+  }
+
   const body = error.response?.data
   const fieldMessage = body?.errors?.[0]?.message?.replace(/^Value error,\s*/i, '')
 
@@ -156,7 +178,11 @@ axiosInstance.interceptors.response.use(
   (error: AxiosError<ErrorBody>) => {
     // Only a 401 while signed in means "session is dead"; a 401 from sign-in itself (e.g. a bad
     // Google token, a wrong code) happens with no session.
-    if (error.response?.status === 401 && signedIn) {
+    const stale =
+      error.config?.sessionEpoch !== undefined &&
+      error.config.sessionEpoch !== sessionEpoch
+    const signingIn = SIGN_IN_PATHS.has(error.config?.url ?? '')
+    if (error.response?.status === 401 && signedIn && !stale && !signingIn) {
       const message = error.response.data?.message
       unauthorizedHandler?.(typeof message === 'string' && message ? message : undefined)
     }
@@ -188,6 +214,11 @@ function isTransient(error: unknown): boolean {
   )
 }
 
+const sessionChanged = () =>
+  new ApiError('You signed out while this was still loading.', {
+    code: 'ERR_SESSION_CHANGED',
+  })
+
 /**
  * Sends the request. A change refused for a missing or stale CSRF token is sent once more with a
  * fresh token (see `isCsrfRejection`). GETs are retried a couple of times (with a short
@@ -212,11 +243,13 @@ async function request<T>(path: string, config?: AxiosRequestConfig): Promise<T>
   }
 
   const isRead = (config?.method ?? 'GET').toUpperCase() === 'GET'
+  const epoch = sessionEpoch
   let csrfRetried = false
 
   for (let attempt = 0; ; attempt += 1) {
     try {
       const response = await axiosInstance.request<T>({ url: path, ...config })
+      if (epoch !== sessionEpoch) throw sessionChanged()
       return response.data
     } catch (error) {
       // The backend refused a change because our CSRF token is missing or stale: nothing was
@@ -252,6 +285,15 @@ type RequestOptions = AxiosRequestConfig & {
 
 // Changes on their way to the server, by what they would do.
 const writesInFlight = new Map<string, Promise<unknown>>()
+
+/**
+ * Called when a session is left (sign-out, a 401, another user): answers still on their way are
+ * dropped, and the next person's identical change is not taken for one already being sent.
+ */
+export function endSessionRequests() {
+  sessionEpoch += 1
+  writesInFlight.clear()
+}
 
 /** A form's fields as comparable values. */
 function formParts(form: FormData): unknown[] {
@@ -300,7 +342,9 @@ function send<T>(
       ),
     )
   }
-  const sent = request<T>(path, config).finally(() => writesInFlight.delete(key))
+  const sent: Promise<T> = request<T>(path, config).finally(() => {
+    if (writesInFlight.get(key) === sent) writesInFlight.delete(key)
+  })
   writesInFlight.set(key, sent)
   return sent
 }

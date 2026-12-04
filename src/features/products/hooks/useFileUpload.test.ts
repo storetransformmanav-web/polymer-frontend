@@ -16,7 +16,7 @@ const send = vi.mocked(sendFileToTarget)
 
 const picked = (name: string): PickedFile => ({
   key: name,
-  file: new File(['pixels'], name, { type: 'image/png' }),
+  file: new File(['GIF8px'], name, { type: 'image/png' }),
   type: 'IMAGE',
   previewUrl: '',
 })
@@ -39,7 +39,8 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-const flush = () => act(async () => void (await Promise.resolve()))
+/** Long enough for each file's first bytes to be read before its upload address is asked. */
+const flush = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
 
 describe('useFileUpload', () => {
   beforeEach(() => {

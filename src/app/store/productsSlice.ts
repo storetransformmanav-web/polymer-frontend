@@ -5,7 +5,7 @@ import {
   type ThunkAction,
   type UnknownAction,
 } from '@reduxjs/toolkit'
-import { toUserMessage } from '../../lib/api/ApiError.ts'
+import { toUserMessage, isRefusal } from '../../lib/api/ApiError.ts'
 import {
   api,
   type MediaOrderAnswer,
@@ -351,14 +351,19 @@ interface FetchDetailsArg {
 export const fetchProductDetails = createAsyncThunk<
   { data: ProductDetail; fetchedAt: number },
   FetchDetailsArg,
-  { state: ProductsRootState; rejectValue: string }
+  {
+    state: ProductsRootState
+    rejectValue: string
+    /** `refused`: sign-in, permission or rate limit — a polling loop must stop. */
+    rejectedMeta: { refused: boolean }
+  }
 >(
   'products/fetchDetails',
   async ({ id, raw = false }, { rejectWithValue }) => {
     try {
       return { data: await api.products.details(id, raw), fetchedAt: Date.now() }
     } catch (error) {
-      return rejectWithValue(toUserMessage(error))
+      return rejectWithValue(toUserMessage(error), { refused: isRefusal(error) })
     }
   },
   {

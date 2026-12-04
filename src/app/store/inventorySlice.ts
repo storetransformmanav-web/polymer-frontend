@@ -5,7 +5,7 @@ import {
   type ThunkAction,
   type UnknownAction,
 } from '@reduxjs/toolkit'
-import { toUserMessage } from '../../lib/api/ApiError.ts'
+import { toUserMessage, isRefusal } from '../../lib/api/ApiError.ts'
 import {
   api,
   type InventoryItem,
@@ -330,7 +330,8 @@ export const trackAdjustment = createAsyncThunk<
         let adjustment: StockAdjustment
         try {
           adjustment = await api.inventory.adjustment(id)
-        } catch {
+        } catch (error) {
+          if (isRefusal(error)) return // signed out, no permission or rate limit: stop
           continue // a dropped request: ask again
         }
         dispatch(adjustmentUpdated(adjustment))

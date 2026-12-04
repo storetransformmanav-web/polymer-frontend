@@ -1,3 +1,4 @@
+import { schemaDetail } from '../errorDetail.ts'
 import { z } from 'zod'
 import { ApiError } from './ApiError.ts'
 import { toNumber } from './invoices.ts'
@@ -519,9 +520,7 @@ function read<Schema extends z.ZodType>(
 ): z.output<Schema> {
   const result = schema.safeParse(data)
   if (result.success) return result.data
-  const issue = result.error.issues[0]
-  const where =
-    issue && issue.path.length > 0 ? ` (${issue.path.join('.')}: ${issue.message})` : ''
+  const where = schemaDetail(result.error.issues[0])
   throw new ApiError(`The ${what} answer was not in the expected form${where}.`)
 }
 

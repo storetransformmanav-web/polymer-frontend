@@ -9,6 +9,7 @@ import { ProductDetailsView } from '../../products/index.ts'
 import { CARD } from '../components/AnalyticsCard.tsx'
 import { AnalyticsKpis } from '../components/AnalyticsKpis.tsx'
 import { AnalyticsToolbar } from '../components/AnalyticsToolbar.tsx'
+import { ExportReportDialog } from '../components/ExportReportDialog.tsx'
 import { ProductHealth } from '../components/ProductHealth.tsx'
 import { SalesChart } from '../components/SalesChart.tsx'
 import { SalesLists } from '../components/SalesLists.tsx'
@@ -47,6 +48,7 @@ export function AnalyticsPage() {
   const [orders, setOrders] = useState<ProductOrdersTarget | null>(null)
   const [productId, setProductId] = useState<string | null>(null)
   const inPlace = Boolean(orders || productId)
+  const [askExport, setAskExport] = useState(false)
 
   return (
     <div className="relative flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:*:shrink-0">
@@ -58,15 +60,22 @@ export function AnalyticsPage() {
           <ExportButton
             opensDialog={false}
             disabled={!overview || isShowingPrevious}
-            onClick={() => {
-              if (!overview) return
-              downloadBlob(
-                salesReportFilename(shop),
-                csvFile(buildSalesReportCsv(overview), 'excel'),
-              )
-            }}
+            onClick={() => setAskExport(true)}
           />
         </InAppBar>
+      )}
+      {askExport && overview && !inPlace && (
+        <ExportReportDialog
+          filename={salesReportFilename(shop)}
+          onCancel={() => setAskExport(false)}
+          onConfirm={() => {
+            setAskExport(false)
+            downloadBlob(
+              salesReportFilename(shop),
+              csvFile(buildSalesReportCsv(overview), 'excel'),
+            )
+          }}
+        />
       )}
 
       {productId && (

@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
 import { DETAIL_CARD, DetailSection } from '../../../components/ui/DetailSection.tsx'
+import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.tsx'
 import { HeaderBackButton } from '../../../components/ui/DetailsHeader.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { PinFields } from '../../../components/ui/PinFields.tsx'
@@ -243,6 +244,8 @@ export function UserCreateView({
     lateGrace?: string
     pin?: string
   }>({})
+  /** A new administrator, waiting for "Yes, create". */
+  const [pendingAdmin, setPendingAdmin] = useState<UserCreateBody | null>(null)
 
   const role = chosenRole || defaultRole(roles)
   const isAdmin = isAdminRole(role)
@@ -361,6 +364,12 @@ export function UserCreateView({
     const employee = buildEmployee(extra)
     if (employee) body.employee = employee
 
+    // An administrator can see and change everything, so that one is asked first.
+    if (isAdmin) setPendingAdmin(body)
+    else await send(body)
+  }
+
+  async function send(body: UserCreateBody) {
     // A failure is shown from `error`; success closes the form (the page does that).
     await onCreate(body).catch(() => undefined)
   }
@@ -698,6 +707,21 @@ export function UserCreateView({
           </DetailSection>
         </div>
       </form>
+
+      {pendingAdmin && (
+        <ConfirmCancelDialog
+          title="Create an administrator?"
+          question={`${pendingAdmin.email} will be an administrator.`}
+          detail="Administrators can see every store and manage other users."
+          keepLabel="Cancel"
+          confirmLabel="Yes, create"
+          onKeep={() => setPendingAdmin(null)}
+          onConfirm={() => {
+            setPendingAdmin(null)
+            void send(pendingAdmin)
+          }}
+        />
+      )}
     </section>
   )
 }

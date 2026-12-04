@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toUserMessage } from '../../../lib/api/ApiError.ts'
+import { isRefusal, toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import { classifySync } from '../utils/sync.ts'
 
@@ -45,6 +45,7 @@ export function useProductSyncHistory(
     enabled,
     staleTime: 30_000,
     refetchInterval: (current) => {
+      if (isRefusal(current.state.error)) return false
       const latest = current.state.data?.[0]
       if (!latest) {
         const waiting =

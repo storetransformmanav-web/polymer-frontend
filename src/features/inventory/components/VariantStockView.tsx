@@ -120,7 +120,6 @@ export function VariantStockView({ id, onBack }: { id: string; onBack: () => voi
                 tone={statusTone(source.status)}
               />
             )}
-            {source && !editable && <StatusPill label="Not tracked" tone="neutral" />}
             {details.isRefreshing && (
               <span className="text-text-muted text-[0.75rem]" role="status">
                 Updating…

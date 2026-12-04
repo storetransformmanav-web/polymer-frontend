@@ -14,9 +14,6 @@ export function useSageStockDetail(stockCode: string) {
     queryFn: () => api.sageStock.detail(stockCode),
     enabled: stockCode !== '',
     staleTime: 30_000,
-    // A 404 will not change by asking again.
-    retry: (count, error) =>
-      !(error instanceof ApiError && error.status === 404) && count < 1,
   })
   const missing = query.error instanceof ApiError && query.error.status === 404
   return {

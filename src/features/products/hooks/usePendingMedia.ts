@@ -100,13 +100,23 @@ export function usePendingMediaSync(product: ProductDetail | null) {
     if (!id || !active || startedAt === undefined) return undefined
     const begun = startedAt
     let timer: number | undefined
+    let refused = false
     function look() {
       const age = Date.now() - begun
       if (age > STOP_AFTER_MS) return
       // In a background tab, wait: it looks again once someone is there.
       if (!isPageHidden()) {
-        void dispatch(fetchProductDetails({ id: id as string, force: true }))
+        void dispatch(fetchProductDetails({ id: id as string, force: true })).then(
+          (action) => {
+            // Refused (signed out, no permission, rate limit): stop looking.
+            if (fetchProductDetails.rejected.match(action) && action.meta.refused) {
+              refused = true
+              window.clearTimeout(timer)
+            }
+          },
+        )
       }
+      if (refused) return
       timer = window.setTimeout(look, pollDelay(age))
     }
     timer = window.setTimeout(look, FAST_POLL_MS)

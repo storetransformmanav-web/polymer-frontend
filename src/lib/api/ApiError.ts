@@ -24,6 +24,16 @@ export class ApiError extends Error {
   }
 }
 
+/** Sign-in, permission and rate-limit answers: asking again on its own can't help. */
+const REFUSALS = new Set([401, 403, 429])
+
+/** True when the backend refused the request itself, so nothing may repeat it automatically. */
+export function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiError && error.status !== undefined && REFUSALS.has(error.status)
+  )
+}
+
 /**
  * Message safe to show in the UI for anything thrown by an API call.
  * Failures from `apiClient` are always ApiErrors carrying the backend's

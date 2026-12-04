@@ -238,7 +238,7 @@ describe('images added when a product is created, and added later from the Media
     await user.type(within(form).getByLabelText('Price'), '9.99')
     await user.upload(
       within(form).getByLabelText('Choose files from your computer'),
-      new File(['pixels'], 'photo.png', { type: 'image/png' }),
+      new File(['GIF8px'], 'photo.png', { type: 'image/png' }),
     )
     // The store's list will have the new product, still without a picture of its own.
     list.mockResolvedValue(page([row('new-id', 'Sushi Tray'), EXISTING]))
@@ -259,7 +259,7 @@ describe('images added when a product is created, and added later from the Media
     const dialog = await screen.findByRole('dialog', { name: 'Add media' })
     await user.upload(
       within(dialog).getByLabelText('Choose files from your computer'),
-      new File(['pixels'], 'c.png', { type: 'image/png' }),
+      new File(['GIF8px'], 'c.png', { type: 'image/png' }),
     )
     await user.click(within(dialog).getByRole('button', { name: 'Add to product' }))
   }
@@ -326,7 +326,7 @@ describe('images added when a product is created, and added later from the Media
     await user.type(within(form).getByLabelText('Price'), '9.99')
     await user.upload(
       within(form).getByLabelText('Choose files from your computer'),
-      new File(['pixels'], 'tray.png', { type: 'image/png' }),
+      new File(['GIF8px'], 'tray.png', { type: 'image/png' }),
     )
     await user.click(within(form).getAllByRole('button', { name: 'Create product' })[0])
 

@@ -939,7 +939,7 @@ describe('adding a product', () => {
 
       await user.upload(
         choose(form),
-        new File(['pixels'], 'photo.png', { type: 'image/png' }),
+        new File(['GIF8px'], 'photo.png', { type: 'image/png' }),
       )
 
       expect(within(form).getByText('photo.png')).toBeInTheDocument()
@@ -958,7 +958,7 @@ describe('adding a product', () => {
       await fillBasics(user, form)
       await user.upload(
         choose(form),
-        new File(['pixels'], 'photo.png', { type: 'image/png' }),
+        new File(['GIF8px'], 'photo.png', { type: 'image/png' }),
       )
       await user.click(submit(form))
 
@@ -991,7 +991,7 @@ describe('adding a product', () => {
       await fillBasics(user, form)
       await user.upload(
         choose(form),
-        new File(['pixels'], 'photo.png', { type: 'image/png' }),
+        new File(['GIF8px'], 'photo.png', { type: 'image/png' }),
       )
       await user.click(submit(form))
 
@@ -1006,7 +1006,7 @@ describe('adding a product', () => {
       const { user, form } = await openForm()
       await user.upload(
         choose(form),
-        new File(['pixels'], 'photo.png', { type: 'image/png' }),
+        new File(['GIF8px'], 'photo.png', { type: 'image/png' }),
       )
 
       await user.click(within(form).getByRole('button', { name: 'Back to list' }))

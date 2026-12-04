@@ -3,8 +3,9 @@ import {
   CheckCircleIcon,
   SpinnerIcon,
 } from '../../../components/ui/icons.tsx'
+import { plainReason } from '../../../lib/errorDetail.ts'
 import { useProductSync } from '../hooks/useProductSync.ts'
-import { readableSyncError, syncFailureHint } from '../utils/sync.ts'
+import { syncFailureHint } from '../utils/sync.ts'
 
 interface ProductSyncStatusProps {
   /** The product's CRM id. */
@@ -27,7 +28,7 @@ export function ProductSyncStatus({ id, shop, initialStatus }: ProductSyncStatus
       <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span
           role="alert"
-          title={sync.failure ?? sync.status ?? undefined}
+          title={sync.failure ? plainReason(sync.failure) : (sync.status ?? undefined)}
           className="bg-danger-bg text-danger inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.75rem] font-semibold"
         >
           <AlertTriangleIcon width={14} height={14} />
@@ -45,10 +46,10 @@ export function ProductSyncStatus({ id, shop, initialStatus }: ProductSyncStatus
         {sync.failure && (
           // Why the store refused it, as the backend reports it (plain text).
           <span
-            title={sync.failure}
+            title={plainReason(sync.failure)}
             className="text-danger max-w-xl text-[0.75rem] leading-snug"
           >
-            {readableSyncError(sync.failure)}
+            {plainReason(sync.failure)}
             {syncFailureHint(sync.failure) && (
               <span className="block font-semibold">{syncFailureHint(sync.failure)}</span>
             )}

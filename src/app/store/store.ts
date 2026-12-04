@@ -1,6 +1,10 @@
-import { configureStore } from '@reduxjs/toolkit'
+import { combineReducers, configureStore, type UnknownAction } from '@reduxjs/toolkit'
 import { env } from '../../config/env.ts'
-import { setSessionActive, setUnauthorizedHandler } from '../../lib/api/client.ts'
+import {
+  endSessionRequests,
+  setSessionActive,
+  setUnauthorizedHandler,
+} from '../../lib/api/client.ts'
 import { setCsrfToken } from '../../lib/api/csrf.ts'
 import { queryClient } from '../queryClient.ts'
 import {
@@ -8,6 +12,7 @@ import {
   sessionEnded,
   SESSION_ACTIVITY_KEY,
   SESSION_STORAGE_KEY,
+  type Session,
 } from './authSlice.ts'
 import { customersReducer } from './customersSlice.ts'
 import { inventoryReducer } from './inventorySlice.ts'
@@ -46,6 +51,37 @@ function waitingMedia(products: ProductsState): ProductsState['pendingMedia'] {
   return merged ?? products.pendingMedia
 }
 
+const appReducer = combineReducers({
+  ui: uiReducer,
+  auth: authReducer,
+  products: productsReducer,
+  customers: customersReducer,
+  inventory: inventoryReducer,
+  orders: ordersReducer,
+  shop: shopReducer,
+})
+
+/**
+ * Leaving a session — signing out, a 401, a failed session check, becoming another user —
+ * empties every slice that holds that person's data, whichever action caused it.
+ */
+function rootReducer(
+  state: ReturnType<typeof appReducer> | undefined,
+  action: UnknownAction,
+) {
+  const next = appReducer(state, action)
+  const before = state?.auth.session
+  if (!before || next.auth.session?.user.id === before.user.id) return next
+  return appReducer({ auth: next.auth, ui: next.ui } as ReturnType<typeof appReducer>, {
+    type: 'session/left',
+  })
+}
+
+/** What is written to localStorage: only what the app needs to draw itself again. */
+function storedSession(session: Session): Session {
+  return { ...session, user: { ...session.user, phone: null, last_login_at: null } }
+}
+
 /**
  * Builds a fresh, fully-configured store (reducers + the localStorage
  * persistence subscription below). The app uses the single `store`
@@ -58,15 +94,7 @@ export function createAppStore() {
     // The extension can read the whole state — the signed-in user and customers included — so it
     // is only connected while developing.
     devTools: env.isDev,
-    reducer: {
-      ui: uiReducer,
-      auth: authReducer,
-      products: productsReducer,
-      customers: customersReducer,
-      inventory: inventoryReducer,
-      orders: ordersReducer,
-      shop: shopReducer,
-    },
+    reducer: rootReducer,
   })
 
   // Persist the `ui` slice to localStorage whenever it changes — the
@@ -121,10 +149,16 @@ export function createAppStore() {
       // Signing out (or an expired session) must not leave anything the last
       // user was allowed to see — activity logs, user lists — in memory for
       // the next one. (The Redux caches reset themselves on `sessionCleared`.)
-      if (!auth.session || otherUser) queryClient.clear()
+      if (!auth.session || otherUser) {
+        endSessionRequests()
+        queryClient.clear()
+      }
       try {
         if (auth.session) {
-          window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(auth.session))
+          window.localStorage.setItem(
+            SESSION_STORAGE_KEY,
+            JSON.stringify(storedSession(auth.session)),
+          )
           // A new sign-in starts the idle clock afresh (see useSessionGuard).
           if (signedIn) {
             window.localStorage.setItem(SESSION_ACTIVITY_KEY, String(Date.now()))

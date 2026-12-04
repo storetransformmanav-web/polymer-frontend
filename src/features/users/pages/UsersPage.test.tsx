@@ -732,6 +732,16 @@ describe('UsersPage', () => {
       await user.type(within_.getByLabelText('Email address'), 'ada@polymer.co')
       await user.click(within_.getAllByRole('button', { name: 'Create user' })[0])
 
+      // An administrator is confirmed first: nothing is sent until "Yes, create".
+      const question = screen.getByRole('alertdialog', {
+        name: 'Create an administrator?',
+      })
+      expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+      await user.click(within(question).getByRole('button', { name: 'Cancel' }))
+      expect(create).not.toHaveBeenCalled()
+      await user.click(within_.getAllByRole('button', { name: 'Create user' })[0])
+      await user.click(screen.getByRole('button', { name: 'Yes, create' }))
+
       await waitFor(() =>
         expect(create).toHaveBeenCalledWith({
           first_name: 'Ada',

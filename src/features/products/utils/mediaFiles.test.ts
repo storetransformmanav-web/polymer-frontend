@@ -132,3 +132,11 @@ describe('helpers', () => {
     expect(FILE_ACCEPT.split(',')).toContain('.usdz')
   })
 })
+
+describe('a file that is not what its name says', () => {
+  it('is refused by the browser type', () => {
+    expect(checkFile({ name: 'photo.png', size: 10, type: 'text/html' })).toHaveProperty(
+      'problem',
+    )
+  })
+})

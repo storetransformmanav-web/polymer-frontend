@@ -1,3 +1,5 @@
+export { readableSyncError } from '../../../lib/errorDetail.ts'
+
 /** How a push to the store is going. */
 export type SyncState = 'syncing' | 'synced' | 'failed'
 
@@ -11,17 +13,6 @@ export function classifySync(status: string | null | undefined): SyncState {
   if (/fail|error/.test(value)) return 'failed'
   if (/success|synced|done|complete|^ok$/.test(value)) return 'synced'
   return 'syncing'
-}
-
-/**
- * The backend passes the store's error on as a dump (`[{'message': '…', 'locations': …}]`).
- * This pulls out the first human-readable message, or returns the text as it came.
- */
-export function readableSyncError(raw: string): string {
-  const single = /'message':\s*'((?:[^'\\]|\\.)*)'/.exec(raw)
-  const double = /"message":\s*"((?:[^"\\]|\\.)*)"/.exec(raw)
-  const match = single ?? double
-  return match ? match[1].replace(/\\(['"])/g, '$1') : raw
 }
 
 /**

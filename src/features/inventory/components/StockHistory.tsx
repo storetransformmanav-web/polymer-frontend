@@ -1,3 +1,4 @@
+import { plainReason } from '../../../lib/errorDetail.ts'
 import { useState } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { AlertTriangleIcon, HistoryIcon } from '../../../components/ui/icons.tsx'
@@ -209,7 +210,9 @@ export function StockHistory({
                           </span>
                         </td>
                         <td className={`${TD} text-center`}>
-                          <span title={entry.error ?? undefined}>
+                          <span
+                            title={entry.error ? plainReason(entry.error) : undefined}
+                          >
                             <Badge tone={syncTone(entry.status)}>
                               {syncLabel(entry.status)}
                             </Badge>

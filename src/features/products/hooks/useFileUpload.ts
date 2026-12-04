@@ -6,6 +6,7 @@ import {
   type ProductMediaInput,
 } from '../../../lib/api/endpoints.ts'
 import { sendFileToTarget } from '../../../lib/api/upload.ts'
+import { assertFileContent } from '../../../lib/fileSignature.ts'
 import { forUpload, mimeOf, type PickedFile } from '../utils/mediaFiles.ts'
 
 export interface FileUploadState {
@@ -34,6 +35,8 @@ export async function uploadFileToProduct(
   file: File,
   type: MediaType,
 ): Promise<string> {
+  // Before anything is asked of the backend: the file must be what its name says it is.
+  await assertFileContent(file)
   const toSend = forUpload(file)
   const target = await api.products.uploadTarget(
     productId,

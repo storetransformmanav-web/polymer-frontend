@@ -1,3 +1,4 @@
+import { schemaDetail } from '../errorDetail.ts'
 import { z } from 'zod'
 import { ApiError } from './ApiError.ts'
 import { toNumber } from './invoices.ts'
@@ -153,9 +154,7 @@ export type SageOrderListResponse = z.output<typeof listResponseSchema>
 export function readSageOrderList(data: unknown): SageOrderListResponse {
   const result = listResponseSchema.safeParse(data)
   if (result.success) return result.data
-  const issue = result.error.issues[0]
-  const where =
-    issue && issue.path.length > 0 ? ` (${issue.path.join('.')}: ${issue.message})` : ''
+  const where = schemaDetail(result.error.issues[0])
   throw new ApiError(`The Sage orders answer was not in the expected form${where}.`)
 }
 
@@ -341,8 +340,6 @@ export type SageOrderInvoice = SageOrderDetail['invoices'][number]
 export function readSageOrderDetail(data: unknown): SageOrderDetail {
   const result = detailResponseSchema.safeParse(data)
   if (result.success) return result.data.order
-  const issue = result.error.issues[0]
-  const where =
-    issue && issue.path.length > 0 ? ` (${issue.path.join('.')}: ${issue.message})` : ''
+  const where = schemaDetail(result.error.issues[0])
   throw new ApiError(`The Sage order answer was not in the expected form${where}.`)
 }

@@ -2,7 +2,8 @@ import { useMutation, useQueries } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
 import { useShops } from '../../../hooks/useShops.ts'
-import { toUserMessage } from '../../../lib/api/ApiError.ts'
+import { plainReason } from '../../../lib/errorDetail.ts'
+import { isRefusal, toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api, type SyncRun } from '../../../lib/api/endpoints.ts'
 import { useRefreshCustomerList } from './useRefreshCustomerList.ts'
 import { SYNC_LIST_REFRESH_MS } from '../../../lib/polling.ts'
@@ -88,7 +89,11 @@ export function useCustomersSync() {
       queryKey: ['sync-status', 'customers', shop, startedAt] as const,
       queryFn: () => api.sync.status({ entity: 'customers', limit: 3, shop }),
       staleTime: 0,
-      refetchInterval: (query: { state: { data: SyncRun[] | undefined } }) => {
+      refetchInterval: (query: {
+        state: { data: SyncRun[] | undefined; error: unknown }
+      }) => {
+        // Refused (signed out, no permission, rate limit): stop asking.
+        if (isRefusal(query.state.error)) return false
         const run = runSince(query.state.data, startedAt)
         const age = Date.now() - startedAt
         if (!run) return age < WAIT_FOR_RUN_MS ? POLL_MS : false
@@ -109,16 +114,20 @@ export function useCustomersSync() {
   }, [tracked])
 
   const runs = queries.map((query) => runSince(query.data, startedAt))
+  const refusal = queries.map((query) => query.error).find(isRefusal)
   const waiting =
-    tracked !== null && runs.some((run) => !run) && waitedOutFor !== tracked.startedAt
-  const running = waiting || runs.some((run) => run && !isFinished(run))
+    !refusal &&
+    tracked !== null &&
+    runs.some((run) => !run) &&
+    waitedOutFor !== tracked.startedAt
+  const running = !refusal && (waiting || runs.some((run) => run && !isFinished(run)))
   const failedRun = runs.find((run) => run && isFailed(run))
 
   const phase: CustomersSyncPhase = !tracked
     ? 'idle'
     : running
       ? 'running'
-      : failedRun
+      : failedRun || refusal
         ? 'failed'
         : 'done'
   // Counts as read from the runs (not known until a run shows up).
@@ -147,11 +156,13 @@ export function useCustomersSync() {
 
   // The run ended: refresh what is on screen (once), then stop showing the result after a while.
   const refreshedFor = useRef<number | null>(null)
+  const refused = Boolean(refusal)
   useEffect(() => {
     if (!tracked || (phase !== 'done' && phase !== 'failed')) return undefined
     if (refreshedFor.current !== tracked.startedAt) {
       refreshedFor.current = tracked.startedAt
-      refreshList()
+      // After a refusal nothing else is asked for.
+      if (!refused) refreshList()
     }
     const timer = window.setTimeout(() => {
       setTracked(null)
@@ -159,7 +170,7 @@ export function useCustomersSync() {
       setStartError(null)
     }, SHOW_RESULT_MS)
     return () => window.clearTimeout(timer)
-  }, [phase, tracked, refreshList])
+  }, [phase, tracked, refused, refreshList])
 
   // A start that failed outright (nothing started) clears itself after a while too.
   useEffect(() => {
@@ -180,7 +191,11 @@ export function useCustomersSync() {
     saved: sawRun ? saved : null,
     error:
       startError ??
-      (phase === 'failed' ? (failedRun?.error ?? 'The sync failed.') : null),
+      (phase === 'failed'
+        ? refusal
+          ? toUserMessage(refusal)
+          : plainReason(failedRun?.error ?? 'The sync failed.')
+        : null),
     isStarting: start.isPending,
     /** `days` = the last days to bring in, or `null` for every customer. */
     start: (days: number | null) =>

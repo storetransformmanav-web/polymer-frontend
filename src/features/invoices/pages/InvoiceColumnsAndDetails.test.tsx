@@ -331,10 +331,7 @@ describe('a customer and an invoice open as pages of their own', () => {
 
   it('shows a message and Try again when the invoice cannot be loaded', async () => {
     const user = userEvent.setup()
-    // The hook asks once more after a failure, so it has to fail twice.
-    getDetail
-      .mockRejectedValueOnce(new ApiError('The server is down', { status: 500 }))
-      .mockRejectedValueOnce(new ApiError('The server is down', { status: 500 }))
+    getDetail.mockRejectedValueOnce(new ApiError('The server is down', { status: 500 }))
     renderPage('/sage/invoices/SI-1?kind=invoice')
 
     expect(

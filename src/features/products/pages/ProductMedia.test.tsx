@@ -255,7 +255,7 @@ describe('adding and deleting media', () => {
     const choose = (dialog: HTMLElement) =>
       within(dialog).getByLabelText('Choose files from your computer')
     const photo = (name = 'photo.png') =>
-      new File(['pixels'], name, { type: 'image/png' })
+      new File(['GIF8px'], name, { type: 'image/png' })
 
     it('offers files from the computer only — there is no web address option', async () => {
       const { dialog } = await openDialog()
@@ -872,7 +872,7 @@ describe('files the store has not finished processing', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add media' })
     await user.upload(
       within(dialog).getByLabelText('Choose files from your computer'),
-      new File(['pixels'], 'photo.png', { type: 'image/png' }),
+      new File(['GIF8px'], 'photo.png', { type: 'image/png' }),
     )
     await user.click(within(dialog).getByRole('button', { name: 'Add to product' }))
     await screen.findByLabelText('photo.png: Syncing with the store')

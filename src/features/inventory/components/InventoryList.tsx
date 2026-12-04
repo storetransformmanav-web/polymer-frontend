@@ -93,8 +93,8 @@ interface InventoryListProps {
  * hand opens the quick-edit box (Set to / Adjust by), and the only row action is **View** (there is no
  * Edit stock button). A **chevron opens the row** to the variant's stock **location by location** —
  * every quantity at each location and a total, **read-only** (nothing to edit there; the pencils and a
- * variant's own page change stock). A variant Shopify does not track says "Not tracked" and has no
- * pencils. Handles the loading skeleton, error and empty states itself.
+ * variant's own page change stock). A variant Shopify does not track shows its numbers like any other, with
+ * no pencils. Handles the loading skeleton, error and empty states itself.
  */
 export function InventoryList({
   items,
@@ -187,24 +187,18 @@ export function InventoryList({
                         <span className="text-text-muted text-[0.78rem]">{name}</span>
                       )}
                       <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.82rem]">
-                        {item.tracked === false ? (
-                          <Badge tone="neutral">Not tracked</Badge>
-                        ) : (
-                          <>
-                            <span>
-                              <span className="text-text-muted">Available </span>
-                              <Figure
-                                value={item.totals.available}
-                                stock
-                                threshold={threshold}
-                              />
-                            </span>
-                            <span>
-                              <span className="text-text-muted">On hand </span>
-                              <Figure value={item.totals.on_hand} threshold={threshold} />
-                            </span>
-                          </>
-                        )}
+                        <span>
+                          <span className="text-text-muted">Available </span>
+                          <Figure
+                            value={item.totals.available}
+                            stock
+                            threshold={threshold}
+                          />
+                        </span>
+                        <span>
+                          <span className="text-text-muted">On hand </span>
+                          <Figure value={item.totals.on_hand} threshold={threshold} />
+                        </span>
                         <Badge tone={statusTone(item.status)}>
                           {statusLabel(item.status)}
                         </Badge>
@@ -333,42 +327,31 @@ export function InventoryList({
                           {statusLabel(item.status)}
                         </Badge>
                       </td>
-                      {editable ? (
-                        <>
-                          <td className={`${TD} text-right`}>
-                            <span className="inline-flex items-center justify-end gap-1.5">
-                              <Figure
-                                value={item.totals.available}
-                                stock
-                                threshold={threshold}
-                              />
-                              <StockQuickEdit item={item} name="available" />
-                            </span>
-                          </td>
-                          <td className={`${TD} text-right`}>
-                            <span className="inline-flex items-center justify-end gap-1.5">
-                              <Figure value={item.totals.on_hand} threshold={threshold} />
-                              <StockQuickEdit item={item} name="on_hand" />
-                            </span>
-                          </td>
-                          <td className={`${TD} text-right`}>
-                            <Figure value={item.totals.committed} threshold={threshold} />
-                          </td>
-                          <td className={`${TD} text-right`}>
-                            <Figure value={item.totals.incoming} threshold={threshold} />
-                          </td>
-                          <td className={`${TD} text-right`}>
-                            <Figure
-                              value={item.totals.unavailable}
-                              threshold={threshold}
-                            />
-                          </td>
-                        </>
-                      ) : (
-                        <td colSpan={5} className={`${TD} text-center`}>
-                          <Badge tone="neutral">Not tracked</Badge>
-                        </td>
-                      )}
+                      <td className={`${TD} text-right`}>
+                        <span className="inline-flex items-center justify-end gap-1.5">
+                          <Figure
+                            value={item.totals.available}
+                            stock
+                            threshold={threshold}
+                          />
+                          {editable && <StockQuickEdit item={item} name="available" />}
+                        </span>
+                      </td>
+                      <td className={`${TD} text-right`}>
+                        <span className="inline-flex items-center justify-end gap-1.5">
+                          <Figure value={item.totals.on_hand} threshold={threshold} />
+                          {editable && <StockQuickEdit item={item} name="on_hand" />}
+                        </span>
+                      </td>
+                      <td className={`${TD} text-right`}>
+                        <Figure value={item.totals.committed} threshold={threshold} />
+                      </td>
+                      <td className={`${TD} text-right`}>
+                        <Figure value={item.totals.incoming} threshold={threshold} />
+                      </td>
+                      <td className={`${TD} text-right`}>
+                        <Figure value={item.totals.unavailable} threshold={threshold} />
+                      </td>
                       <td className={`${TD} text-center`}>
                         <span className={ROW_ACTIONS}>
                           <button

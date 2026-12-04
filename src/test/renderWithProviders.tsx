@@ -7,6 +7,8 @@ import { createAppStore } from '../app/store/store.ts'
 
 interface RenderWithProvidersOptions {
   route?: string
+  /** A store prepared by the test; else a fresh one. */
+  store?: ReturnType<typeof createAppStore>
 }
 
 /**
@@ -17,9 +19,8 @@ interface RenderWithProvidersOptions {
  */
 export function renderWithProviders(
   ui: ReactElement,
-  { route = '/' }: RenderWithProvidersOptions = {},
+  { route = '/', store = createAppStore() }: RenderWithProvidersOptions = {},
 ) {
-  const store = createAppStore()
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })

@@ -1,3 +1,4 @@
+import { schemaDetail } from '../errorDetail.ts'
 import { z } from 'zod'
 import { ApiError } from './ApiError.ts'
 import { apiClient, refreshCsrfSession } from './client.ts'
@@ -422,6 +423,11 @@ function withPinFlag<T extends { user: z.infer<typeof authUserSchema> }>(
  * Both sign-in calls send `remember_me`, from the login page's "Remember me" checkbox:
  * `true` = the backend issues a 30-day token, `false` (its default) = a 1-day one.
  */
+
+/** `POST /auth/logout-all`: only the message is used, and the answer may have none. */
+const logoutAllAnswerSchema = z
+  .object({ message: z.string().catch('') })
+  .catch({ message: '' })
 
 const otpRequestResponseSchema = z.object({
   message: z.string(),
@@ -4362,10 +4368,8 @@ export type MeResponse = z.infer<typeof meResponseSchema>
 function readAnswer<T>(schema: z.ZodType<T>, data: unknown, what: string): T {
   const parsed = schema.safeParse(data)
   if (parsed.success) return parsed.data
-  const issue = parsed.error.issues[0]
-  const where = issue?.path.join('.') ?? ''
   throw new ApiError(
-    `The ${what} answer was not in the expected form${where ? ` (${where}: ${issue?.message})` : ''}.`,
+    `The ${what} answer was not in the expected form${schemaDetail(parsed.error.issues[0])}.`,
   )
 }
 
@@ -5897,13 +5901,10 @@ export const api = {
      * the login page afterwards. Returns the backend's message, if it sends one.
      */
     async logoutAll(keepThisDevice: boolean): Promise<{ message: string }> {
-      const data = await apiClient.post<{ message?: unknown } | undefined>(
-        ENDPOINTS.auth.logoutAll,
-        undefined,
-        { params: keepThisDevice ? { keep_this_device: true } : undefined },
-      )
-      const message = data && typeof data.message === 'string' ? data.message : ''
-      return { message }
+      const data = await apiClient.post<unknown>(ENDPOINTS.auth.logoutAll, undefined, {
+        params: keepThisDevice ? { keep_this_device: true } : undefined,
+      })
+      return logoutAllAnswerSchema.parse(data)
     },
 
     /**
