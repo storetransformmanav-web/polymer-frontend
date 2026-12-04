@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { RichTextEditor } from '../../../../components/ui/RichTextEditor.tsx'
 import { LIMITS } from '../../utils/editDraft.ts'
 import { CheckField, EditField, FIELD_INPUT } from '../edit/fields.tsx'
@@ -32,6 +33,7 @@ export function CreateBasicsCard({
         counter={{ value: draft.title.trim().length, max: LIMITS.title }}
       >
         <input
+          maxLength={MAX_TEXT}
           id="create-title"
           autoComplete="off"
           autoFocus
@@ -78,6 +80,7 @@ export function CreateBasicsCard({
         error={errors.category || errors.categoryGid}
       >
         <input
+          maxLength={MAX_TEXT}
           id="create-category"
           autoComplete="off"
           spellCheck={false}

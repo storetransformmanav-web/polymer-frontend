@@ -5152,7 +5152,9 @@ export const api = {
 
     /** Page 3, "Adjust by": adds or removes an amount. Never retried automatically. */
     async adjust(ref: string, body: StockAdjustBody): Promise<StockWriteResult> {
-      const data = await apiClient.post(ENDPOINTS.inventory.adjust(ref), body)
+      const data = await apiClient.post(ENDPOINTS.inventory.adjust(ref), body, {
+        refuseDuplicate: true,
+      })
       return readStockWrite(data)
     },
 

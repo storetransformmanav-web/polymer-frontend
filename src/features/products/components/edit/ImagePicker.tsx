@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useEffect, useRef, useState } from 'react'
 import { UploadIcon } from '../../../../components/ui/icons.tsx'
 import { toUserMessage } from '../../../../lib/api/ApiError.ts'
@@ -265,6 +266,7 @@ export function ImagePicker({
           }
         >
           <input
+            maxLength={MAX_TEXT}
             id={`${idPrefix}-image-url`}
             type="url"
             inputMode="url"

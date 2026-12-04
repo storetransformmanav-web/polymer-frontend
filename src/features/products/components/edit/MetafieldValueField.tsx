@@ -1,3 +1,4 @@
+import { MAX_LONG_TEXT } from '../../../../lib/inputLimits.ts'
 import { useState } from 'react'
 import { PlusIcon, XIcon } from '../../../../components/ui/icons.tsx'
 import { Switch } from '../../../../components/ui/Switch.tsx'
@@ -159,6 +160,7 @@ function ListInput({ id, type, value, invalid, onChange }: InputProps) {
   if (!items) {
     return (
       <textarea
+        maxLength={MAX_LONG_TEXT}
         id={id}
         rows={4}
         spellCheck={false}
@@ -266,6 +268,7 @@ export function MetafieldValueField({
       <EditField id={id} label="Value" error={shown}>
         {type.startsWith('list.') && !ENTRY_LISTS.includes(type) ? (
           <textarea
+            maxLength={MAX_LONG_TEXT}
             id={id}
             rows={4}
             spellCheck={false}

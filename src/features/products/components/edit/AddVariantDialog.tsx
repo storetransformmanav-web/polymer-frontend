@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useMemo, useState } from 'react'
 import { ConfirmCancelDialog } from '../../../../components/ui/ConfirmCancelDialog.tsx'
 import { Dialog } from '../../../../components/ui/Dialog.tsx'
@@ -356,6 +357,7 @@ export function AddVariantDialog({
             <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 min-[520px]:grid-cols-2">
               <EditField id={`${id}-sku`} label="SKU" optional error={at('sku')}>
                 <input
+                  maxLength={MAX_TEXT}
                   id={`${id}-sku`}
                   autoComplete="off"
                   value={created.sku}
@@ -371,6 +373,7 @@ export function AddVariantDialog({
                 error={at('barcode')}
               >
                 <input
+                  maxLength={MAX_TEXT}
                   id={`${id}-barcode`}
                   autoComplete="off"
                   value={created.barcode}
@@ -403,6 +406,7 @@ export function AddVariantDialog({
             <div className="grid max-w-sm grid-cols-[minmax(0,1fr)_6.5rem] items-end gap-2">
               <EditField id={`${id}-weight`} label="Weight" optional error={at('weight')}>
                 <input
+                  maxLength={MAX_TEXT}
                   id={`${id}-weight`}
                   inputMode="decimal"
                   autoComplete="off"

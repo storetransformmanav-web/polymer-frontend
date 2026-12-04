@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { PlusIcon, TrashIcon } from '../../../../components/ui/icons.tsx'
 import { SelectField } from '../../../../components/ui/SelectField.tsx'
 import type { ProductVariant } from '../../../../lib/api/endpoints.ts'
@@ -135,6 +136,7 @@ export function StockFields({
                           {`Stock location ${index + 1}`}
                         </label>
                         <input
+                          maxLength={MAX_TEXT}
                           id={`${prefix}-${row.key}-location`}
                           inputMode="numeric"
                           autoComplete="off"
@@ -167,6 +169,7 @@ export function StockFields({
                       {`Stock quantity ${index + 1}`}
                     </label>
                     <input
+                      maxLength={MAX_TEXT}
                       id={`${prefix}-${row.key}-quantity`}
                       inputMode="numeric"
                       autoComplete="off"

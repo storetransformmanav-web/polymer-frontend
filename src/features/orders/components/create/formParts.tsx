@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ImageIcon, SearchIcon, XIcon } from '../../../../components/ui/icons.tsx'
 import { safeUrl } from '../../../../lib/safeUrl.ts'
@@ -104,6 +105,7 @@ export function SearchDropdown({
         className="text-text-muted pointer-events-none absolute top-3 left-3"
       />
       <input
+        maxLength={MAX_TEXT}
         id={id}
         type="search"
         autoComplete="off"
@@ -213,7 +215,7 @@ export function TextInput({
   type = 'text',
   inputMode,
   autoComplete = 'off',
-  maxLength,
+  maxLength = MAX_TEXT,
 }: {
   id: string
   value: string
@@ -272,6 +274,7 @@ export function MoneyInput({
         </span>
       )}
       <input
+        maxLength={MAX_TEXT}
         id={id}
         inputMode="decimal"
         autoComplete="off"
@@ -357,6 +360,7 @@ export function ChipsInput({
   return (
     <div className="flex flex-col gap-2">
       <input
+        maxLength={MAX_TEXT}
         id={id}
         autoComplete="off"
         value={text}

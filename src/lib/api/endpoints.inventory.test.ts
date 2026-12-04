@@ -213,7 +213,9 @@ describe('api.inventory.set and adjust (page 3)', () => {
 
     const result = await api.inventory.adjust('v-1', body)
 
-    expect(post).toHaveBeenCalledWith('/inventory/v-1/adjust', body)
+    expect(post).toHaveBeenCalledWith('/inventory/v-1/adjust', body, {
+      refuseDuplicate: true,
+    })
     // A numeric id is read as text.
     expect(result.adjustments[0].id).toBe('7')
   })

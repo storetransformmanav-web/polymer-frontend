@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useMemo, useState } from 'react'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import {
@@ -272,6 +273,7 @@ function MetafieldField({
         />
       ) : (
         <input
+          maxLength={MAX_TEXT}
           id={id}
           type="text"
           value={draft.text}

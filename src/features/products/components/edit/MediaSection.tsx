@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { Badge } from '../../../../components/ui/Badge.tsx'
 import { ChevronDownIcon } from '../../../../components/ui/icons.tsx'
 import type { ImageDraft } from '../../utils/editDraft.ts'
@@ -56,6 +57,7 @@ export function MediaSection({ draft, errors, onChange }: SectionProps) {
               error={errors[`images.${index}.alt`]}
             >
               <input
+                maxLength={MAX_TEXT}
                 id={`edit-image-alt-${image.id}`}
                 autoComplete="off"
                 value={image.alt}

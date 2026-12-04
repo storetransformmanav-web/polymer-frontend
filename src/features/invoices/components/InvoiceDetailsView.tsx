@@ -1,3 +1,4 @@
+import { safeMailto } from '../../../lib/safeUrl.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CopyButton } from '../../../components/ui/CopyButton.tsx'
@@ -528,14 +529,16 @@ function Overview({
                 )}
               </Field>
               <Field label="Email">
-                {c.email ? (
+                {safeMailto(c.email) ? (
                   <a
-                    href={`mailto:${c.email}`}
+                    href={safeMailto(c.email) as string}
                     className="text-text hover:text-accent break-all no-underline hover:underline"
                   >
                     {c.email}
                   </a>
-                ) : null}
+                ) : (
+                  c.email
+                )}
               </Field>
               <Field label="Credit limit">
                 {c.creditLimit === null ? '' : money(c.creditLimit, currency)}

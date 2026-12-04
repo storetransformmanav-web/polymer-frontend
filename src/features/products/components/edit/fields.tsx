@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import type { ReactNode } from 'react'
 import type { ProductDetail } from '../../../../lib/api/endpoints.ts'
 import type { DraftErrors, ProductDraft } from '../../utils/editDraft.ts'
@@ -61,6 +62,7 @@ export function MoneyInput({
         </span>
       )}
       <input
+        maxLength={MAX_TEXT}
         id={id}
         inputMode="decimal"
         autoComplete="off"

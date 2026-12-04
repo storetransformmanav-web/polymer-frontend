@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useMemo, useState } from 'react'
 import { Badge } from '../../../../components/ui/Badge.tsx'
 import { ConfirmCancelDialog } from '../../../../components/ui/ConfirmCancelDialog.tsx'
@@ -263,6 +264,7 @@ export function VariantEditPage({
                 </EditField>
                 <EditField id={`${id}-taxcode`} label="Tax code" error={at('taxCode')}>
                   <input
+                    maxLength={MAX_TEXT}
                     id={`${id}-taxcode`}
                     autoComplete="off"
                     value={variant.taxCode}
@@ -288,6 +290,7 @@ export function VariantEditPage({
               <div className={GRID}>
                 <EditField id={`${id}-sku`} label="SKU" error={at('sku')}>
                   <input
+                    maxLength={MAX_TEXT}
                     id={`${id}-sku`}
                     autoComplete="off"
                     value={variant.sku}
@@ -298,6 +301,7 @@ export function VariantEditPage({
                 </EditField>
                 <EditField id={`${id}-barcode`} label="Barcode" error={at('barcode')}>
                   <input
+                    maxLength={MAX_TEXT}
                     id={`${id}-barcode`}
                     autoComplete="off"
                     value={variant.barcode}
@@ -319,6 +323,7 @@ export function VariantEditPage({
                   }
                 >
                   <input
+                    maxLength={MAX_TEXT}
                     id={`${id}-available`}
                     inputMode="numeric"
                     autoComplete="off"
@@ -367,6 +372,7 @@ export function VariantEditPage({
                   <div className="grid max-w-sm grid-cols-[minmax(0,1fr)_7rem] items-end gap-2">
                     <EditField id={`${id}-weight`} label="Weight" error={at('weight')}>
                       <input
+                        maxLength={MAX_TEXT}
                         id={`${id}-weight`}
                         inputMode="decimal"
                         autoComplete="off"
@@ -406,6 +412,7 @@ export function VariantEditPage({
                             <span className="sr-only">{name}</span>
                           </span>
                           <input
+                            maxLength={MAX_TEXT}
                             aria-label={name}
                             inputMode="decimal"
                             autoComplete="off"
@@ -467,6 +474,7 @@ export function VariantEditPage({
                     </div>
                     <EditField id={`${id}-hs`} label="HS code" error={at('hsCode')}>
                       <input
+                        maxLength={MAX_TEXT}
                         id={`${id}-hs`}
                         inputMode="numeric"
                         autoComplete="off"

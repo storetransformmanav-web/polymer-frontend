@@ -1,3 +1,4 @@
+import { safeMailto } from '../../../lib/safeUrl.ts'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CopyButton } from '../../../components/ui/CopyButton.tsx'
@@ -46,12 +47,8 @@ const copyable = (value: string, label: string) =>
     </span>
   ) : null
 
-/** A link to a mail program, only for something that is one plain address. */
-const mailHref = (email: string) =>
-  /^[^\s@<>]+@[^\s@<>]+$/.test(email) ? `mailto:${email}` : null
-
 function EmailLink({ email }: { email: string }) {
-  const href = mailHref(email)
+  const href = safeMailto(email)
   return href ? (
     <a href={href} className="text-accent break-all hover:underline">
       {email}

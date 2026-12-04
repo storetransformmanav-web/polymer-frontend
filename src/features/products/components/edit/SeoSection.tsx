@@ -1,3 +1,4 @@
+import { MAX_LONG_TEXT, MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { htmlToText } from '../../utils/format.ts'
 import { LIMITS } from '../../utils/editDraft.ts'
 import { EditField, FIELD_INPUT, FIELD_TEXTAREA, type SectionProps } from './fields.tsx'
@@ -19,6 +20,7 @@ export function SeoSection({ product, draft, errors, onChange }: SectionProps) {
         counter={{ value: draft.seoTitle.trim().length, max: LIMITS.seoTitle }}
       >
         <input
+          maxLength={MAX_TEXT}
           id="edit-seo-title"
           autoComplete="off"
           value={draft.seoTitle}
@@ -39,6 +41,7 @@ export function SeoSection({ product, draft, errors, onChange }: SectionProps) {
         }}
       >
         <textarea
+          maxLength={MAX_LONG_TEXT}
           id="edit-seo-description"
           rows={3}
           value={draft.seoDescription}

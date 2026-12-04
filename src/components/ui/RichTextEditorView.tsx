@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../lib/inputLimits.ts'
 import { Color, TextStyle } from '@tiptap/extension-text-style'
 import { Image } from '@tiptap/extension-image'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
@@ -235,6 +236,7 @@ function LinkControl({
             Link address
           </label>
           <input
+            maxLength={MAX_TEXT}
             id="rte-link-url"
             value={url}
             placeholder="https://…"
@@ -305,6 +307,7 @@ function ImageControl({ editor }: { editor: Editor }) {
             Image address
           </label>
           <input
+            maxLength={MAX_TEXT}
             id="rte-image-url"
             value={url}
             placeholder="https://…"
@@ -323,6 +326,7 @@ function ImageControl({ editor }: { editor: Editor }) {
             Alt text
           </label>
           <input
+            maxLength={MAX_TEXT}
             id="rte-image-alt"
             value={alt}
             autoComplete="off"
@@ -372,6 +376,7 @@ function VideoControl({ editor }: { editor: Editor }) {
             YouTube address
           </label>
           <input
+            maxLength={MAX_TEXT}
             id="rte-video-url"
             value={url}
             placeholder="https://www.youtube.com/watch?v=…"

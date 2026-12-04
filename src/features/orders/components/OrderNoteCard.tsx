@@ -1,3 +1,4 @@
+import { MAX_LONG_TEXT } from '../../../lib/inputLimits.ts'
 import { useState, type KeyboardEvent } from 'react'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
@@ -140,6 +141,7 @@ export function OrderNoteCard({ order, reference, shop }: OrderNoteCardProps) {
           {draft !== null ? (
             <div onKeyDown={onKeyDown} className="py-1.5">
               <textarea
+                maxLength={MAX_LONG_TEXT}
                 autoFocus
                 aria-label="Order note"
                 value={draft}

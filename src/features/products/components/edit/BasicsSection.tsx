@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { RichTextEditor } from '../../../../components/ui/RichTextEditor.tsx'
 import { SelectField, type SelectOption } from '../../../../components/ui/SelectField.tsx'
 import { PRODUCT_EDIT_STATUSES } from '../../../../lib/api/endpoints.ts'
@@ -20,6 +21,7 @@ export function TitleField({ draft, errors, onChange }: SectionProps) {
       counter={{ value: draft.title.trim().length, max: LIMITS.title }}
     >
       <input
+        maxLength={MAX_TEXT}
         id="edit-title"
         autoFocus
         autoComplete="off"
@@ -60,6 +62,7 @@ export function VendorField({ draft, errors, onChange }: SectionProps) {
   return (
     <EditField id="edit-vendor" label="Vendor" error={errors.vendor}>
       <input
+        maxLength={MAX_TEXT}
         id="edit-vendor"
         autoComplete="off"
         value={draft.vendor}
@@ -74,6 +77,7 @@ export function ProductTypeField({ draft, errors, onChange }: SectionProps) {
   return (
     <EditField id="edit-type" label="Product type" error={errors.productType}>
       <input
+        maxLength={MAX_TEXT}
         id="edit-type"
         autoComplete="off"
         value={draft.productType}
@@ -93,6 +97,7 @@ export function TemplateSuffixField({ draft, errors, onChange }: SectionProps) {
       error={errors.templateSuffix}
     >
       <input
+        maxLength={MAX_TEXT}
         id="edit-template"
         autoComplete="off"
         value={draft.templateSuffix}
@@ -115,6 +120,7 @@ export function HandleField({ product, draft, errors, onChange }: SectionProps) 
         hint="Part of the product's web address — changing it changes the link."
       >
         <input
+          maxLength={MAX_TEXT}
           id="edit-handle"
           autoComplete="off"
           spellCheck={false}
@@ -162,6 +168,7 @@ export function CategoryField({ draft, errors, onChange }: SectionProps) {
       hint="The category's name. Leave blank to keep the current category."
     >
       <input
+        maxLength={MAX_TEXT}
         id="edit-category"
         autoComplete="off"
         spellCheck={false}

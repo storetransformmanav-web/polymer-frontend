@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useState } from 'react'
 import { Switch } from '../../../../components/ui/Switch.tsx'
 import { SelectField } from '../../../../components/ui/SelectField.tsx'
@@ -161,6 +162,7 @@ export function CreatePriceCard(props: CreateSectionProps & { currency: string |
             counter={{ value: draft.taxCode.trim().length, max: CREATE_LIMITS.taxCode }}
           >
             <input
+              maxLength={MAX_TEXT}
               id="create-tax-code"
               autoComplete="off"
               value={draft.taxCode}
@@ -255,6 +257,7 @@ export function CreateInventoryCard(
                     Opening stock location ID
                   </label>
                   <input
+                    maxLength={MAX_TEXT}
                     id="create-location-id"
                     inputMode="numeric"
                     autoComplete="off"
@@ -275,6 +278,7 @@ export function CreateInventoryCard(
                     Opening stock
                   </label>
                   <input
+                    maxLength={MAX_TEXT}
                     id="create-stock"
                     inputMode="numeric"
                     autoComplete="off"

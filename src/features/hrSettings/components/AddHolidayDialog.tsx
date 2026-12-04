@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
@@ -109,6 +110,7 @@ export function AddHolidayDialog({
         <label className="text-text flex flex-col gap-1 text-[0.8rem] font-semibold">
           Holiday name
           <input
+            maxLength={MAX_TEXT}
             type="text"
             required
             value={name}

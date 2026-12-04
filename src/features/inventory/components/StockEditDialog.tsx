@@ -1,3 +1,4 @@
+import { MAX_LONG_TEXT, MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useState } from 'react'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
@@ -232,6 +233,7 @@ export function StockEditDialog({
             {mode === 'set' ? 'New quantity' : 'Amount to add or remove'}
           </label>
           <input
+            maxLength={MAX_TEXT}
             id="stock-number"
             inputMode={mode === 'set' ? 'numeric' : 'text'}
             autoComplete="off"
@@ -325,6 +327,7 @@ export function StockEditDialog({
             </span>
           </div>
           <textarea
+            maxLength={MAX_LONG_TEXT}
             id="stock-note"
             rows={2}
             value={note}

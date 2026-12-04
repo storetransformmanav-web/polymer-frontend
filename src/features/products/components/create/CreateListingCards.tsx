@@ -1,3 +1,4 @@
+import { MAX_LONG_TEXT, MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { MetafieldValueField } from '../edit/MetafieldValueField.tsx'
 import { PlusIcon, TrashIcon } from '../../../../components/ui/icons.tsx'
 import { SelectField } from '../../../../components/ui/SelectField.tsx'
@@ -52,6 +53,7 @@ export function CreateSeoCard({ draft, errors, update }: CreateSectionProps) {
         counter={{ value: draft.seoTitle.trim().length, max: LIMITS.seoTitle }}
       >
         <input
+          maxLength={MAX_TEXT}
           id="create-seo-title"
           autoComplete="off"
           value={draft.seoTitle}
@@ -71,6 +73,7 @@ export function CreateSeoCard({ draft, errors, update }: CreateSectionProps) {
         }}
       >
         <textarea
+          maxLength={MAX_LONG_TEXT}
           id="create-seo-description"
           rows={3}
           value={draft.seoDescription}
@@ -86,6 +89,7 @@ export function CreateSeoCard({ draft, errors, update }: CreateSectionProps) {
         hint="The last part of the product's web address, e.g. hippo-bag. Leave blank and the store makes one from the title."
       >
         <input
+          maxLength={MAX_TEXT}
           id="create-handle"
           autoComplete="off"
           spellCheck={false}
@@ -146,6 +150,7 @@ export function CreateMetafieldsCard({ draft, errors, update }: CreateSectionPro
                 hint="A group name for your metafields, e.g. custom."
               >
                 <input
+                  maxLength={MAX_TEXT}
                   id={`create-mf-ns-${field.key}`}
                   autoComplete="off"
                   value={field.namespace}
@@ -161,6 +166,7 @@ export function CreateMetafieldsCard({ draft, errors, update }: CreateSectionPro
                 hint="The name of this detail, e.g. material."
               >
                 <input
+                  maxLength={MAX_TEXT}
                   id={`create-mf-key-${field.key}`}
                   autoComplete="off"
                   value={field.metaKey}

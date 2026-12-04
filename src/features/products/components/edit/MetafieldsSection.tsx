@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { Badge } from '../../../../components/ui/Badge.tsx'
 import { ListSelect } from '../../../../components/ui/ListSelect.tsx'
 import { PlusIcon, TrashIcon, XIcon } from '../../../../components/ui/icons.tsx'
@@ -166,6 +167,7 @@ export function MetafieldsSection({ product, draft, errors, onChange }: SectionP
                     }}
                   >
                     <input
+                      maxLength={MAX_TEXT}
                       id={`${prefix}-namespace`}
                       autoComplete="off"
                       value={field.namespace}
@@ -187,6 +189,7 @@ export function MetafieldsSection({ product, draft, errors, onChange }: SectionP
                     }}
                   >
                     <input
+                      maxLength={MAX_TEXT}
                       id={`${prefix}-key`}
                       autoComplete="off"
                       value={field.metaKey}

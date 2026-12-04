@@ -12,6 +12,11 @@ import type { UploadTarget } from './endpoints.ts'
  * again by the user.
  */
 export async function sendFileToTarget(target: UploadTarget, file: File): Promise<void> {
+  if (!/^https:\/\//i.test(target.uploadUrl)) {
+    throw new ApiError('The upload address is not secure, so the file was not sent.', {
+      code: 'ERR_UPLOAD_ADDRESS',
+    })
+  }
   let response: Response
   try {
     if (target.parameters.length > 0 || target.method === 'POST') {

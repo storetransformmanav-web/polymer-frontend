@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import {
   memo,
   useCallback,
@@ -96,6 +97,7 @@ function SizeBox({
         {letter}
       </span>
       <input
+        maxLength={MAX_TEXT}
         id={id}
         aria-label={label}
         inputMode="decimal"
@@ -282,6 +284,7 @@ export function ShippingFields({
           <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2">
             {weight ? (
               <input
+                maxLength={MAX_TEXT}
                 id={`${idPrefix}-weight`}
                 inputMode="decimal"
                 autoComplete="off"
@@ -377,6 +380,7 @@ export function ShippingFields({
               error={problems.hsCode}
             >
               <input
+                maxLength={MAX_TEXT}
                 id={`${idPrefix}-hs-code`}
                 inputMode="numeric"
                 autoComplete="off"

@@ -80,7 +80,7 @@ export function formatBytes(bytes: number): string {
 
 /** The type of a file (by its extension), or why the store can't take it. */
 export function checkFile(
-  file: Pick<File, 'name' | 'size'>,
+  file: Pick<File, 'name' | 'size'> & { type?: string },
 ): { type: MediaType } | { problem: string } {
   const extension = extensionOf(file.name)
   const kind = KINDS.find((candidate) => candidate.extensions.includes(extension))
@@ -92,6 +92,14 @@ export function checkFile(
     }
   }
   if (file.size === 0) return { problem: 'The file is empty.' }
+  // The browser's own idea of the file must not contradict its name (a page renamed to .png).
+  const family =
+    kind.type === 'IMAGE' ? 'image/' : kind.type === 'VIDEO' ? 'video/' : null
+  if (family && file.type && !file.type.startsWith(family)) {
+    return {
+      problem: `The file's contents don't match its name: it is not a ${kind.label}.`,
+    }
+  }
   if (file.size > kind.maxBytes) {
     return {
       problem: `This ${kind.label} is ${formatBytes(file.size)}; the most is ${formatBytes(kind.maxBytes)}.`,

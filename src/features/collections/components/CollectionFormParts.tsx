@@ -1,3 +1,4 @@
+import { MAX_LONG_TEXT, MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { DETAIL_CARD } from '../../../components/ui/DetailSection.tsx'
 import {
@@ -162,6 +163,7 @@ export function TextField({
       </div>
       {multiline ? (
         <textarea
+          maxLength={MAX_LONG_TEXT}
           id={id}
           rows={3}
           value={value}
@@ -173,6 +175,7 @@ export function TextField({
         />
       ) : (
         <input
+          maxLength={MAX_TEXT}
           id={id}
           type="text"
           value={value}
@@ -341,6 +344,10 @@ export function ImageUploadField({
     if (!chosen) return
     if (!IMAGE_TYPES.includes(chosen.type)) {
       setProblem(`“${chosen.name}” is not a JPG, PNG, WebP or GIF picture.`)
+      return
+    }
+    if (chosen.size === 0) {
+      setProblem(`“${chosen.name}” is empty.`)
       return
     }
     if (chosen.size > IMAGE_MAX_BYTES) {
@@ -643,6 +650,7 @@ export function RulesEditor({
                   />
                 ) : (
                   <input
+                    maxLength={MAX_TEXT}
                     type={isNumber ? 'number' : 'text'}
                     step={column?.column === 'VARIANT_INVENTORY' ? 1 : 'any'}
                     inputMode={isNumber ? 'decimal' : undefined}

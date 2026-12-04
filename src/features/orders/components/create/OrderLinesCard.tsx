@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useState } from 'react'
 import {
   ChevronDownIcon,
@@ -273,6 +274,7 @@ function QuantityStepper({
           Quantity of {name}
         </label>
         <input
+          maxLength={MAX_TEXT}
           id={id}
           inputMode="numeric"
           autoComplete="off"

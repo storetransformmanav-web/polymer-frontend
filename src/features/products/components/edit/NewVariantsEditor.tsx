@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useState } from 'react'
 import { Badge } from '../../../../components/ui/Badge.tsx'
 import { useProductStockLocations } from '../../hooks/useProductStockLocations.ts'
@@ -136,6 +137,7 @@ export function NewVariantsEditor({ product, draft, errors, onChange }: SectionP
                         error={at('price')}
                       >
                         <input
+                          maxLength={MAX_TEXT}
                           id={`${prefix}-price`}
                           inputMode="decimal"
                           autoComplete="off"
@@ -155,6 +157,7 @@ export function NewVariantsEditor({ product, draft, errors, onChange }: SectionP
                         error={at('compareAtPrice')}
                       >
                         <input
+                          maxLength={MAX_TEXT}
                           id={`${prefix}-compare`}
                           inputMode="decimal"
                           autoComplete="off"
@@ -174,6 +177,7 @@ export function NewVariantsEditor({ product, draft, errors, onChange }: SectionP
                         error={at('sku')}
                       >
                         <input
+                          maxLength={MAX_TEXT}
                           id={`${prefix}-sku`}
                           autoComplete="off"
                           value={created.sku}
@@ -188,6 +192,7 @@ export function NewVariantsEditor({ product, draft, errors, onChange }: SectionP
                         error={at('barcode')}
                       >
                         <input
+                          maxLength={MAX_TEXT}
                           id={`${prefix}-barcode`}
                           autoComplete="off"
                           value={created.barcode}
@@ -204,6 +209,7 @@ export function NewVariantsEditor({ product, draft, errors, onChange }: SectionP
                         error={at('cost')}
                       >
                         <input
+                          maxLength={MAX_TEXT}
                           id={`${prefix}-cost`}
                           inputMode="decimal"
                           autoComplete="off"
@@ -222,6 +228,7 @@ export function NewVariantsEditor({ product, draft, errors, onChange }: SectionP
                           error={at('weight')}
                         >
                           <input
+                            maxLength={MAX_TEXT}
                             id={`${prefix}-weight`}
                             inputMode="decimal"
                             autoComplete="off"
@@ -269,6 +276,7 @@ export function NewVariantsEditor({ product, draft, errors, onChange }: SectionP
                           hint="A public https:// link to its picture."
                         >
                           <input
+                            maxLength={MAX_TEXT}
                             id={`${prefix}-image`}
                             inputMode="url"
                             autoComplete="off"

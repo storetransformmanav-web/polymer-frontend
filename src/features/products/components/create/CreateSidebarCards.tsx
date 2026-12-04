@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useAppSelector } from '../../../../app/store/hooks.ts'
@@ -584,6 +585,7 @@ export function CreateSidebarCard({
           hint="Optional. Leave blank to use your theme's standard product page."
         >
           <input
+            maxLength={MAX_TEXT}
             id="create-template"
             autoComplete="off"
             value={draft.templateSuffix}

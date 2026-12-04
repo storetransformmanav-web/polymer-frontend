@@ -1,3 +1,4 @@
+import { MAX_LONG_TEXT } from '../../../lib/inputLimits.ts'
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -507,6 +508,7 @@ function QuickEditPanel({
             </select>
           )}
           <textarea
+            maxLength={MAX_LONG_TEXT}
             aria-label="Note (optional)"
             rows={2}
             value={note}

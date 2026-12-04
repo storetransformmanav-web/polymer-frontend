@@ -242,15 +242,78 @@ async function request<T>(path: string, config?: AxiosRequestConfig): Promise<T>
   }
 }
 
+type RequestOptions = AxiosRequestConfig & {
+  /**
+   * For a change that could be meant twice (a stock adjustment): a second identical one sent
+   * while the first is in flight fails with a message instead of sharing the first's answer.
+   */
+  refuseDuplicate?: boolean
+}
+
+// Changes on their way to the server, by what they would do.
+const writesInFlight = new Map<string, Promise<unknown>>()
+
+/** A form's fields as comparable values. */
+function formParts(form: FormData): unknown[] {
+  return Array.from(form.entries(), ([name, value]) =>
+    typeof value === 'string'
+      ? [name, value]
+      : [name, value.name, value.size, value.type, value.lastModified],
+  )
+}
+
+/**
+ * What makes two changes "the same one": method, path, query and body (headers are left out, so a
+ * fresh `Idempotency-Key` does not let a double click through). A file in a form is compared by its
+ * name, size, type and date. Null for reads, for a bare file body and for requests the caller can
+ * cancel on their own.
+ */
+function writeKey(path: string, config: AxiosRequestConfig): string | null {
+  const method = (config.method ?? 'GET').toUpperCase()
+  if (method === 'GET' || config.signal) return null
+  const { data } = config
+  if (data instanceof Blob) return null
+  const body = data instanceof FormData ? formParts(data) : (data ?? null)
+  return JSON.stringify([method, path, config.params ?? null, body])
+}
+
+/**
+ * The one guard against duplicate submissions, behind every screen's own disabled button: while a
+ * change is in flight, an identical one is not sent again.
+ */
+function send<T>(
+  path: string,
+  { refuseDuplicate = false, ...config }: RequestOptions,
+): Promise<T> {
+  const key = writeKey(path, config)
+  if (key === null) return request<T>(path, config)
+
+  const running = writesInFlight.get(key)
+  if (running) {
+    if (!refuseDuplicate) return running as Promise<T>
+    return Promise.reject(
+      new ApiError(
+        'The same change is still being sent. Wait a moment, then try again.',
+        {
+          code: 'ERR_DUPLICATE_REQUEST',
+        },
+      ),
+    )
+  }
+  const sent = request<T>(path, config).finally(() => writesInFlight.delete(key))
+  writesInFlight.set(key, sent)
+  return sent
+}
+
 export const apiClient = {
-  get: <T>(path: string, config?: AxiosRequestConfig) =>
-    request<T>(path, { ...config, method: 'GET' }),
-  post: <T>(path: string, body?: unknown, config?: AxiosRequestConfig) =>
-    request<T>(path, { ...config, method: 'POST', data: body }),
-  put: <T>(path: string, body?: unknown, config?: AxiosRequestConfig) =>
-    request<T>(path, { ...config, method: 'PUT', data: body }),
-  patch: <T>(path: string, body?: unknown, config?: AxiosRequestConfig) =>
-    request<T>(path, { ...config, method: 'PATCH', data: body }),
-  delete: <T>(path: string, config?: AxiosRequestConfig) =>
-    request<T>(path, { ...config, method: 'DELETE' }),
+  get: <T>(path: string, config?: RequestOptions) =>
+    send<T>(path, { ...config, method: 'GET' }),
+  post: <T>(path: string, body?: unknown, config?: RequestOptions) =>
+    send<T>(path, { ...config, method: 'POST', data: body }),
+  put: <T>(path: string, body?: unknown, config?: RequestOptions) =>
+    send<T>(path, { ...config, method: 'PUT', data: body }),
+  patch: <T>(path: string, body?: unknown, config?: RequestOptions) =>
+    send<T>(path, { ...config, method: 'PATCH', data: body }),
+  delete: <T>(path: string, config?: RequestOptions) =>
+    send<T>(path, { ...config, method: 'DELETE' }),
 }

@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useAppSelector } from '../../../../app/store/hooks.ts'
@@ -218,6 +219,7 @@ export function TagsInput({
           </ul>
         )}
         <input
+          maxLength={MAX_TEXT}
           id={id}
           ref={box}
           aria-label={ariaLabel}

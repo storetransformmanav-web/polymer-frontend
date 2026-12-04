@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../../lib/inputLimits.ts'
 import { useState } from 'react'
 import { Switch } from '../../../../components/ui/Switch.tsx'
 import { SelectField, type SelectOption } from '../../../../components/ui/SelectField.tsx'
@@ -140,6 +141,7 @@ export function VariantPriceCard({
             counter={{ value: variant.taxCode.trim().length, max: LIMITS.taxCode }}
           >
             <input
+              maxLength={MAX_TEXT}
               id={`${prefix}-taxcode`}
               autoComplete="off"
               value={variant.taxCode}
@@ -226,6 +228,7 @@ export function VariantInventoryCard({
             counter={{ value: variant.sku.trim().length, max: LIMITS.sku }}
           >
             <input
+              maxLength={MAX_TEXT}
               id={`${prefix}-sku`}
               autoComplete="off"
               value={variant.sku}
@@ -241,6 +244,7 @@ export function VariantInventoryCard({
             error={at('barcode')}
           >
             <input
+              maxLength={MAX_TEXT}
               id={`${prefix}-barcode`}
               autoComplete="off"
               value={variant.barcode}
@@ -387,6 +391,7 @@ export function VariantImageCard({
             }
           >
             <input
+              maxLength={MAX_TEXT}
               id={`${prefix}-image-url`}
               type="url"
               inputMode="url"

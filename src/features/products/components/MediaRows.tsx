@@ -1,3 +1,4 @@
+import { MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useEffect, useState } from 'react'
 import { PlusIcon, TrashIcon } from '../../../components/ui/icons.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
@@ -149,6 +150,7 @@ export function MediaRows({
               error={errors[`${prefix}${index}.alt`]}
             >
               <input
+                maxLength={MAX_TEXT}
                 id={`${idPrefix}-alt-${row.key}`}
                 autoComplete="off"
                 value={row.alt}
