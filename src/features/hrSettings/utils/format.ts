@@ -1,4 +1,3 @@
-import type { HrSettings } from '../../../lib/api/endpoints.ts'
 import { formatDateTimeAmPm } from '../../../lib/format.ts'
 
 export const DASH = '—'
@@ -65,18 +64,3 @@ export function updatedLine(at: string | null | undefined, by: unknown): string 
   const who = typeof by === 'string' && by.trim() ? ` by ${by.trim()}` : ''
   return `Updated ${formatDateTimeAmPm(at)}${who}`
 }
-
-/** Everyone across the roles; null when a role has no count (a total is never guessed). */
-export function totalEmployees(roles: HrSettings['roles']): number | null {
-  if (!roles) return null
-  let total = 0
-  for (const role of roles) {
-    if (typeof role.employees !== 'number') return null
-    total += role.employees
-  }
-  return total
-}
-
-/** The daily flow as the answer words it, with "->" drawn as an arrow. */
-export const flowText = (flow: string | null | undefined) =>
-  flow?.replace(/->/g, '\u2192') || DASH

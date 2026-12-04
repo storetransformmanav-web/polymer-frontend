@@ -11,7 +11,7 @@ import { DeleteHolidayDialog } from './DeleteHolidayDialog.tsx'
 import { EditControls, SettingInput } from './EditControls.tsx'
 import { SaveSettingsDialog } from './SaveSettingsDialog.tsx'
 
-const TD = 'text-text px-3 py-1.5'
+const TD = 'text-text px-4 py-[7px]'
 
 /** One holiday: its name can be changed (the date is what the API knows it by) or it can be deleted. */
 export function HolidayRow({
@@ -58,11 +58,7 @@ export function HolidayRow({
   return (
     <tr className="border-border border-t">
       <td className={`${TD} font-bold whitespace-nowrap`}>{day}</td>
-      <td className={TD}>
-        <span className="bg-accent-tint inline-flex min-w-11 justify-center rounded-full px-2.5 py-1 text-[12px]">
-          {holiday.weekday?.slice(0, 3) || DASH}
-        </span>
-      </td>
+      <td className={TD}>{holiday.weekday || DASH}</td>
       <td className={TD}>
         {draft ? (
           // The box is as wide as its text: a hidden copy of the text sizes the column the box
