@@ -1,14 +1,17 @@
 import { toOrderParams, type OrderFilters } from '../../../app/store/ordersSlice.ts'
 import type { OrderExportParams, OrderListItem } from '../../../lib/api/endpoints.ts'
-import { csvExportFilename, type ExportFileFormat } from '../../../lib/csv.ts'
+import { csvExportFilename } from '../../../lib/csv.ts'
 
 /** Which orders an export covers. */
 export type OrderExportScope = 'page' | 'all' | 'matching'
 
+/** An Excel workbook made from the backend's CSV, or that CSV exactly as sent. */
+export type OrderExportFormat = 'xlsx' | 'plain'
+
 /** What the export dialog hands over. */
 export interface OrdersExportRequest {
   params: OrderExportParams
-  format: ExportFileFormat
+  format: OrderExportFormat
   /** What was exported, for the message ("25 orders", "all orders"). */
   summary: string
 }
@@ -38,10 +41,12 @@ export function buildOrderExportParams(
   return matching
 }
 
-/** `orders_export_all-stores_20261027-1240.csv`. */
+/** `orders_export_all-stores_20261027-1240.xlsx` (or `.csv`). */
 export function orderExportFilename(
   shop: string | undefined,
+  format: OrderExportFormat,
   now: Date = new Date(),
 ): string {
-  return csvExportFilename('orders', shop, now)
+  const name = csvExportFilename('orders', shop, now)
+  return format === 'xlsx' ? name.replace(/\.csv$/, '.xlsx') : name
 }

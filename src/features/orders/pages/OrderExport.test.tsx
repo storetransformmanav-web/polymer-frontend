@@ -99,8 +99,10 @@ describe('Exporting orders (GET /orders/export)', () => {
     )
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1))
     const [filename, blob] = download.mock.calls[0]
-    expect(filename).toMatch(/^orders_export_all-stores_\d{8}-\d{4}\.csv$/)
-    expect(blob.type).toBe('text/csv;charset=utf-8')
+    expect(filename).toMatch(/^orders_export_all-stores_\d{8}-\d{4}\.xlsx$/)
+    expect(blob.type).toBe(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(await screen.findByText(/Exported 2 orders to/)).toBeInTheDocument()
   })

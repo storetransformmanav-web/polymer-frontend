@@ -17,6 +17,8 @@ export interface UserUpdateChange {
 /** What a small pencil asks for: what changes, and the body that makes it happen. */
 export interface UserUpdateRequest {
   change: UserUpdateChange
+  /** The other changes saved in the same go (the profile's edit mode). */
+  more?: UserUpdateChange[]
   body: UserUpdateBody
   /** An extra line under the card, for a change with a side effect (a role without stores). */
   note?: string
@@ -101,19 +103,23 @@ export function UserUpdateDialog({
       <p className="text-text m-0 text-[0.95rem] font-semibold">
         Are you sure you want to update this?
       </p>
-      <div className="border-border-strong border-l-accent bg-accent-tint/40 flex min-w-0 flex-col gap-2 border border-l-4 p-3">
-        <p className="text-text-muted m-0 text-[0.7rem] leading-snug font-bold tracking-wide break-words uppercase">
-          {request.change.label}
-        </p>
-        <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[1rem]">
-          <span className="text-text-muted break-words line-through">
-            {request.change.from}
-          </span>
-          <span aria-hidden="true" className="text-accent font-bold">
-            →
-          </span>
-          <strong className="text-text break-words">{request.change.to}</strong>
-        </p>
+      <div className="border-border-strong border-l-accent bg-accent-tint/40 flex min-w-0 flex-col gap-3 border border-l-4 p-3">
+        {[request.change, ...(request.more ?? [])].map((change) => (
+          <div key={change.label} className="flex min-w-0 flex-col gap-1">
+            <p className="text-text-muted m-0 text-[0.7rem] leading-snug font-bold tracking-wide break-words uppercase">
+              {change.label}
+            </p>
+            <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[1rem]">
+              <span className="text-text-muted break-words line-through">
+                {change.from}
+              </span>
+              <span aria-hidden="true" className="text-accent font-bold">
+                →
+              </span>
+              <strong className="text-text break-words">{change.to}</strong>
+            </p>
+          </div>
+        ))}
       </div>
       {request.note && <p className="m-0 text-[0.8rem]">{request.note}</p>}
       {error && <FormMessage tone="error">{error}</FormMessage>}

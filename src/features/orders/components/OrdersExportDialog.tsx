@@ -4,9 +4,9 @@ import { UploadIcon, XIcon } from '../../../components/ui/icons.tsx'
 import { Modal } from '../../../components/ui/Modal.tsx'
 import { RadioChoice as Choice } from '../../../components/ui/RadioChoice.tsx'
 import type { OrderListItem } from '../../../lib/api/endpoints.ts'
-import type { ExportFileFormat } from '../../../lib/csv.ts'
 import {
   buildOrderExportParams,
+  type OrderExportFormat,
   type OrderExportScope,
   type OrdersExportRequest,
 } from '../utils/exportRequest.ts'
@@ -29,7 +29,7 @@ const GROUP_TITLE = 'text-[0.95rem] font-semibold'
 
 /**
  * The orders export dialog, laid out like the customers and products ones: which orders (this
- * page, all, or those matching the search and filters) and the kind of CSV. "Export orders"
+ * page, all, or those matching the search and filters) and the kind of file. "Export orders"
  * sends nothing itself — it hands the request to `OrdersExport`, which calls
  * `GET /orders/export`.
  */
@@ -46,7 +46,7 @@ export function OrdersExportDialog({
   const canMatch = total > 0
 
   const [scope, setScope] = useState<OrderExportScope>('page')
-  const [format, setFormat] = useState<ExportFileFormat>('excel')
+  const [format, setFormat] = useState<OrderExportFormat>('xlsx')
 
   const count = scope === 'page' ? items.length : scope === 'matching' ? total : null
   const canExport =
@@ -77,7 +77,7 @@ export function OrdersExportDialog({
         </div>
 
         <p className="text-text-muted text-[0.9rem] leading-relaxed">
-          This CSV file is in Shopify’s order format and can be opened in a spreadsheet.
+          The file has the columns of Shopify’s order format.
         </p>
 
         <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-none p-0">
@@ -120,17 +120,19 @@ export function OrdersExportDialog({
           <legend className={`${GROUP_TITLE} mb-1.5`}>Export as</legend>
           <Choice
             name={`${base}-format`}
-            value="excel"
-            checked={format === 'excel'}
-            onSelect={() => setFormat('excel')}
+            value="xlsx"
+            checked={format === 'xlsx'}
+            onSelect={() => setFormat('xlsx')}
+            hint="Readable columns, one line per row"
           >
-            CSV for Excel, Numbers, or other spreadsheet programs
+            Excel workbook (.xlsx) for Excel, WPS Office or Numbers
           </Choice>
           <Choice
             name={`${base}-format`}
             value="plain"
             checked={format === 'plain'}
             onSelect={() => setFormat('plain')}
+            hint="Exactly as sent; a CSV can’t keep column widths"
           >
             Plain CSV file
           </Choice>

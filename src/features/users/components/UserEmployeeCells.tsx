@@ -12,69 +12,11 @@ import {
 import type { UserCreateEmployee, UserDetail } from '../../../lib/api/endpoints.ts'
 import { formatDate } from '../../../lib/format.ts'
 import { useManagerOptions } from '../hooks/useManagerOptions.ts'
+import { readEmployee, type EmployeeField } from '../utils/profileDraft.ts'
 import { buildUserEmployeeBody, validateMinutes } from '../utils/userEdit.ts'
 import type { AskUserUpdate } from './UserEditCells.tsx'
 
-/** The employee details that are one line of text (or a date, a time or a number of minutes). */
-export type EmployeeField =
-  | 'position'
-  | 'department'
-  | 'joining_date'
-  | 'leaving_date'
-  | 'date_of_birth'
-  | 'shift_start'
-  | 'late_grace_minutes'
-  | 'address_line1'
-  | 'address_line2'
-  | 'city'
-  | 'postcode'
-  | 'tax_code'
-  | 'ni_number'
-  | 'ni_category'
-  | 'emergency_name'
-  | 'emergency_phone'
-
 type Kind = 'text' | 'date' | 'time' | 'number'
-
-/** What the details answer holds for one of those fields ('' when it has nothing). */
-function readEmployee(user: UserDetail, field: EmployeeField): string {
-  const e = user.employee
-  const text = (value: string | null | undefined) => (value ?? '').trim()
-  switch (field) {
-    case 'position':
-      return text(e?.position)
-    case 'department':
-      return text(e?.department)
-    case 'joining_date':
-      return text(e?.joining_date).slice(0, 10)
-    case 'leaving_date':
-      return text(e?.leaving_date).slice(0, 10)
-    case 'date_of_birth':
-      return text(e?.date_of_birth).slice(0, 10)
-    case 'shift_start':
-      return text(e?.shift_start)
-    case 'late_grace_minutes':
-      return e?.late_grace_minutes == null ? '' : String(e.late_grace_minutes)
-    case 'address_line1':
-      return text(e?.address?.line1)
-    case 'address_line2':
-      return text(e?.address?.line2)
-    case 'city':
-      return text(e?.address?.city)
-    case 'postcode':
-      return text(e?.address?.postcode)
-    case 'tax_code':
-      return text(e?.tax_code)
-    case 'ni_number':
-      return text(e?.ni_number)
-    case 'ni_category':
-      return text(e?.ni_category)
-    case 'emergency_name':
-      return text(e?.emergency_contact?.name)
-    case 'emergency_phone':
-      return text(e?.emergency_contact?.phone)
-  }
-}
 
 const show = (value: string, kind: Kind) =>
   value === '' ? '—' : kind === 'date' ? formatDate(value) : value

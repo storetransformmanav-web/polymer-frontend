@@ -20,9 +20,16 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { Switch } from '../../../components/ui/Switch.tsx'
 import type { UserDetail } from '../../../lib/api/endpoints.ts'
-import { formatDateTime } from '../../../lib/format.ts'
+import { formatDate, formatDateTime } from '../../../lib/format.ts'
 import { areaLabel } from '../utils/format.ts'
+import {
+  DATE_FIELDS,
+  readEmployee,
+  type EmployeeField,
+  type ProfileField,
+} from '../utils/profileDraft.ts'
 import { buildUserEmployeeBody, buildUserUpdateBody } from '../utils/userEdit.ts'
+import { UserProfileInput, type ProfileEditor } from './UserProfileInput.tsx'
 import { UserTextCell, type AskUserUpdate } from './UserEditCells.tsx'
 import { UserEmployeeCell, UserManagerCell, UserPinCell } from './UserEmployeeCells.tsx'
 import { UserStoreAccess } from './UserStoreAccess.tsx'
@@ -41,7 +48,19 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-type EmployeeFieldName = Parameters<typeof UserEmployeeCell>[0]['field']
+/** Changed often enough to keep a pencil of their own outside the edit mode. */
+const QUICK_FIELDS: ReadonlySet<EmployeeField> = new Set<EmployeeField>([
+  'position',
+  'department',
+  'shift_start',
+])
+
+/** A saved value with no pencil: it is changed in the edit mode. */
+function Saved({ value }: { value: string }) {
+  return (
+    <span className={`break-all ${value ? '' : 'text-text-muted'}`}>{value || '—'}</span>
+  )
+}
 
 // --- Overview -----------------------------------------------------------------
 
@@ -49,21 +68,43 @@ interface OverviewProps {
   user: UserDetail | null
   /** Asks "Are you sure?" for a change made with a small pencil. */
   onAsk: AskUserUpdate
+  /** Set while the whole profile is being edited: every field is then a box. */
+  editor?: ProfileEditor
 }
 
 /**
- * The account, employment, personal details, address and emergency contact — every value with a
- * small pencil. The role, last login, "user since" and employee code are in the header.
+ * The account, employment, personal details, address and emergency contact. To read, only the
+ * often-changed values (phone, position, department, manager, shift start) have a small pencil;
+ * with `editor` every value is a box, saved together. The role, status, last login, "user since"
+ * and employee code are in the header.
  */
-export function UserOverviewPanel({ user, onAsk }: OverviewProps) {
+export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
   if (!user) return <DetailSkeleton />
+  const box = (field: ProfileField) =>
+    editor && <UserProfileInput field={field} editor={editor} />
   const cell = (
-    field: EmployeeFieldName,
+    field: EmployeeField,
     label: string,
     kind?: 'text' | 'date' | 'time' | 'number',
-  ) => (
-    <UserEmployeeCell user={user} field={field} label={label} kind={kind} onAsk={onAsk} />
-  )
+  ) => {
+    if (editor) return box(field)
+    if (QUICK_FIELDS.has(field)) {
+      return (
+        <UserEmployeeCell
+          user={user}
+          field={field}
+          label={label}
+          kind={kind}
+          onAsk={onAsk}
+        />
+      )
+    }
+    const value = readEmployee(user, field)
+    return <Saved value={value && DATE_FIELDS.has(field) ? formatDate(value) : value} />
+  }
+  // A card with a problem in it is opened.
+  const broken = (...fields: ProfileField[]) =>
+    fields.some((field) => editor?.errors[field])
 
   return (
     // Three columns from `lg` (two from `md`, one on a phone). Cards are as tall as their
@@ -73,24 +114,29 @@ export function UserOverviewPanel({ user, onAsk }: OverviewProps) {
     // (the first two columns) and Emergency contact (the third) share one top edge.
     <div className="grid items-start gap-3 md:grid-cols-2 lg:grid-cols-3">
       <div className="flex min-w-0 flex-col md:self-stretch [&>section]:grow [&>section[data-state=closed]]:grow-0">
-        <DetailSection title="Profile & Account" icon={UsersIcon} compact>
+        <DetailSection
+          title="Profile & Account"
+          icon={UsersIcon}
+          compact
+          forceOpen={broken('firstName', 'email')}
+        >
           <dl className="m-0">
             <Row label="First name">
-              <UserTextCell user={user} field="firstName" onAsk={onAsk} />
+              {box('firstName') ?? <Saved value={user.first_name} />}
             </Row>
             <Row label="Last name">
-              <UserTextCell user={user} field="lastName" onAsk={onAsk} />
+              {box('lastName') ?? <Saved value={user.last_name} />}
             </Row>
             <Row label="Email">
-              <UserTextCell
-                user={user}
-                field="email"
-                onAsk={onAsk}
-                after={<CopyButton value={user.email} label="Copy email" />}
-              />
+              {box('email') ?? (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Saved value={user.email} />
+                  <CopyButton value={user.email} label="Copy email" />
+                </span>
+              )}
             </Row>
             <Row label="Phone">
-              <UserTextCell user={user} field="phone" onAsk={onAsk} />
+              {box('phone') ?? <UserTextCell user={user} field="phone" onAsk={onAsk} />}
             </Row>
             <Row label="Sign-in">
               {user.google_linked ? (
@@ -110,13 +156,18 @@ export function UserOverviewPanel({ user, onAsk }: OverviewProps) {
       </div>
 
       <div className="flex min-w-0 flex-col md:self-stretch [&>section]:grow [&>section[data-state=closed]]:grow-0">
-        <DetailSection title="Employment" icon={UsersIcon} compact>
+        <DetailSection
+          title="Employment"
+          icon={UsersIcon}
+          compact
+          forceOpen={broken('late_grace_minutes')}
+        >
           <dl className="m-0">
             <Row label="Employment status">{user.employee?.employment_status ?? '—'}</Row>
             <Row label="Position">{cell('position', 'Position')}</Row>
             <Row label="Department">{cell('department', 'Department')}</Row>
             <Row label="Manager">
-              <UserManagerCell user={user} onAsk={onAsk} />
+              {box('manager_user_id') ?? <UserManagerCell user={user} onAsk={onAsk} />}
             </Row>
             <Row label="Joining date">{cell('joining_date', 'Joining date', 'date')}</Row>
             <Row label="Leaving date">{cell('leaving_date', 'Leaving date', 'date')}</Row>

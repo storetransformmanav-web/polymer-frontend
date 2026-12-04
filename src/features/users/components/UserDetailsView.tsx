@@ -5,17 +5,30 @@ import {
   HeaderTile,
   StatusPill,
 } from '../../../components/ui/DetailsHeader.tsx'
+import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import {
   AlertTriangleIcon,
   CalendarIcon,
   ClockIcon,
+  PencilIcon,
   TagIcon,
 } from '../../../components/ui/icons.tsx'
 import type { Role, Shop } from '../../../lib/api/endpoints.ts'
 import { formatDateTimeAmPm, initials } from '../../../lib/format.ts'
+import { useManagerOptions } from '../hooks/useManagerOptions.ts'
 import type { useUserDetails } from '../hooks/useUserDetails.ts'
 import { roleLabel, userName } from '../utils/format.ts'
+import {
+  buildProfileBody,
+  changedFields,
+  describeChanges,
+  startDraft,
+  validateProfile,
+  type ProfileDraft,
+  type ProfileErrors,
+  type ProfileField,
+} from '../utils/profileDraft.ts'
 import { SwitchUserControl } from './SwitchUserControl.tsx'
 import { UserRoleCell, UserStatusCell } from './UserEditCells.tsx'
 import { UserOverviewPanel, UserSecurityAccessPanel } from './UserDetailPanels.tsx'
@@ -27,6 +40,9 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'security', label: 'Security & Access' },
 ]
+
+const ACTION =
+  'inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border px-4 text-[0.85rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 
 /** A header chip's fact with its name in front of it ("Role: Administrator"). */
 const labelled = (label: string, value: ReactNode) => (
@@ -45,6 +61,9 @@ interface UserDetailsViewProps {
   /** Every role (the role dropdown) and every store the signed-in user can see (store access). */
   roles: Role[]
   shops: Shop[]
+  /** The profile's edit mode (null while only reading). The page keeps it, so it survives tabs. */
+  draft: ProfileDraft | null
+  onDraftChange: (draft: ProfileDraft | null) => void
   onBack: () => void
 }
 
@@ -69,12 +88,19 @@ export function UserDetailsView({
   shopNames,
   roles,
   shops,
+  draft,
+  onDraftChange,
   onBack,
 }: UserDetailsViewProps) {
   const { user, preview } = details
   const [tab, setTab] = useState<TabId>('overview')
   const [asking, setAsking] = useState<Asking | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+
+  const [errors, setErrors] = useState<ProfileErrors>({})
+  const [discarding, setDiscarding] = useState(false)
+  const { managers } = useManagerOptions(draft !== null)
+  const changes = draft ? changedFields(draft).length : 0
 
   useEffect(() => {
     if (!notice) return undefined
@@ -89,6 +115,67 @@ export function UserDetailsView({
 
   const known = user ?? preview
   const name = known ? userName(known) : 'Loading user…'
+
+  function startEditing() {
+    if (!user) return
+    setNotice(null)
+    setErrors({})
+    setTab('overview')
+    onDraftChange(startDraft(user))
+  }
+
+  function stopEditing() {
+    setErrors({})
+    setDiscarding(false)
+    onDraftChange(null)
+  }
+
+  function type(field: ProfileField, value: string) {
+    if (!draft) return
+    if (errors[field]) setErrors({ ...errors, [field]: undefined })
+    onDraftChange({ ...draft, values: { ...draft.values, [field]: value } })
+  }
+
+  /** Checks every changed field, then asks once with all the changes. */
+  function saveProfile() {
+    if (!user || !draft) return
+    const problems = validateProfile(draft)
+    setErrors(problems)
+    if (Object.keys(problems).length > 0) {
+      setTab('overview')
+      return
+    }
+    const [change, ...more] = describeChanges(
+      draft,
+      (id) => managers.find((person) => person.id === id)?.label ?? 'No manager',
+    )
+    if (!change) return
+    ask({ change, more, body: buildProfileBody(user, draft) }, stopEditing)
+  }
+
+  const editButtons = (
+    <>
+      <button
+        type="button"
+        onClick={() => (changes > 0 ? setDiscarding(true) : stopEditing())}
+        className={`${ACTION} border-border bg-bg text-text hover:border-accent`}
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        disabled={changes === 0}
+        onClick={saveProfile}
+        className={`${ACTION} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
+      >
+        Save Changes
+      </button>
+    </>
+  )
+  const summary =
+    changes === 0
+      ? 'Nothing changed yet.'
+      : `${changes} unsaved ${changes === 1 ? 'change' : 'changes'}.`
 
   if (details.error) {
     return (
@@ -184,6 +271,21 @@ export function UserDetailsView({
             </>
           )
         }
+        actions={
+          draft ? (
+            editButtons
+          ) : (
+            <button
+              type="button"
+              disabled={!user}
+              onClick={startEditing}
+              className={`${ACTION} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
+            >
+              <PencilIcon width={14} height={14} />
+              Edit profile
+            </button>
+          )
+        }
         onBack={onBack}
         className="shrink-0 px-4 py-3 sm:px-5"
       />
@@ -227,7 +329,29 @@ export function UserDetailsView({
             <FormMessage tone="success">{notice}</FormMessage>
           </div>
         )}
-        {tab === 'overview' && <UserOverviewPanel user={user} onAsk={ask} />}
+        {draft && (
+          <p
+            role="status"
+            className="border-accent bg-accent-tint text-text m-0 mb-3 rounded-lg border border-l-4 px-3 py-2 text-[0.84rem]"
+          >
+            <strong>Edit mode.</strong> {summary} Nothing is saved until you press Save
+            Changes.
+            {Object.values(errors).some(Boolean) && (
+              <span className="text-danger"> Fix the highlighted fields.</span>
+            )}
+          </p>
+        )}
+        {tab === 'overview' && (
+          <UserOverviewPanel
+            user={user}
+            onAsk={ask}
+            editor={
+              draft && user
+                ? { draft, errors, onChange: type, userId: user.id }
+                : undefined
+            }
+          />
+        )}
         {tab === 'security' && (
           <UserSecurityAccessPanel
             user={user}
@@ -236,7 +360,21 @@ export function UserDetailsView({
             onAsk={ask}
           />
         )}
+        {draft && tab === 'overview' && (
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+            <span className="text-text-muted mr-auto text-[0.82rem]">{summary}</span>
+            {editButtons}
+          </div>
+        )}
       </div>
+
+      {discarding && (
+        <ConfirmCancelDialog
+          lose={`your unsaved changes to ${name}`}
+          onConfirm={stopEditing}
+          onKeep={() => setDiscarding(false)}
+        />
+      )}
 
       {/* Outside the tab panel, so an Escape in the question never reaches an edit around it. */}
       {asking && known && (

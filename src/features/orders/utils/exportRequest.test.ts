@@ -68,11 +68,11 @@ describe('buildOrderExportParams', () => {
 describe('orderExportFilename', () => {
   it('names the store and the time', () => {
     const now = new Date(2026, 10, 5, 9, 7)
-    expect(orderExportFilename(undefined, now)).toBe(
-      'orders_export_all-stores_20261105-0907.csv',
+    expect(orderExportFilename(undefined, 'xlsx', now)).toBe(
+      'orders_export_all-stores_20261105-0907.xlsx',
     )
-    expect(orderExportFilename('polymer-uk', now)).toBe(
-      'orders_export_polymer-uk_20261105-0907.csv',
+    expect(orderExportFilename('polymer-uk', 'xlsx', now)).toBe(
+      'orders_export_polymer-uk_20261105-0907.xlsx',
     )
   })
 })

@@ -79,7 +79,9 @@ export function AnalyticsPage() {
       )}
 
       {productId && (
-        <div className="relative flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        // A plain block that scrolls, as on the Products page. As a flex column it squeezed the
+        // product's card to the window's height, and the card cut off the rest.
+        <div className="relative lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <ProductDetailsView
             key={productId}
             id={productId}

@@ -66,7 +66,7 @@ export function buildUserEmployeeBody(
 
 /** A reason a whole number of minutes can't be saved, or null (empty is fine). */
 export const validateMinutes = (value: string): string | null =>
-  value.trim() === '' || /^d+$/.test(value.trim()) ? null : 'Enter whole minutes, e.g. 5'
+  value.trim() === '' || /^\d+$/.test(value.trim()) ? null : 'Enter whole minutes, e.g. 5'
 
 /** A reason a first name can't be saved, or null. */
 export const validateFirstName = (value: string): string | null =>

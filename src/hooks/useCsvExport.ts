@@ -16,6 +16,8 @@ export interface CsvExportJob {
   read: (signal: AbortSignal) => Promise<string>
   filename: () => string
   format: ExportFileFormat
+  /** Turns the text into another kind of file (a workbook) instead of saving the CSV. */
+  toFile?: (text: string) => Blob
   /** What was exported, for the message ("25 products", "all products"). */
   summary: string
 }
@@ -56,7 +58,7 @@ export function useCsvExport() {
       const text = await job.read(mine.signal)
       if (mine.signal.aborted) return
       const filename = job.filename()
-      downloadBlob(filename, csvFile(text, job.format))
+      downloadBlob(filename, job.toFile?.(text) ?? csvFile(text, job.format))
       setState({
         status: 'done',
         done: 0,

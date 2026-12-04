@@ -5,6 +5,7 @@ import { ExportButton, ExportStatus } from '../../../components/ui/ExportControl
 import { useCsvExport } from '../../../hooks/useCsvExport.ts'
 import { api, type OrderListItem } from '../../../lib/api/endpoints.ts'
 import { orderExportFilename } from '../utils/exportRequest.ts'
+import { buildOrderWorkbook } from '../utils/orderWorkbook.ts'
 import { OrdersExportDialog } from './OrdersExportDialog.tsx'
 
 interface OrdersExportProps {
@@ -21,7 +22,7 @@ interface OrdersExportProps {
 /**
  * The **Export** button of the orders page, in the top bar (`InAppBar`), and the progress of an
  * export beside it. The button opens `OrdersExportDialog`; the file is built by the backend
- * (`GET /orders/export`, a Shopify-format CSV), which can take a few seconds for a whole store,
+ * (`GET /orders/export`, a Shopify-format CSV, saved as sent or turned into a workbook), which can take a few seconds for a whole store,
  * so its progress — with Cancel — stays in the bar after the dialog has closed.
  */
 export function OrdersExport({
@@ -57,8 +58,9 @@ export function OrdersExport({
             setOpen(false)
             void start({
               read: (signal) => api.orders.export(request.params, signal),
-              filename: () => orderExportFilename(request.params.shop),
-              format: request.format,
+              filename: () => orderExportFilename(request.params.shop, request.format),
+              format: 'plain',
+              toFile: request.format === 'xlsx' ? buildOrderWorkbook : undefined,
               summary: request.summary,
             })
           }}
