@@ -3457,6 +3457,10 @@ export type ProductSort = z.infer<typeof productSortSchema>
 export type ProductListItem = z.infer<typeof productListItemSchema>
 export type ProductListResponse = z.infer<typeof productListResponseSchema>
 
+/** Which date `from` / `to` of `GET /products` filter: when created, or last updated (in Shopify). */
+export const PRODUCT_DATE_FIELDS = ['created', 'updated'] as const
+export type ProductDateField = (typeof PRODUCT_DATE_FIELDS)[number]
+
 /** Query parameters accepted by `GET /products` (all optional). */
 export interface ProductListParams {
   search?: string
@@ -3470,6 +3474,12 @@ export interface ProductListParams {
   in_stock?: boolean
   /** Only the products changed in the last this many days — `changed_days=7` is the **Changed in last 7 days** card. */
   changed_days?: number
+  /** The date `from` / `to` apply to (the API's default is `created`). */
+  date_field?: ProductDateField
+  /** First day, included (`YYYY-MM-DD`, UK time). */
+  from?: string
+  /** Last day, included (`YYYY-MM-DD`, UK time). */
+  to?: string
   sort?: ProductSort
   order?: 'asc' | 'desc'
   page?: number

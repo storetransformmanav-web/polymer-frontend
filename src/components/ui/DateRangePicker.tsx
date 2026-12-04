@@ -28,7 +28,9 @@ const CUSTOM = 'Custom Range'
 const EDGE = 12
 
 const CONTROL =
-  'border-border bg-bg text-text hover:border-accent focus-within:border-accent focus-within:outline-accent-tint relative flex h-10 min-w-0 items-center rounded-lg border text-[0.85rem] font-medium transition-colors focus-within:outline-2'
+  'border-border bg-bg text-text hover:border-accent focus-within:border-accent focus-within:outline-accent-tint relative flex min-w-0 items-center rounded-lg border font-medium transition-colors focus-within:outline-2'
+const CONTROL_SIZE = 'h-10 text-[0.85rem]'
+const COMPACT_SIZE = 'h-8 text-[0.76rem]'
 const CLEAR_BUTTON =
   'absolute top-1/2 right-2 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0'
 const SELECT_RESET =
@@ -44,6 +46,8 @@ interface DateRangePickerProps {
   onChange: (range: { from: string; to: string }) => void
   /** The quick choices, when a page can't offer the usual ones (Custom Range is always added). */
   presets?: RangePreset[]
+  /** The shorter controls and smaller text of a compact filter grid. */
+  compact?: boolean
 }
 
 type Side = 'from' | 'to'
@@ -114,6 +118,7 @@ interface DateFieldProps {
   value: string
   invalid: boolean
   inputRef: RefObject<HTMLInputElement | null>
+  size: string
   onOpen: (side: Side) => void
   onCommit: (value: string) => void
 }
@@ -125,6 +130,7 @@ function DateField({
   value,
   invalid,
   inputRef,
+  size,
   onOpen,
   onCommit,
 }: DateFieldProps) {
@@ -132,7 +138,7 @@ function DateField({
   const [draft, setDraft] = useState<string | null>(null)
 
   return (
-    <div className={`${CONTROL} w-36`}>
+    <div className={`${CONTROL} ${size} w-36`}>
       <input
         ref={inputRef}
         type="text"
@@ -187,7 +193,9 @@ export function DateRangePicker({
   to,
   onChange,
   presets = RANGE_PRESETS,
+  compact = false,
 }: DateRangePickerProps) {
+  const size = compact ? COMPACT_SIZE : CONTROL_SIZE
   // "Today" is the store's today, not the computer's.
   const today = storeToday()
   const todayYmd = toYmd(today)
@@ -354,7 +362,7 @@ export function DateRangePicker({
       }}
     >
       <div
-        className={`${CONTROL} ${menuOpen ? 'border-accent outline-accent-tint outline-2' : ''} ${
+        className={`${CONTROL} ${size} ${menuOpen ? 'border-accent outline-accent-tint outline-2' : ''} ${
           custom ? 'w-44' : 'w-40'
         }`}
       >
@@ -401,6 +409,7 @@ export function DateRangePicker({
             value={from}
             invalid={wrongOrder}
             inputRef={fromInput}
+            size={size}
             onOpen={openCalendarFor}
             onCommit={(value) => setDay('from', value)}
           />
@@ -413,6 +422,7 @@ export function DateRangePicker({
             value={to}
             invalid={wrongOrder}
             inputRef={toInput}
+            size={size}
             onOpen={openCalendarFor}
             onCommit={(value) => setDay('to', value)}
           />

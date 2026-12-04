@@ -1,8 +1,14 @@
 import { useState, type ReactNode } from 'react'
-import type { ProductFilters, ProductsFacets } from '../../../app/store/productsSlice.ts'
+import {
+  isBackwardsRange,
+  type ProductFilters,
+  type ProductsFacets,
+} from '../../../app/store/productsSlice.ts'
+import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import {
   ArrowUpDownIcon,
   BoxesIcon,
+  CalendarIcon,
   ChevronDownIcon,
   DollarSignIcon,
   ListChecksIcon,
@@ -20,7 +26,11 @@ import { useProductStatusCounts } from '../hooks/useProductStatusCounts.ts'
 import { useStoreTags } from '../hooks/useStoreTags.ts'
 import { STOCK_OPTIONS } from '../utils/filterOptions.ts'
 import { mergeTags } from '../utils/tagSuggestions.ts'
-import type { ProductSort, ProductStatus } from '../../../lib/api/endpoints.ts'
+import type {
+  ProductDateField,
+  ProductSort,
+  ProductStatus,
+} from '../../../lib/api/endpoints.ts'
 
 const STATUS_TABS: { value: ProductStatus | ''; label: string }[] = [
   { value: '', label: 'All Products' },
@@ -39,6 +49,10 @@ const SORT_CHOICES: { value: ProductSort; label: string }[] = [
 const SORT_OPTIONS: SelectOption[] = SORT_CHOICES
 /** Not offered in the dropdown, but the Inventory column's header sorts by it: then it is named. */
 const INVENTORY_SORT: SelectOption = { value: 'inventory', label: 'Inventory' }
+const DATE_FIELD_OPTIONS: { value: ProductDateField; label: string }[] = [
+  { value: 'created', label: 'Created' },
+  { value: 'updated', label: 'Updated' },
+]
 const ORDER_OPTIONS: SelectOption[] = [
   { value: 'desc', label: 'Descending' },
   { value: 'asc', label: 'Ascending' },
@@ -113,6 +127,8 @@ export function ProductsToolbar({
   const [maxPrice, setMaxPrice] = useDebouncedField(filters.maxPrice, (maxPrice) =>
     onChange({ maxPrice }),
   )
+
+  const dateName = filters.dateField === 'updated' ? 'Updated date' : 'Created date'
 
   return (
     <section
@@ -269,6 +285,35 @@ export function ProductsToolbar({
                 }
               />
             </>
+            <SelectField
+              compact
+              id="filter-date-field"
+              label="Date field"
+              icon={CalendarIcon}
+              value={filters.dateField}
+              options={DATE_FIELD_OPTIONS}
+              onChange={(dateField) =>
+                onChange({ dateField: dateField as ProductDateField })
+              }
+            />
+            <div className="col-span-2 flex min-w-0 flex-col gap-1">
+              <span className={FIELD_LABEL}>
+                <CalendarIcon width={14} height={14} className="text-text-muted" />
+                {dateName}: start and end
+              </span>
+              <DateRangePicker
+                compact
+                label={`${dateName} range`}
+                from={filters.dateFrom}
+                to={filters.dateTo}
+                onChange={({ from, to }) => onChange({ dateFrom: from, dateTo: to })}
+              />
+              {isBackwardsRange(filters) && (
+                <p role="alert" className="text-danger m-0 text-[0.72rem]">
+                  The start date is after the end date, so the dates are not applied.
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </div>

@@ -11,6 +11,7 @@ import {
   type MediaOrderAnswer,
   type ProductDetail,
   type ProductCreateBody,
+  type ProductDateField,
   type ProductCreateResult,
   type ProductListItem,
   type ProductListParams,
@@ -67,6 +68,11 @@ export interface ProductFilters {
   changedLast7Days: boolean
   minPrice: string
   maxPrice: string
+  /** Which date the range below filters. */
+  dateField: ProductDateField
+  /** The range's first and last day (`YYYY-MM-DD`); either may be '' (open). */
+  dateFrom: string
+  dateTo: string
   sort: ProductSort
   order: 'asc' | 'desc'
   page: number
@@ -83,6 +89,9 @@ export const DEFAULT_FILTERS: ProductFilters = {
   changedLast7Days: false,
   minPrice: '',
   maxPrice: '',
+  dateField: 'created',
+  dateFrom: '',
+  dateTo: '',
   sort: 'created_at',
   order: 'desc',
   page: 1,
@@ -112,7 +121,19 @@ export function toParams(filters: ProductFilters): ProductListParams {
   const max = Number.parseFloat(filters.maxPrice)
   if (Number.isFinite(max) && max >= 0) params.max_price = max
 
+  // The date field only means something with a day; a range typed backwards is not sent.
+  if ((filters.dateFrom || filters.dateTo) && !isBackwardsRange(filters)) {
+    params.date_field = filters.dateField
+    if (filters.dateFrom) params.from = filters.dateFrom
+    if (filters.dateTo) params.to = filters.dateTo
+  }
+
   return params
+}
+
+/** True when the start day is after the end day. */
+export function isBackwardsRange(filters: ProductFilters): boolean {
+  return Boolean(filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo)
 }
 
 /** Cache key: two filter sets with the same request share one entry. */
@@ -167,7 +188,9 @@ export function hasActiveFilters(filters: ProductFilters): boolean {
     filters.stock !== '' ||
     filters.changedLast7Days ||
     filters.minPrice !== '' ||
-    filters.maxPrice !== ''
+    filters.maxPrice !== '' ||
+    filters.dateFrom !== '' ||
+    filters.dateTo !== ''
   )
 }
 
@@ -478,7 +501,9 @@ function insertCreatedProduct(state: ProductsState, item: ProductListItem) {
     !f.stock &&
     !f.changedLast7Days &&
     !f.minPrice &&
-    !f.maxPrice
+    !f.maxPrice &&
+    !f.dateFrom &&
+    !f.dateTo
   // Newest first is where a new product belongs; other orders wait for the refetch.
   const newestFirst = f.sort === 'created_at' && f.order === 'desc'
 
@@ -510,7 +535,8 @@ function insertCreatedProduct(state: ProductsState, item: ProductListItem) {
       params.min_price !== undefined ||
       params.max_price !== undefined ||
       params.in_stock !== undefined ||
-      params.changed_days !== undefined
+      params.changed_days !== undefined ||
+      params.date_field !== undefined
     if (params.page_size !== 1 || params.page !== 1 || narrowed) continue
     if (params.shop && params.shop !== shopKey && params.shop !== item.shop?.domain)
       continue

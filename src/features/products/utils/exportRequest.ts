@@ -41,7 +41,9 @@ export function hasUnsupportedFilters(filters: ProductFilters): boolean {
     filters.stock !== '' ||
     filters.changedLast7Days ||
     filters.minPrice.trim() !== '' ||
-    filters.maxPrice.trim() !== ''
+    filters.maxPrice.trim() !== '' ||
+    filters.dateFrom !== '' ||
+    filters.dateTo !== ''
   )
 }
 
