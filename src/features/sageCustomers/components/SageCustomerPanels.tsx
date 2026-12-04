@@ -23,6 +23,7 @@ import {
   UsersIcon,
 } from '../../../components/ui/icons.tsx'
 import type { SageAddress, SageCustomerDetail } from '../../../lib/api/sageCustomers.ts'
+import { mailHref } from '../../../lib/mailto.ts'
 import { count, humanize, money, yesNo } from '../utils/format.ts'
 import { crmCustomerPath } from '../utils/paths.ts'
 import { CardBadge, CardShell, FigureCard, Row, RowList } from './SageCards.tsx'
@@ -45,10 +46,6 @@ const copyable = (value: string, label: string) =>
       <CopyButton value={value} label={label} />
     </span>
   ) : null
-
-/** A link to a mail program, only for something that is one plain address. */
-const mailHref = (email: string) =>
-  /^[^\s@<>]+@[^\s@<>]+$/.test(email) ? `mailto:${email}` : null
 
 function EmailLink({ email }: { email: string }) {
   const href = mailHref(email)

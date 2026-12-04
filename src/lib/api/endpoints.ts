@@ -392,7 +392,7 @@ const featureAccessSchema = z.object({
   manage: z.boolean().optional(),
 })
 
-const authUserSchema = z.object({
+export const authUserSchema = z.object({
   id: z.string(),
   email: z.string().nullable(),
   full_name: z.string().nullable(),
@@ -1269,7 +1269,7 @@ export interface ActivityListParams {
  * the answer is ignored and never stored.
  */
 /** Who is really signed in while an admin is "logged in as" someone else, and until when. */
-const switchedBySchema = z.object({
+export const switchedBySchema = z.object({
   full_name: z.string().nullish(),
   email: z.string().nullish(),
   expires_at: z.string().nullish(),

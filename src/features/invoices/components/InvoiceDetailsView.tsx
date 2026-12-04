@@ -37,6 +37,7 @@ import type {
 } from '../../../lib/api/invoiceDetail.ts'
 import { fieldLabel } from '../../../lib/api/invoiceDetail.ts'
 import type { Invoice } from '../../../lib/api/invoices.ts'
+import { mailHref } from '../../../lib/mailto.ts'
 import { useInvoiceDetail } from '../hooks/useInvoiceDetail.ts'
 import {
   dateOrTime,
@@ -528,14 +529,16 @@ function Overview({
                 )}
               </Field>
               <Field label="Email">
-                {c.email ? (
+                {c.email && mailHref(c.email) ? (
                   <a
-                    href={`mailto:${c.email}`}
+                    href={mailHref(c.email) ?? undefined}
                     className="text-text hover:text-accent break-all no-underline hover:underline"
                   >
                     {c.email}
                   </a>
-                ) : null}
+                ) : (
+                  c.email
+                )}
               </Field>
               <Field label="Credit limit">
                 {c.creditLimit === null ? '' : money(c.creditLimit, currency)}

@@ -23,6 +23,7 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { ROW_ACTION, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
+import { mailHref } from '../../../lib/mailto.ts'
 import { safeUrl } from '../../../lib/safeUrl.ts'
 import type { SageOrderDetail, SageOrderLine } from '../../../lib/api/sageOrders.ts'
 import { count, dateText, money, paymentPill, percent } from '../utils/format.ts'
@@ -146,14 +147,16 @@ export function OverviewPanel({ detail }: { detail: SageOrderDetail }) {
               <Field label="Orders">{crm.orders_count?.toLocaleString('en-GB')}</Field>
               <div className="min-w-0 min-[520px]:col-span-2">
                 <Field label="Email">
-                  {crm.email ? (
+                  {crm.email && mailHref(crm.email) ? (
                     <a
-                      href={`mailto:${crm.email}`}
+                      href={mailHref(crm.email) ?? undefined}
                       className="text-text hover:text-accent break-all no-underline hover:underline"
                     >
                       {crm.email}
                     </a>
-                  ) : null}
+                  ) : (
+                    crm.email
+                  )}
                 </Field>
               </div>
               <Field label="Total spent">
