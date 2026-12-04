@@ -51,6 +51,25 @@ describe('sendFileToTarget', () => {
     expect(init.credentials).toBe('omit')
   })
 
+  it('refuses an upload address that is not https, without sending anything', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    for (const uploadUrl of [
+      'http://up.example.com/',
+      'javascript:alert(1)',
+      '/api/products',
+      'not a url',
+    ]) {
+      const failure = await sendFileToTarget({ ...POST_TARGET, uploadUrl }, FILE).catch(
+        (error) => error,
+      )
+      expect(failure).toBeInstanceOf(ApiError)
+      expect(failure.code).toBe('ERR_INSECURE_UPLOAD_URL')
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('says so when the storage refuses the file, or cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
     await expect(sendFileToTarget(POST_TARGET, FILE)).rejects.toThrow(

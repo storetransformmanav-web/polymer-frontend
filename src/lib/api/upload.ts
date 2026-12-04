@@ -1,6 +1,14 @@
 import { ApiError } from './ApiError.ts'
 import type { UploadTarget } from './endpoints.ts'
 
+function isHttpsAddress(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 /**
  * Sends a file to the address the backend gave for it (`POST /products/{id}/media/upload-target`).
  *
@@ -12,9 +20,11 @@ import type { UploadTarget } from './endpoints.ts'
  * again by the user.
  */
 export async function sendFileToTarget(target: UploadTarget, file: File): Promise<void> {
-  if (!/^https:\/\//i.test(target.uploadUrl)) {
-    throw new ApiError('The upload address is not secure, so the file was not sent.', {
-      code: 'ERR_UPLOAD_ADDRESS',
+  // The file is only ever sent over HTTPS: an address of any other kind (http:, data:,
+  // javascript:, a relative path that would land on our own site) is refused before sending.
+  if (!isHttpsAddress(target.uploadUrl)) {
+    throw new ApiError('The store gave an upload address that is not secure (https).', {
+      code: 'ERR_INSECURE_UPLOAD_URL',
     })
   }
   let response: Response
