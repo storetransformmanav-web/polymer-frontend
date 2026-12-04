@@ -9,7 +9,6 @@ import {
 } from '../../../../components/ui/icons.tsx'
 import { countryOptions } from '../../../../lib/countries.ts'
 import { formatPrice } from '../../../../lib/format.ts'
-import { cardLabel } from '../../utils/card.ts'
 import {
   addressStarted,
   orderTotals,
@@ -232,7 +231,6 @@ export function OrderReviewStep({
                 {PAYMENT_LABELS[draft.paymentStatus || 'pending']}
               </span>
             </Row>
-            {draft.card && <Row label="Card">{cardLabel(draft.card)} · not charged</Row>}
             <Row label="Discount codes">
               {draft.discountCodes.length > 0 ? (
                 <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">

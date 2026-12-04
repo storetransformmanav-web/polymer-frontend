@@ -11,6 +11,8 @@ import {
   DEFAULT_IDLE_TIMEOUT_MINUTES,
   readIdleTimeoutMinutes,
 } from '../../lib/idleTimeout.ts'
+import { z } from 'zod'
+import { authUserSchema, switchedBySchema } from '../../lib/api/authSchemas.ts'
 import { api, type AuthUser, type SwitchedBy } from '../../lib/api/endpoints.ts'
 
 export const SESSION_STORAGE_KEY = 'polymer-crm:session'
@@ -123,31 +125,62 @@ export type SignOutReason = 'expired' | 'idle'
 
 type AuthRootState = { auth: AuthState }
 
-/** Is this stored value really a Session? (localStorage can be edited or corrupted.) */
-function isSession(value: unknown): value is Session {
-  if (typeof value !== 'object' || value === null) return false
-  const candidate = value as Record<string, unknown>
-  const user = candidate.user as Record<string, unknown> | null | undefined
+/**
+ * The stored user: the sign-in answer's schema, so `id`, `role` and the shape of `permissions`
+ * (only true / false per area) are checked exactly — an edited permission such as `"yes"` is
+ * refused. The display-only fields may be missing from a copy saved by an older version: they
+ * read as empty rather than throwing the session (and its "Remember me" expiry) away.
+ */
+const storedUserSchema = authUserSchema.extend({
+  email: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+  full_name: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+  phone: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+  last_login_at: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+  // A stored session belongs to someone who signed in; `GET /auth/me` gives the real value.
+  is_active: z
+    .boolean()
+    .optional()
+    .transform((value) => value ?? true),
+})
 
-  return (
-    typeof candidate.expiresAt === 'string' &&
-    typeof user === 'object' &&
-    user !== null &&
-    typeof user.id === 'string' &&
-    typeof user.role === 'string'
-  )
-}
+/**
+ * The shape a stored session must have (localStorage can be edited or corrupted). A value that
+ * does not fit is removed, never shown. Unknown keys — such as an `accessToken` saved by an older
+ * version — are dropped by the parse. The backend stays the real protection: `GET /auth/me`
+ * replaces the stored user on every page load.
+ */
+const storedSessionSchema = z.object({
+  expiresAt: z.string(),
+  user: storedUserSchema,
+  idleTimeoutMinutes: z.unknown().optional(),
+  switchedBy: switchedBySchema.optional().catch(undefined),
+  adminExpiresAt: z.string().optional().catch(undefined),
+})
 
 function getStoredSession(): Session | null {
   try {
     const raw = window.localStorage.getItem(SESSION_STORAGE_KEY)
     if (!raw) return null
 
-    const stored: unknown = JSON.parse(raw)
-    if (!isSession(stored)) {
+    const parsed: unknown = JSON.parse(raw)
+    const checked = storedSessionSchema.safeParse(parsed)
+    if (!checked.success || typeof parsed !== 'object' || parsed === null) {
       window.localStorage.removeItem(SESSION_STORAGE_KEY)
       return null
     }
+    const stored = checked.data
 
     const expiresAt = Date.parse(stored.expiresAt)
     if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
@@ -170,16 +203,9 @@ function getStoredSession(): Session | null {
         ? { adminExpiresAt: stored.adminExpiresAt }
         : {}),
     }
-    const kept = new Set([
-      'expiresAt',
-      'user',
-      'idleTimeoutMinutes',
-      'switchedBy',
-      'adminExpiresAt',
-    ])
-    if (Object.keys(stored).some((key) => !kept.has(key))) {
-      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
-    }
+    // Anything the parse dropped (an old `accessToken`, unknown user fields) leaves storage too.
+    const cleaned = JSON.stringify(session)
+    if (cleaned !== raw) window.localStorage.setItem(SESSION_STORAGE_KEY, cleaned)
     return session
   } catch {
     return null

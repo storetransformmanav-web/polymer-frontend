@@ -5,7 +5,6 @@ import type {
   OrderCreateLineItem,
   OrderPaymentStatus,
 } from '../../../lib/api/endpoints.ts'
-import type { CardSummary } from './card.ts'
 
 /** The API's and the store's limits, checked before anything is sent. */
 export const ORDER_LIMITS = {
@@ -59,8 +58,6 @@ export interface OrderDraft {
   tags: string[]
   /** Empty until chosen; an order left unchosen is created as payment pending. */
   paymentStatus: OrderPaymentStatus | ''
-  /** The card entered for a pending payment — shown only, never sent. */
-  card: CardSummary | null
 }
 
 /** Problems by field id (the same id as the field's input, so the page can focus it). */
@@ -87,7 +84,6 @@ export function blankOrderDraft(): OrderDraft {
     note: '',
     tags: [],
     paymentStatus: '',
-    card: null,
   }
 }
 
@@ -162,7 +158,7 @@ export function isOrderDirty(draft: OrderDraft): boolean {
     draft.discountCodes.length > 0 ||
     draft.tags.length > 0 ||
     Boolean(draft.shippingTitle.trim() || draft.shippingPrice.trim()) ||
-    Boolean(draft.note.trim() || draft.card) ||
+    Boolean(draft.note.trim()) ||
     draft.paymentStatus !== blank.paymentStatus
   )
 }

@@ -67,7 +67,6 @@ function exampleDraft(): OrderDraft {
     note: 'Phone order',
     tags: ['crm'],
     paymentStatus: 'paid',
-    card: null,
   }
 }
 
