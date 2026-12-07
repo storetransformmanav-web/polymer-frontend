@@ -550,6 +550,19 @@ const userEmployeeSchema = z.object({
     .object({ name: profileText, phone: profileText })
     .nullish()
     .catch(undefined),
+  /** Pay: the amount, how it is counted (`annual`…) and the backend's own words for it. */
+  salary: z.number().nullish().catch(undefined),
+  salary_type: profileText.catch(undefined),
+  salary_text: profileText.catch(undefined),
+  licence_number: profileText.catch(undefined),
+  /** Working hours by day (`mon` → `{ start, end }`), as the backend keys them. */
+  work_schedule: z
+    .record(
+      z.string(),
+      z.object({ start: profileText, end: profileText }).nullish().catch(undefined),
+    )
+    .nullish()
+    .catch(undefined),
   security_pin: z
     .object({
       is_set: z.boolean().nullish().catch(undefined),
@@ -722,6 +735,10 @@ export const PROFILE_UPDATE_FIELDS = [
   'tax_code',
   'ni_number',
   'ni_category',
+  'status',
+  'position',
+  'department',
+  'manager_user_id',
   'joining_date',
   'leaving_date',
   'security_pin',

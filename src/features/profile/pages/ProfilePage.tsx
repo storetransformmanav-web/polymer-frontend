@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { CopyButton } from '../../../components/ui/CopyButton.tsx'
 import { DetailSection, DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
 import { DoubleClickEdit } from '../../../components/ui/DoubleClickEdit.tsx'
+import { PillSelect, type PillOption } from '../../../components/ui/PillSelect.tsx'
+import { SelectField } from '../../../components/ui/SelectField.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { ROW_ACTION, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
 import {
@@ -49,6 +51,7 @@ import {
 import { RevealedPin, type ViewedPin } from '../components/RevealedPin.tsx'
 import { SecurityPinDialog } from '../components/SecurityPinDialog.tsx'
 import { useProfile } from '../hooks/useProfile.ts'
+import { useManagerOptions } from '../../users/index.ts'
 
 /** How long the "saved" line stays. */
 const NOTICE_MS = 6000
@@ -125,6 +128,19 @@ const DATE_FIELDS = new Set<ProfileUpdateField>([
   'leaving_date',
 ])
 
+/** The header's Status dropdown: `PUT /hr/profile`'s `status` values. */
+const STATUS_OPTIONS: PillOption[] = [
+  { value: 'active', label: 'Active', tone: 'success' },
+  { value: 'inactive', label: 'Inactive', tone: 'neutral' },
+]
+
+/** The usual order of the work schedule's day keys; any other key follows them. */
+const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+const dayRank = (key: string) => {
+  const index = DAY_ORDER.indexOf(key.toLowerCase())
+  return index < 0 ? DAY_ORDER.length : index
+}
+
 /** What a set PIN looks like: always the same, so it doesn't give away the PIN's length. */
 const PIN_MASK = '******'
 /** The PIN's View and Edit buttons: a list's row action (the product list's size and hover). */
@@ -155,6 +171,10 @@ export function ProfilePage() {
   const hidePin = useCallback(() => setViewed(null), [])
   /** When the page opened: whether the PIN is still locked is judged against it. */
   const [openedAt] = useState(() => Date.now())
+  // The people to choose a manager from: asked for only when the backend lets the manager change.
+  const { managers } = useManagerOptions(
+    profile?.editable_fields?.includes('manager_user_id') ?? false,
+  )
 
   useEffect(() => {
     if (!notice) return undefined
@@ -202,6 +222,12 @@ export function ProfilePage() {
   const pin = employee?.security_pin
   const userId = profile.user_id?.trim() ?? ''
   const manager = employee?.manager
+  const managerName = manager?.full_name
+    ? `${manager.full_name}${manager.employee_code ? ` · ${manager.employee_code}` : ''}`
+    : ''
+  const schedule = Object.entries(employee?.work_schedule ?? {}).sort(
+    ([a], [b]) => dayRank(a) - dayRank(b),
+  )
 
   // A value the backend lists as editable gets the pencil; the rest are plain text.
   const editable = new Set(profile.editable_fields ?? [])
@@ -263,6 +289,37 @@ export function ProfilePage() {
       />
     )
   }
+  // The status as the dropdown knows it: the employment status when it is one of its values,
+  // else the account's active flag.
+  const employmentStatus = employee?.employment_status?.trim().toLowerCase() ?? ''
+  const statusValue = STATUS_OPTIONS.some((option) => option.value === employmentStatus)
+    ? employmentStatus
+    : profile.is_active === false
+      ? 'inactive'
+      : 'active'
+  const statusLabel =
+    STATUS_OPTIONS.find((option) => option.value === statusValue)?.label ?? statusValue
+  /** A status picked in the header or the Employment card: asks first, then saves `status`. */
+  const chooseStatus = (next: string) => {
+    if (next === statusValue) return
+    setNotice(null)
+    setAsking({
+      label: 'Status',
+      from: statusLabel,
+      to: STATUS_OPTIONS.find((option) => option.value === next)?.label ?? next,
+      body: { status: next },
+    })
+  }
+  const statusSelect = (
+    <PillSelect
+      label={`Status: ${statusLabel}`}
+      menuLabel="Status"
+      options={STATUS_OPTIONS}
+      value={statusValue}
+      saving={asking !== null && 'status' in asking.body}
+      onChange={chooseStatus}
+    />
+  )
   const pinLocked = Boolean(
     pin?.locked_until && new Date(pin.locked_until).getTime() > openedAt,
   )
@@ -277,11 +334,20 @@ export function ProfilePage() {
         title={name}
         status={
           <>
-            {profile.is_active !== null && profile.is_active !== undefined && (
-              <StatusPill
-                label={`Status: ${profile.is_active ? 'Active' : 'Inactive'}`}
-                tone={profile.is_active ? 'success' : 'neutral'}
-              />
+            {editable.has('status') ? (
+              // Like a product's header: the status is a dropdown; a pick asks first, then saves.
+              <span className="flex items-center gap-1.5 text-[0.8rem]">
+                <span className="text-text-muted">Status:</span>
+                {statusSelect}
+              </span>
+            ) : (
+              profile.is_active !== null &&
+              profile.is_active !== undefined && (
+                <StatusPill
+                  label={`Status: ${profile.is_active ? 'Active' : 'Inactive'}`}
+                  tone={profile.is_active ? 'success' : 'neutral'}
+                />
+              )
             )}
             {isRefreshing && (
               <span className="text-text-muted text-[0.75rem]" role="status">
@@ -425,14 +491,91 @@ export function ProfilePage() {
             <DetailSection title="Employment" icon={UsersIcon} compact>
               <dl className="m-0 grid md:grid-cols-2">
                 <div className="min-w-0 md:pr-4">
-                  <Row label="Status">{employee?.employment_status}</Row>
-                  <Row label="Position">{employee?.position}</Row>
-                  <Row label="Department">{employee?.department}</Row>
-                  <Row label="Manager">
-                    {manager?.full_name
-                      ? `${manager.full_name}${manager.employee_code ? ` · ${manager.employee_code}` : ''}`
-                      : null}
+                  <Row label="Status" wrap>
+                    {editable.has('status') ? (
+                      // A box like Manager's, lined up with the other values; the header keeps
+                      // the coloured pill. Both ask first, then save the same `status`.
+                      <div className="max-w-64">
+                        <SelectField
+                          id="profile-status"
+                          label="Status"
+                          hideLabel
+                          compact
+                          disabled={asking !== null && 'status' in asking.body}
+                          value={statusValue}
+                          options={STATUS_OPTIONS.map(({ value, label }) => ({
+                            value,
+                            label,
+                          }))}
+                          onChange={chooseStatus}
+                        />
+                      </div>
+                    ) : (
+                      edit('status', 'Status', employee?.employment_status)
+                    )}
                   </Row>
+                  <Row label="Position" wrap>
+                    {edit('position', 'Position', employee?.position)}
+                  </Row>
+                  <Row label="Department" wrap>
+                    {edit('department', 'Department', employee?.department)}
+                  </Row>
+                  <Row label="Manager" wrap>
+                    {editable.has('manager_user_id') ? (
+                      <div className="max-w-64">
+                        <SelectField
+                          id="profile-manager"
+                          label="Manager"
+                          hideLabel
+                          compact
+                          disabled={asking !== null && 'manager_user_id' in asking.body}
+                          value={manager?.user_id ?? ''}
+                          options={[
+                            { value: '', label: 'No manager' },
+                            // The current manager stays listed while the people load.
+                            ...(manager?.user_id &&
+                            !managers.some((person) => person.id === manager.user_id)
+                              ? [
+                                  {
+                                    value: manager.user_id,
+                                    label: managerName || 'Current manager',
+                                  },
+                                ]
+                              : []),
+                            ...managers
+                              .filter((person) => person.id !== userId)
+                              .map((person) => ({
+                                value: person.id,
+                                label: person.label,
+                              })),
+                          ]}
+                          onChange={(next) => {
+                            if (next === (manager?.user_id ?? '')) return
+                            setNotice(null)
+                            setAsking({
+                              label: 'Manager',
+                              from: managerName || 'No manager',
+                              to:
+                                next === ''
+                                  ? 'No manager'
+                                  : (managers.find((person) => person.id === next)
+                                      ?.label ?? next),
+                              body: { manager_user_id: next },
+                            })
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      managerName || null
+                    )}
+                  </Row>
+                  <Row label="Salary">
+                    {employee?.salary_text ??
+                      (employee?.salary != null
+                        ? `${employee.salary}${employee.salary_type ? ` · ${employee.salary_type}` : ''}`
+                        : null)}
+                  </Row>
+                  <Row label="Licence number">{employee?.licence_number}</Row>
                 </div>
                 <div className="border-border min-w-0 border-t pt-1.5 md:border-t-0 md:border-l md:pt-0 md:pl-4">
                   <Row label="Joining date" wrap>
@@ -453,6 +596,20 @@ export function ProfilePage() {
                 </div>
               </dl>
             </DetailSection>
+
+            {schedule.length > 0 && (
+              <DetailSection title="Work schedule" icon={ClockIcon} compact>
+                <dl className="m-0 grid md:grid-cols-2 md:gap-x-4">
+                  {schedule.map(([day, hours]) => (
+                    <Row key={day} label={day.charAt(0).toUpperCase() + day.slice(1)}>
+                      {hours?.start || hours?.end
+                        ? `${hours.start ?? '—'} – ${hours.end ?? '—'}`
+                        : null}
+                    </Row>
+                  ))}
+                </dl>
+              </DetailSection>
+            )}
 
             <DetailSection title="Tax & National Insurance" icon={FileTextIcon} compact>
               <dl className="m-0 grid md:grid-cols-2">
