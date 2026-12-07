@@ -109,6 +109,8 @@ export function SecurityPinDialog({
   const [newPin, setNewPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
   const [mismatch, setMismatch] = useState(false)
+  /** Verify code (`check`) answered that the code can't be used: the backend's words, if any. */
+  const [codeRefused, setCodeRefused] = useState<string | null | false>(false)
   /** A verified answer that carried no PIN: said in the window instead of closing it. */
   const [noPin, setNoPin] = useState<string | null>(null)
 
@@ -162,14 +164,24 @@ export function SecurityPinDialog({
   }
 
   /**
-   * Change: the code is checked on its own before the new PIN is asked for — the same
-   * `/hr/pin/verify` call with no `new_pin` (the API has no code-only call). A refusal shows the
-   * backend's message here and the step stays; only an accepted code moves on to Set PIN.
+   * Change: the code is checked on its own before the new PIN is asked for —
+   * `/hr/pin/verify` with `action: 'check'` (the code is not used up; Set PIN sends it again with
+   * `action: 'change'` and `new_pin`). A refusal shows the backend's message here and the step
+   * stays; only an accepted code moves on to Set PIN.
    */
   async function checkCode() {
     if (pin.isVerifying) return
     try {
-      await pin.verifyCode({ action: 'change', code: code.trim(), user_id: userId })
+      const result = await pin.verifyCode({
+        action: 'check',
+        code: code.trim(),
+        user_id: userId,
+      })
+      if (result.codeValid === false) {
+        setCodeRefused(result.message || null)
+        return
+      }
+      setCodeRefused(false)
       pin.clearVerifyError()
       setStep('pin')
     } catch {
@@ -324,6 +336,7 @@ export function SecurityPinDialog({
                 onChange={(value) => {
                   setCode(value)
                   setNoPin(null)
+                  setCodeRefused(false)
                   pin.clearVerifyError()
                 }}
               />
@@ -358,6 +371,11 @@ export function SecurityPinDialog({
               <FormMessage tone="error">{pin.requestError}</FormMessage>
             )}
             {pin.verifyError && <FormMessage tone="error">{pin.verifyError}</FormMessage>}
+            {codeRefused !== false && !pin.verifyError && (
+              <FormMessage tone="error">
+                {codeRefused ?? 'This code was not accepted.'}
+              </FormMessage>
+            )}
             {noPin && <FormMessage tone="error">{noPin}</FormMessage>}
           </>
         )}

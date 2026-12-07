@@ -660,9 +660,15 @@ export interface PinRequestBody {
   user_id: string
 }
 
-/** Body of `POST /hr/pin/verify`; `new_pin` goes only with `change`. */
-export interface PinVerifyBody extends PinRequestBody {
+/**
+ * Body of `POST /hr/pin/verify`. `view` answers the PIN; `check` (Change PIN, Verify code) only
+ * tells whether the code is valid and does not use it up; `change` (Set PIN) sends the same code
+ * with `new_pin` (4 digits, not the current PIN).
+ */
+export interface PinVerifyBody {
+  action: PinAction | 'check'
   code: string
+  user_id: string
   new_pin?: string
 }
 
@@ -693,6 +699,9 @@ const pinVerifyAnswerSchema = z.object({
         .catch(undefined),
       show_seconds: optionalNumber,
       change_required: z.boolean().nullish().catch(undefined),
+      /** `check`: whether the code may be used for Set PIN, and for how long. */
+      code_valid: z.boolean().nullish().catch(undefined),
+      expires_in_seconds: optionalNumber,
     })
     .nullish()
     .catch(undefined),
@@ -712,6 +721,10 @@ export interface PinVerified {
   /** How long the PIN may stay on screen. */
   showSeconds: number | null
   changeRequired: boolean
+  /** `check`: false when the backend says the code can't be used (null when it doesn't say). */
+  codeValid: boolean | null
+  /** `check`: how long the code still works. */
+  codeExpiresInSeconds: number | null
 }
 
 /**
@@ -5719,6 +5732,8 @@ export const api = {
         pin: answer.result?.pin?.trim() ?? '',
         showSeconds: answer.result?.show_seconds ?? null,
         changeRequired: answer.result?.change_required === true,
+        codeValid: answer.result?.code_valid ?? null,
+        codeExpiresInSeconds: answer.result?.expires_in_seconds ?? null,
       }
     },
     /** The signed-in person's own profile (`GET /hr/profile`, answer `{ profile }`). */
