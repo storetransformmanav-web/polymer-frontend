@@ -107,7 +107,23 @@ const UK_FIELD: Partial<Record<ProfileUpdateField, UkField>> = {
   postcode: 'postcode',
   emergency_name: 'emergency_name',
   emergency_phone: 'emergency_phone',
+  // A home contact follows the same rules as the emergency contact.
+  home_contact_name: 'emergency_name',
+  home_contact_phone: 'emergency_phone',
+  date_of_birth: 'date_of_birth',
+  tax_code: 'tax_code',
+  ni_number: 'ni_number',
+  ni_category: 'ni_category',
+  joining_date: 'joining_date',
+  leaving_date: 'leaving_date',
 }
+
+/** The profile's date fields: a date box, shown as a day ("4 May 1990"). */
+const DATE_FIELDS = new Set<ProfileUpdateField>([
+  'date_of_birth',
+  'joining_date',
+  'leaving_date',
+])
 
 /** What a set PIN looks like: always the same, so it doesn't give away the PIN's length. */
 const PIN_MASK = '******'
@@ -137,6 +153,8 @@ export function ProfilePage() {
   /** The PIN while it is on screen, after its code was verified. Gone when the page is left. */
   const [viewed, setViewed] = useState<ViewedPin | null>(null)
   const hidePin = useCallback(() => setViewed(null), [])
+  /** When the page opened: whether the PIN is still locked is judged against it. */
+  const [openedAt] = useState(() => Date.now())
 
   useEffect(() => {
     if (!notice) return undefined
@@ -187,46 +205,66 @@ export function ProfilePage() {
 
   // A value the backend lists as editable gets the pencil; the rest are plain text.
   const editable = new Set(profile.editable_fields ?? [])
+  // The saved dates, so a new one is checked against them (joining before leaving…).
+  const related = {
+    joining_date: employee?.joining_date?.slice(0, 10) ?? '',
+    leaving_date: employee?.leaving_date?.slice(0, 10) ?? '',
+    date_of_birth: employee?.date_of_birth?.slice(0, 10) ?? '',
+  }
   const edit = (
     field: ProfileUpdateField,
     label: string,
     value: string | null | undefined,
+    options: {
+      /** What to show instead of the value (a masked NI number). */
+      shown?: string | null
+      /** The box starts empty (the saved value is masked, so it can't be edited in place). */
+      startEmpty?: boolean
+    } = {},
   ): ReactNode => {
-    if (!editable.has(field)) return value
+    const isDate = DATE_FIELDS.has(field)
+    const saved = isDate ? (value ?? '').slice(0, 10) : (value ?? '')
+    const visible = options.shown ?? (isDate ? date(saved) : saved)
+    if (!editable.has(field)) return visible
     const uk = UK_FIELD[field]
+    const mode = uk ? UK_INPUT_MODE[uk] : undefined
     return (
       <DoubleClickEdit
-        value={value ?? ''}
+        value={options.startEmpty ? '' : saved}
         label={label}
         placeholder={uk && UK_PLACEHOLDERS[uk]}
-        inputMode={uk && UK_INPUT_MODE[uk] === 'tel' ? 'tel' : undefined}
+        inputMode={mode === 'email' ? undefined : mode}
+        inputType={isDate ? 'date' : undefined}
         maxLength={uk && UK_LIMITS[uk]}
         filter={uk && ((text) => filterUkInput(uk, text))}
-        validate={uk && ((text) => validateUkField(uk, text))}
+        validate={uk && ((text) => validateUkField(uk, text, related))}
         showIcon
         rowActionIcon
         busy={asking !== null && field in asking.body}
         display={
-          value ? (
-            <span className="break-words">{value}</span>
+          visible ? (
+            <span className="break-words">{visible}</span>
           ) : (
             <span className="text-text-muted font-normal">—</span>
           )
         }
         onCommit={(raw) => {
           const next = uk ? normalizeUkField(uk, raw) : raw.trim()
-          if (next === (value ?? '').trim()) return
+          if (next === saved.trim()) return
           setNotice(null)
           setAsking({
             label,
-            from: value || 'Empty',
-            to: next || 'Empty',
+            from: visible || 'Empty',
+            to: (isDate ? date(next) : next) || 'Empty',
             body: { [field]: next },
           })
         }}
       />
     )
   }
+  const pinLocked = Boolean(
+    pin?.locked_until && new Date(pin.locked_until).getTime() > openedAt,
+  )
 
   return (
     <article
@@ -343,6 +381,25 @@ export function ProfilePage() {
               </dl>
             </DetailSection>
 
+            <DetailSection title="Home contact" icon={UsersIcon} compact>
+              <dl className="m-0">
+                <Row label="Name" wrap>
+                  {edit(
+                    'home_contact_name',
+                    'Home contact name',
+                    employee?.home_contact?.name,
+                  )}
+                </Row>
+                <Row label="Phone" wrap>
+                  {edit(
+                    'home_contact_phone',
+                    'Home contact phone',
+                    employee?.home_contact?.phone,
+                  )}
+                </Row>
+              </dl>
+            </DetailSection>
+
             <DetailSection title="Emergency contact" icon={PhoneIcon} compact>
               <dl className="m-0">
                 <Row label="Name" wrap>
@@ -377,8 +434,12 @@ export function ProfilePage() {
                   </Row>
                 </div>
                 <div className="border-border min-w-0 border-t pt-1.5 md:border-t-0 md:border-l md:pt-0 md:pl-4">
-                  <Row label="Joining date">{date(employee?.joining_date)}</Row>
-                  <Row label="Leaving date">{date(employee?.leaving_date)}</Row>
+                  <Row label="Joining date" wrap>
+                    {edit('joining_date', 'Joining date', employee?.joining_date)}
+                  </Row>
+                  <Row label="Leaving date" wrap>
+                    {edit('leaving_date', 'Leaving date', employee?.leaving_date)}
+                  </Row>
                   <Row label="Shift starts">
                     {employee?.shift_start
                       ? `${employee.shift_start}${
@@ -395,12 +456,23 @@ export function ProfilePage() {
             <DetailSection title="Tax & National Insurance" icon={FileTextIcon} compact>
               <dl className="m-0 grid md:grid-cols-2">
                 <div className="min-w-0 md:pr-4">
-                  <Row label="Tax code">{employee?.tax_code}</Row>
-                  <Row label="NI number">{employee?.ni_number}</Row>
+                  <Row label="Tax code" wrap>
+                    {edit('tax_code', 'Tax code', employee?.tax_code)}
+                  </Row>
+                  <Row label="NI number" wrap>
+                    {edit('ni_number', 'NI number', employee?.ni_number, {
+                      // A masked number ("AB ** ** ** C") can't be edited in place: type it anew.
+                      startEmpty: employee?.ni_number_masked === true,
+                    })}
+                  </Row>
                 </div>
                 <div className="border-border min-w-0 border-t pt-1.5 md:border-t-0 md:border-l md:pt-0 md:pl-4">
-                  <Row label="NI category">{employee?.ni_category}</Row>
-                  <Row label="Date of birth">{date(employee?.date_of_birth)}</Row>
+                  <Row label="NI category" wrap>
+                    {edit('ni_category', 'NI category', employee?.ni_category)}
+                  </Row>
+                  <Row label="Date of birth" wrap>
+                    {edit('date_of_birth', 'Date of birth', employee?.date_of_birth)}
+                  </Row>
                 </div>
               </dl>
             </DetailSection>
@@ -471,7 +543,31 @@ export function ProfilePage() {
                   <Row label="Failed attempts">
                     {pin?.failed_attempts == null ? null : String(pin.failed_attempts)}
                   </Row>
-                  <Row label="Locked until">{dateTime(pin?.locked_until)}</Row>
+                  <Row label="Locked until" wrap>
+                    {pin?.locked_until ? (
+                      <span className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span>{dateTime(pin.locked_until)}</span>
+                        {pinLocked && editable.has('unlock_security_pin') && (
+                          <button
+                            type="button"
+                            disabled={asking !== null}
+                            onClick={() => {
+                              setNotice(null)
+                              setAsking({
+                                label: 'Security PIN',
+                                from: 'Locked',
+                                to: 'Unlocked',
+                                body: { unlock_security_pin: true },
+                              })
+                            }}
+                            className="border-border bg-bg text-text hover:border-accent cursor-pointer rounded-md border px-2 py-0.5 text-[0.75rem] font-semibold transition-colors disabled:opacity-50"
+                          >
+                            Unlock PIN
+                          </button>
+                        )}
+                      </span>
+                    ) : null}
+                  </Row>
                 </div>
               </dl>
             </DetailSection>

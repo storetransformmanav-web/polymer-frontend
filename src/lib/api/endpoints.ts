@@ -545,6 +545,11 @@ const userEmployeeSchema = z.object({
     .catch(undefined),
   shift_start: profileText,
   late_grace_minutes: z.number().nullish().catch(undefined),
+  /** A second contact at home (`PUT /hr/profile`'s `home_contact_name` / `_phone`). */
+  home_contact: z
+    .object({ name: profileText, phone: profileText })
+    .nullish()
+    .catch(undefined),
   security_pin: z
     .object({
       is_set: z.boolean().nullish().catch(undefined),
@@ -697,8 +702,9 @@ export interface PinVerified {
 }
 
 /**
- * The fields `PUT /hr/profile` takes — the API's own names, the same ones the profile's
- * `editable_fields` lists. Any subset may be sent; only what changed is.
+ * The text fields `PUT /hr/profile` takes — the API's own names, the same ones the profile's
+ * `editable_fields` lists (dates as `YYYY-MM-DD`). Any subset may be sent; only what changed is.
+ * Which of them the person may change is the answer's `editable_fields`; the backend decides.
  */
 export const PROFILE_UPDATE_FIELDS = [
   'first_name',
@@ -710,10 +716,21 @@ export const PROFILE_UPDATE_FIELDS = [
   'postcode',
   'emergency_name',
   'emergency_phone',
+  'home_contact_name',
+  'home_contact_phone',
+  'date_of_birth',
+  'tax_code',
+  'ni_number',
+  'ni_category',
+  'joining_date',
+  'leaving_date',
   'security_pin',
 ] as const
 export type ProfileUpdateField = (typeof PROFILE_UPDATE_FIELDS)[number]
-export type ProfileUpdateBody = Partial<Record<ProfileUpdateField, string>>
+export type ProfileUpdateBody = Partial<Record<ProfileUpdateField, string>> & {
+  /** Clears a locked PIN (too many wrong tries). */
+  unlock_security_pin?: boolean
+}
 
 /** What `PUT /hr/profile` answers: a message and the updated profile (read leniently). */
 const profileUpdateAnswerSchema = z.object({
