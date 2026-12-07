@@ -117,8 +117,11 @@ export function SecurityPinDialog({
   const expiresIn = secondsUntil(expiresAt, now)
   const resendIn = secondsUntil(resendAt, now) ?? 0
   const busy = pin.isRequesting || pin.isVerifying
-  const codeReady = code.length === CODE_LENGTH
-  const pinsReady = newPin.length === PIN_LENGTH && confirmPin.length === PIN_LENGTH
+  // The boxes may hold gaps (a deleted digit leaves its box empty): only all digits counts.
+  const allDigits = (text: string, length: number) =>
+    text.length === length && /^\d+$/.test(text)
+  const codeReady = allDigits(code, CODE_LENGTH)
+  const pinsReady = allDigits(newPin, PIN_LENGTH) && allDigits(confirmPin, PIN_LENGTH)
 
   async function sendCode() {
     if (pin.isRequesting) return
@@ -330,6 +333,7 @@ export function SecurityPinDialog({
               <OtpInput
                 label="Verification code"
                 length={CODE_LENGTH}
+                independent
                 value={code}
                 disabled={busy}
                 invalid={Boolean(pin.verifyError)}

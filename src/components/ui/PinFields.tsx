@@ -55,6 +55,8 @@ export function PinFields({
     variant: 'tiles' as const,
     // Typing the last digit never throws the person out of the PIN boxes.
     keepFocus: true,
+    // Deleting one digit empties only its box; the others stay where they are.
+    independent: true,
     disabled,
     invalid: Boolean(error),
     describedBy: error ? errorId : undefined,

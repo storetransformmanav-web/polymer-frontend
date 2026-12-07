@@ -29,7 +29,19 @@ export interface OtpInputProps {
    * leaving them as a code entry does so its form can be sent.
    */
   keepFocus?: boolean
+  /**
+   * Every box keeps its own digit (a PIN or code being edited): deleting one empties only that
+   * box — the digits after it stay where they are — and any box can be clicked and typed over.
+   * An empty box inside the value is a space (`"1 34"`), so the value is complete only when it is
+   * `length` digits; trailing empty boxes are left off (`"12"`).
+   */
+  independent?: boolean
 }
+
+/** An empty box in an `independent` value. */
+const GAP = ' '
+/** The boxes' digits as a value: a gap is a space, trailing gaps are dropped. */
+const pack = (slots: string[]) => slots.join('').replace(/ +$/, '')
 
 const BOX =
   'border-border text-text focus:border-accent focus:outline-accent-tint h-12 w-full min-w-0 rounded-lg border text-center text-xl transition-colors outline-none focus:outline-2 disabled:opacity-60'
@@ -57,9 +69,14 @@ export function OtpInput({
   variant = 'fill',
   describedBy,
   keepFocus = false,
+  independent = false,
 }: OtpInputProps) {
   const boxes = useRef<(HTMLInputElement | null)[]>([])
-  const digits = Array.from({ length }, (_, index) => value[index] ?? '')
+  const digits = Array.from({ length }, (_, index) => {
+    const digit = value[index] ?? ''
+    return digit === GAP ? '' : digit
+  })
+  const complete = (text: string) => text.length === length && /^\d+$/.test(text)
 
   function focusBox(index: number) {
     boxes.current[Math.max(0, Math.min(index, length - 1))]?.focus()
@@ -71,12 +88,17 @@ export function OtpInput({
   // this after render matters — each box's onFocus guard reads `value`.
   useEffect(() => {
     if (disabled) return
+    // Independent boxes move the focus themselves; only an empty value takes it here.
+    if (independent) {
+      if (autoFocus && value.length === 0) boxes.current[0]?.focus()
+      return
+    }
     const inGroup = boxes.current.some((box) => box === document.activeElement)
     // A full value being typed over (a pre-filled PIN) keeps the focus where the person is.
     if ((autoFocus && value.length === 0) || (inGroup && value.length < length)) {
       boxes.current[Math.min(value.length, length - 1)]?.focus()
     }
-  }, [value, disabled, length, autoFocus])
+  }, [value, disabled, length, autoFocus, independent])
 
   function commit(next: string) {
     onChange(next)
@@ -88,8 +110,49 @@ export function OtpInput({
     }
   }
 
+  /** Independent boxes: sets digits from `index` on, leaving every other box as it is. */
+  function placeDigits(index: number, incoming: string) {
+    const slots = digits.map((digit) => digit || GAP)
+    for (
+      let offset = 0;
+      offset < incoming.length && index + offset < length;
+      offset += 1
+    ) {
+      slots[index + offset] = incoming[offset] ?? GAP
+    }
+    const next = pack(slots)
+    onChange(next)
+    if (complete(next) && !complete(value)) {
+      if (!keepFocus) (document.activeElement as HTMLElement | null)?.blur()
+      onComplete?.(next)
+    }
+    return next
+  }
+
+  /** Independent boxes: empties one box only (the digits after it stay in their boxes). */
+  function clearBox(index: number) {
+    const slots = digits.map((digit) => digit || GAP)
+    slots[index] = GAP
+    onChange(pack(slots))
+  }
+
   function handleChange(index: number, event: ChangeEvent<HTMLInputElement>) {
     let incoming = event.target.value.replace(/\D/g, '')
+
+    if (independent) {
+      if (!incoming) {
+        clearBox(index)
+        return
+      }
+      // Typing over a filled box yields "<old><new>" (or "<new><old>"): keep the new digit.
+      if (digits[index] && incoming.length === 2) {
+        incoming = incoming[0] === digits[index] ? incoming[1] : incoming[0]
+      }
+      placeDigits(index, incoming)
+      // On to the next box, ready to type (over) it.
+      if (index + incoming.length < length) focusBox(index + incoming.length)
+      return
+    }
 
     if (!incoming) {
       // The digit in this box was deleted: close the gap.
@@ -110,6 +173,24 @@ export function OtpInput({
   }
 
   function handleKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>) {
+    if (independent) {
+      if (event.key === 'Backspace' && !digits[index] && index > 0) {
+        // An empty box: Backspace goes back and empties the box before it.
+        event.preventDefault()
+        clearBox(index - 1)
+        focusBox(index - 1)
+      } else if (event.key === 'Delete') {
+        event.preventDefault()
+        clearBox(index)
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        focusBox(index - 1)
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        focusBox(index + 1)
+      }
+      return
+    }
     if (event.key === 'Backspace' && !digits[index] && index > 0) {
       event.preventDefault()
       onChange(value.slice(0, index - 1))
@@ -122,10 +203,16 @@ export function OtpInput({
     }
   }
 
-  function handlePaste(event: ClipboardEvent<HTMLInputElement>) {
+  function handlePaste(index: number, event: ClipboardEvent<HTMLInputElement>) {
     event.preventDefault()
     const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, length)
-    if (pasted) commit(pasted)
+    if (!pasted) return
+    if (independent) {
+      // A whole PIN or code fills every box; a shorter one fills from the box pasted into.
+      const start = pasted.length === length ? 0 : index
+      placeDigits(start, pasted)
+      focusBox(Math.min(start + pasted.length, length - 1))
+    } else commit(pasted)
   }
 
   return (
@@ -153,10 +240,11 @@ export function OtpInput({
           className={`${BOX} ${VARIANTS[variant]} ${invalid ? 'border-danger' : ''}`}
           onChange={(event) => handleChange(index, event)}
           onKeyDown={(event) => handleKeyDown(index, event)}
-          onPaste={handlePaste}
+          onPaste={(event) => handlePaste(index, event)}
           onFocus={(event) => {
-            // Never land past the first empty box, so the value stays contiguous.
-            if (index > value.length) focusBox(value.length)
+            // Never land past the first empty box, so the value stays contiguous (independent
+            // boxes can be filled in any order).
+            if (!independent && index > value.length) focusBox(value.length)
             else event.target.select()
           }}
         />

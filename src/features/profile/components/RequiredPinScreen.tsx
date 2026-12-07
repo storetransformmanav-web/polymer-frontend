@@ -93,8 +93,10 @@ export function RequiredPinScreen() {
 
   function checkPin(): string {
     if (!length) return 'Choose a 4 or 6 digit security PIN'
-    if (newPin.length !== length) return `Enter all ${length} digits of the security PIN`
-    if (confirmPin.length !== length) return 'Enter the PIN again to confirm it'
+    if (newPin.length !== length || !/^\d+$/.test(newPin))
+      return `Enter all ${length} digits of the security PIN`
+    if (confirmPin.length !== length || !/^\d+$/.test(confirmPin))
+      return 'Enter the PIN again to confirm it'
     if (confirmPin !== newPin) return "The two PINs don't match"
     return ''
   }
