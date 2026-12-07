@@ -134,13 +134,6 @@ const STATUS_OPTIONS: PillOption[] = [
   { value: 'inactive', label: 'Inactive', tone: 'neutral' },
 ]
 
-/** The usual order of the work schedule's day keys; any other key follows them. */
-const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
-const dayRank = (key: string) => {
-  const index = DAY_ORDER.indexOf(key.toLowerCase())
-  return index < 0 ? DAY_ORDER.length : index
-}
-
 /** What a set PIN looks like: always the same, so it doesn't give away the PIN's length. */
 const PIN_MASK = '******'
 /** The PIN's View and Edit buttons: a list's row action (the product list's size and hover). */
@@ -225,9 +218,6 @@ export function ProfilePage() {
   const managerName = manager?.full_name
     ? `${manager.full_name}${manager.employee_code ? ` · ${manager.employee_code}` : ''}`
     : ''
-  const schedule = Object.entries(employee?.work_schedule ?? {}).sort(
-    ([a], [b]) => dayRank(a) - dayRank(b),
-  )
 
   // A value the backend lists as editable gets the pencil; the rest are plain text.
   const editable = new Set(profile.editable_fields ?? [])
@@ -571,13 +561,6 @@ export function ProfilePage() {
                       managerName || null
                     )}
                   </Row>
-                  <Row label="Salary">
-                    {employee?.salary_text ??
-                      (employee?.salary != null
-                        ? `${employee.salary}${employee.salary_type ? ` · ${employee.salary_type}` : ''}`
-                        : null)}
-                  </Row>
-                  <Row label="Licence number">{employee?.licence_number}</Row>
                 </div>
                 <div className="border-border min-w-0 border-t pt-1.5 md:border-t-0 md:border-l md:pt-0 md:pl-4">
                   <Row label="Joining date" wrap>
@@ -598,20 +581,6 @@ export function ProfilePage() {
                 </div>
               </dl>
             </DetailSection>
-
-            {schedule.length > 0 && (
-              <DetailSection title="Work schedule" icon={ClockIcon} compact>
-                <dl className="m-0 grid md:grid-cols-2 md:gap-x-4">
-                  {schedule.map(([day, hours]) => (
-                    <Row key={day} label={day.charAt(0).toUpperCase() + day.slice(1)}>
-                      {hours?.start || hours?.end
-                        ? `${hours.start ?? '—'} – ${hours.end ?? '—'}`
-                        : null}
-                    </Row>
-                  ))}
-                </dl>
-              </DetailSection>
-            )}
 
             <DetailSection title="Tax & National Insurance" icon={FileTextIcon} compact>
               <dl className="m-0 grid md:grid-cols-2">
