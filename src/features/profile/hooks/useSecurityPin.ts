@@ -24,7 +24,8 @@ export function useSecurityPin() {
     retry: false,
     gcTime: 0,
     onSuccess: (_result, body) => {
-      if (body.action === 'change') {
+      // Only a call that set a PIN changes the profile (the code check alone does not).
+      if (body.action === 'change' && body.new_pin) {
         void queryClient.invalidateQueries({ queryKey: ['profile'] })
       }
     },

@@ -4,14 +4,13 @@ import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import {
   ArrowLeftIcon,
   ClockIcon,
-  EyeIcon,
-  EyeOffIcon,
   LockIcon,
   MailIcon,
   ShieldCheckIcon,
   SpinnerIcon,
 } from '../../../components/ui/icons.tsx'
 import { OtpInput } from '../../../components/ui/OtpInput.tsx'
+import { PinFields } from '../../../components/ui/PinFields.tsx'
 import type { PinAction, PinCodeSent } from '../../../lib/api/endpoints.ts'
 import { useNow } from '../hooks/useNow.ts'
 import { useSecurityPin } from '../hooks/useSecurityPin.ts'
@@ -23,14 +22,14 @@ const BUTTON =
   'inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-[0.88rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 const PRIMARY = `${BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`
 const SECONDARY = `${BUTTON} border-border bg-bg text-text hover:border-accent`
-const INPUT =
-  'border-border bg-bg text-text focus:border-accent focus:outline-accent-tint aria-[invalid=true]:border-danger h-11 w-full min-w-0 rounded-lg border px-3 text-[0.95rem] font-semibold tracking-widest outline-none focus:outline-2'
-const LABEL = 'text-text flex flex-col gap-1.5 text-[0.82rem] font-semibold'
 const LINK =
   'text-accent hover:text-accent-hover disabled:text-text-muted cursor-pointer border-none bg-transparent p-0 text-[0.82rem] font-semibold disabled:cursor-default'
 
 /** How many boxes the emailed code has (the API's answers don't say). */
 const CODE_LENGTH = 6
+
+/** The new PIN's digits: four boxes, as on Add user. */
+const PIN_LENGTH = 4
 
 /** Send the code → verify it → (change only) set the new PIN. */
 type Step = 'request' | 'code' | 'pin'
@@ -75,8 +74,9 @@ function EmailPill({ email }: { email: string }) {
 /**
  * The security PIN window, in steps. **View** and **Edit** both start by emailing a one-time code
  * (Send Code) and entering it in six boxes (Verify Code). View: the code is checked, the window
- * closes and the PIN shows on the profile page. Edit: a third step takes the new PIN twice, and
- * the code and PIN are sent together — the API has one call that checks the code and sets the PIN.
+ * closes and the PIN shows on the profile page. Edit: Verify code checks the code on its own
+ * (`/hr/pin/verify` with no `new_pin`), and only then does a third step take the new PIN twice in
+ * four boxes each; Set PIN sends the code and the PIN together.
  * A wrong code or a refused PIN shows the backend's own message, and nothing typed is lost. The
  * timers and the error messages are the backend's.
  */
@@ -108,7 +108,6 @@ export function SecurityPinDialog({
   const [code, setCode] = useState('')
   const [newPin, setNewPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
-  const [reveal, setReveal] = useState(false)
   const [mismatch, setMismatch] = useState(false)
   /** A verified answer that carried no PIN: said in the window instead of closing it. */
   const [noPin, setNoPin] = useState<string | null>(null)
@@ -117,7 +116,7 @@ export function SecurityPinDialog({
   const resendIn = secondsUntil(resendAt, now) ?? 0
   const busy = pin.isRequesting || pin.isVerifying
   const codeReady = code.length === CODE_LENGTH
-  const pinsReady = newPin.trim() !== '' && confirmPin.trim() !== ''
+  const pinsReady = newPin.length === PIN_LENGTH && confirmPin.length === PIN_LENGTH
 
   async function sendCode() {
     if (pin.isRequesting) return
@@ -162,6 +161,22 @@ export function SecurityPinDialog({
     }
   }
 
+  /**
+   * Change: the code is checked on its own before the new PIN is asked for — the same
+   * `/hr/pin/verify` call with no `new_pin` (the API has no code-only call). A refusal shows the
+   * backend's message here and the step stays; only an accepted code moves on to Set PIN.
+   */
+  async function checkCode() {
+    if (pin.isVerifying) return
+    try {
+      await pin.verifyCode({ action: 'change', code: code.trim(), user_id: userId })
+      pin.clearVerifyError()
+      setStep('pin')
+    } catch {
+      // The backend's message is shown in the window.
+    }
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault()
     if (busy) return
@@ -169,10 +184,8 @@ export function SecurityPinDialog({
     else if (step === 'code') {
       if (!codeReady) return
       setNoPin(null)
-      if (action === 'change') {
-        pin.clearVerifyError()
-        setStep('pin')
-      } else void verify()
+      if (action === 'change') void checkCode()
+      else void verify()
     } else if (pinsReady) {
       if (newPin.trim() !== confirmPin.trim()) {
         setMismatch(true)
@@ -198,22 +211,15 @@ export function SecurityPinDialog({
         }
       : step === 'code'
         ? {
-            label:
-              action === 'change'
-                ? 'Continue'
-                : pin.isVerifying
-                  ? 'Verifying…'
-                  : 'Verify code',
+            label: pin.isVerifying ? 'Verifying…' : 'Verify code',
             icon: <ShieldCheckIcon width={16} height={16} />,
             disabled: !codeReady || busy,
           }
         : {
-            label: pin.isVerifying ? 'Saving…' : 'Verify and set PIN',
+            label: pin.isVerifying ? 'Saving…' : 'Set PIN',
             icon: <LockIcon width={16} height={16} />,
             disabled: !pinsReady || busy,
           }
-
-  const secretType = reveal ? 'text' : 'password'
 
   return (
     <Dialog
@@ -362,55 +368,27 @@ export function SecurityPinDialog({
               icon={<LockIcon width={26} height={26} />}
               title="Set your new PIN"
             >
-              Enter it twice. Your code is checked when you save.
+              Your code is verified. Enter the new 4-digit PIN twice.
             </StepIntro>
-            <label className={LABEL}>
-              New PIN
-              <input
-                autoFocus
-                type={secretType}
-                inputMode="numeric"
-                autoComplete="new-password"
-                maxLength={20}
-                value={newPin}
-                onChange={(event) => {
-                  setNewPin(event.target.value)
-                  setMismatch(false)
-                  pin.clearVerifyError()
-                }}
-                className={INPUT}
-              />
-            </label>
-            <label className={LABEL}>
-              Confirm new PIN
-              <input
-                type={secretType}
-                inputMode="numeric"
-                autoComplete="new-password"
-                maxLength={20}
-                value={confirmPin}
-                aria-invalid={mismatch ? true : undefined}
-                onChange={(event) => {
-                  setConfirmPin(event.target.value)
-                  setMismatch(false)
-                  pin.clearVerifyError()
-                }}
-                className={INPUT}
-              />
-            </label>
-            <button
-              type="button"
-              aria-pressed={reveal}
-              onClick={() => setReveal((value) => !value)}
-              className={`${LINK} inline-flex items-center gap-1.5 self-start`}
-            >
-              {reveal ? (
-                <EyeOffIcon width={15} height={15} />
-              ) : (
-                <EyeIcon width={15} height={15} />
-              )}
-              {reveal ? 'Hide PINs' : 'Show PINs'}
-            </button>
+            <PinFields
+              id={`${formId}-new-pin`}
+              length={PIN_LENGTH}
+              fixedLength
+              onLengthChange={() => {}}
+              pin={newPin}
+              onPinChange={(value) => {
+                setNewPin(value)
+                setMismatch(false)
+                pin.clearVerifyError()
+              }}
+              confirm={confirmPin}
+              onConfirmChange={(value) => {
+                setConfirmPin(value)
+                setMismatch(false)
+                pin.clearVerifyError()
+              }}
+              disabled={busy}
+            />
             {mismatch && (
               <FormMessage tone="error">The two PINs don&apos;t match.</FormMessage>
             )}

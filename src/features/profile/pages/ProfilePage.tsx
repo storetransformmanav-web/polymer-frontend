@@ -83,6 +83,22 @@ function Row({
   )
 }
 
+/**
+ * An example in each empty box, in UK form (made-up details, never a real person's). The
+ * backend checks what is sent.
+ */
+const PLACEHOLDERS: Partial<Record<ProfileUpdateField, string>> = {
+  first_name: 'e.g. Jane',
+  last_name: 'e.g. Smith',
+  phone: 'e.g. 07700 900123',
+  address_line1: 'e.g. 10 High Street',
+  address_line2: 'e.g. Flat 2 (optional)',
+  city: 'e.g. London',
+  postcode: 'e.g. SW1A 1AA',
+  emergency_name: 'e.g. John Smith',
+  emergency_phone: 'e.g. 07700 900123',
+}
+
 /** What a set PIN looks like: always the same, so it doesn't give away the PIN's length. */
 const PIN_MASK = '******'
 /** The PIN's View and Edit buttons: a list's row action (the product list's size and hover). */
@@ -171,6 +187,8 @@ export function ProfilePage() {
       <DoubleClickEdit
         value={value ?? ''}
         label={label}
+        placeholder={PLACEHOLDERS[field]}
+        inputMode={field === 'phone' || field === 'emergency_phone' ? 'tel' : undefined}
         showIcon
         rowActionIcon
         busy={asking !== null && field in asking.body}
