@@ -39,7 +39,17 @@ const collection = {
 } as unknown as CollectionDetail
 
 const detailsState = {
-  table: { search: '', sort: 'position', order: 'asc', page: 1, pageSize: 25 },
+  table: {
+    search: '',
+    sort: 'position',
+    order: 'asc',
+    page: 1,
+    pageSize: 25,
+    status: '',
+    productType: '',
+  },
+  statusCounts: null,
+  productTypes: [],
   setTable: vi.fn(),
   products: PRODUCTS,
   productsPage: { page: 1, page_size: 25, total: 2, total_pages: 1, has_next: false },

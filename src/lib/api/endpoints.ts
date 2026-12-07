@@ -3591,7 +3591,12 @@ const collectionConditionSchema = z.object({
   label: z.string().nullish(),
 })
 
-/** Which page of a collection's products the details answer holds. */
+/**
+ * Which page of a collection's products the details answer holds, and the filters it was read
+ * with. `status_counts` (products per status) and `product_types` cover the **whole**
+ * collection, whatever the filters — they feed the Products tab's Status and Type dropdowns.
+ * Read leniently, so an odd value never fails the page.
+ */
 const collectionProductsPageSchema = z.object({
   page: z.number(),
   page_size: z.number(),
@@ -3599,6 +3604,13 @@ const collectionProductsPageSchema = z.object({
   total_pages: z.number(),
   has_next: z.boolean().nullish(),
   sort: z.string().nullish(),
+  status: z
+    .union([z.array(z.string()), z.string()])
+    .nullish()
+    .catch(undefined),
+  product_type: z.string().nullish().catch(undefined),
+  status_counts: z.record(z.string(), z.number()).nullish().catch(undefined),
+  product_types: z.array(z.string()).nullish().catch(undefined),
 })
 
 /**
@@ -3758,8 +3770,23 @@ export interface CollectionProductsParams {
   search?: string
   sort?: CollectionProductSort
   order?: 'asc' | 'desc'
+  /**
+   * Comma-separated product statuses (`active`, `draft`, `archived`, `unlisted`); empty = every
+   * status. Documented on `GET /collections/{id}`.
+   */
+  status?: string
+  /** Only products of this product type (any letter case), from `products_page.product_types`. */
+  product_type?: string
   shop?: string
 }
+
+/** The product statuses a collection's products can be filtered by (`status`). */
+export const COLLECTION_PRODUCT_STATUSES = [
+  'active',
+  'draft',
+  'archived',
+  'unlisted',
+] as const
 
 /** One move of `POST …/products/reorder`: a product (its `id`) and its new place, 1 = first. */
 export interface CollectionProductMove {

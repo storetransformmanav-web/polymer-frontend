@@ -26,10 +26,11 @@ import {
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField.tsx'
 import { useDebouncedField } from '../../../hooks/useDebouncedField.ts'
 import { useLinkedState } from '../../../hooks/useLinkedState.ts'
-import type {
-  CollectionDetail,
-  CollectionProduct,
-  CollectionProductSort,
+import {
+  COLLECTION_PRODUCT_STATUSES,
+  type CollectionDetail,
+  type CollectionProduct,
+  type CollectionProductSort,
 } from '../../../lib/api/endpoints.ts'
 import { formatPrice } from '../../../lib/format.ts'
 import type {
@@ -64,6 +65,33 @@ const ORDER_OPTIONS: SelectOption[] = [
   { value: 'asc', label: 'Ascending' },
   { value: 'desc', label: 'Descending' },
 ]
+
+/** Word for a product status the API names (`active` → "Active"). */
+const statusWord = (status: string) =>
+  status.charAt(0).toUpperCase() + status.slice(1).toLowerCase()
+
+/** The Status dropdown: every status, then each one with its count for the whole collection. */
+function statusOptions(counts: Record<string, number> | null): SelectOption[] {
+  const known = new Map(
+    Object.entries(counts ?? {}).map(([key, value]) => [key.toLowerCase(), value]),
+  )
+  const total = counts ? [...known.values()].reduce((sum, value) => sum + value, 0) : null
+  const statuses = [
+    ...COLLECTION_PRODUCT_STATUSES,
+    ...[...known.keys()].filter(
+      (key) => !(COLLECTION_PRODUCT_STATUSES as readonly string[]).includes(key),
+    ),
+  ]
+  const withCount = (label: string, value: number | null | undefined) =>
+    value == null ? label : `${label} (${value.toLocaleString('en-GB')})`
+  return [
+    { value: '', label: withCount('All statuses', total) },
+    ...statuses.map((status) => ({
+      value: status,
+      label: withCount(statusWord(status), counts ? (known.get(status) ?? 0) : null),
+    })),
+  ]
+}
 
 const VIEWS = [
   { id: 'grid', label: 'Grid view', icon: GridIcon },
@@ -169,7 +197,7 @@ export function CollectionProducts({
       : collection.sort_order?.toUpperCase() !== 'MANUAL'
         ? 'To drag and drop, set Product order to Manually.'
         : !details.inCollectionOrder
-          ? 'To drag, clear the search and sort by Collection order, ascending.'
+          ? 'To drag, clear the search and filters and sort by Collection order, ascending.'
           : null
 
   return (
@@ -256,6 +284,40 @@ export function CollectionProducts({
             }
           />
         </div>
+        <span aria-hidden="true" className={DIVIDER} />
+        <div className="w-40 max-w-full" title="Product status">
+          <SelectField
+            compact
+            hideLabel
+            id="collection-products-status"
+            label="Product status"
+            value={table.status}
+            options={statusOptions(details.statusCounts)}
+            onChange={(status) => details.setTable({ status })}
+          />
+        </div>
+        {(details.productTypes.length > 0 || table.productType) && (
+          <div className="w-40 max-w-full" title="Product type">
+            <SelectField
+              compact
+              hideLabel
+              id="collection-products-type"
+              label="Product type"
+              value={table.productType}
+              options={[
+                { value: '', label: 'All product types' },
+                ...[
+                  ...details.productTypes,
+                  ...(table.productType &&
+                  !details.productTypes.includes(table.productType)
+                    ? [table.productType]
+                    : []),
+                ].map((type) => ({ value: type, label: type })),
+              ]}
+              onChange={(productType) => details.setTable({ productType })}
+            />
+          </div>
+        )}
         {productOrder && (
           <>
             <span aria-hidden="true" className={DIVIDER} />
@@ -352,8 +414,8 @@ export function CollectionProducts({
           <Message>
             <ProductsIcon width={28} height={28} />
             <p>
-              {table.search.trim()
-                ? 'No product in this collection matches your search.'
+              {table.search.trim() || table.status || table.productType
+                ? 'No product in this collection matches your search and filters.'
                 : manual
                   ? 'This collection has no products yet.'
                   : 'No product matches the conditions yet. Shopify can take a few seconds — open the collection again shortly.'}

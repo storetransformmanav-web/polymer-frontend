@@ -19,6 +19,7 @@ import {
   type CollectionListResponse,
   type CollectionProductSort,
   type CollectionProductsParams,
+  type CollectionProductsResponse,
   type CollectionRules,
   type CollectionUpdateBody,
   type MetafieldDefinitionBody,
@@ -148,6 +149,10 @@ export interface CollectionProductsState {
   order: 'asc' | 'desc'
   page: number
   pageSize: number
+  /** A product status (`active`, `draft`…), or '' for every status. */
+  status: string
+  /** A product type, or '' for every type. */
+  productType: string
 }
 
 export const DEFAULT_PRODUCTS_STATE: CollectionProductsState = {
@@ -156,6 +161,8 @@ export const DEFAULT_PRODUCTS_STATE: CollectionProductsState = {
   order: 'asc',
   page: 1,
   pageSize: 50,
+  status: '',
+  productType: '',
 }
 
 const detailKey = (id: string) => [ROOT, 'detail', id] as const
@@ -182,7 +189,9 @@ export function useCollectionDetails(id: string, shop: string) {
   // The answer to a save or a refresh is a collection holding a page of the backend's own size:
   // when that isn't the size on screen, the page is asked for with the products call instead.
   const heldSize = details.data?.products_page?.page_size
+  const filtered = table.status !== '' || table.productType !== ''
   const isFirstPage =
+    !filtered &&
     (heldSize === undefined || heldSize === table.pageSize) &&
     table.page === 1 &&
     table.search.trim() === '' &&
@@ -195,11 +204,27 @@ export function useCollectionDetails(id: string, shop: string) {
     sort: table.sort,
     order: table.order,
     ...(table.search.trim() ? { search: table.search.trim() } : {}),
+    ...(table.status ? { status: table.status } : {}),
+    ...(table.productType ? { product_type: table.productType } : {}),
     ...(shop ? { shop } : {}),
   }
   const products = useQuery({
     queryKey: [...detailKey(id), 'products', params],
-    queryFn: () => api.collections.products(id, params),
+    // The status and type filters are documented on the details call (`GET /collections/{id}`),
+    // so a filtered page is read from it; any other page uses the lighter products call.
+    queryFn: async (): Promise<CollectionProductsResponse> => {
+      if (!filtered) return api.collections.products(id, params)
+      const answer = await api.collections.detail(id, params)
+      return {
+        items: answer.products,
+        page: answer.products_page?.page ?? table.page,
+        page_size: answer.products_page?.page_size ?? table.pageSize,
+        total: answer.products_page?.total ?? answer.products.length,
+        total_pages: answer.products_page?.total_pages ?? 1,
+        has_next: answer.products_page?.has_next,
+        sort: answer.products_page?.sort,
+      }
+    },
     placeholderData: keepPreviousData,
     staleTime: STALE_MS,
     enabled: id !== '' && !isFirstPage,
@@ -252,7 +277,10 @@ export function useCollectionDetails(id: string, shop: string) {
   // A row's place in the whole collection is only known when the page shows the collection's own
   // order, unsearched, and what is on screen really is the page asked for.
   const inCollectionOrder =
-    table.sort === 'position' && table.order === 'asc' && table.search.trim() === ''
+    table.sort === 'position' &&
+    table.order === 'asc' &&
+    table.search.trim() === '' &&
+    !filtered
   const pageIsCurrent = isFirstPage
     ? !details.isPending
     : !products.isPlaceholderData && !products.isFetching && Boolean(products.data)
@@ -349,6 +377,9 @@ export function useCollectionDetails(id: string, shop: string) {
     error: details.isError && !details.data ? toUserMessage(details.error) : null,
     retry: () => void details.refetch(),
     table,
+    /** Products per status and the product types, for the whole collection (the dropdowns). */
+    statusCounts: collection?.products_page?.status_counts ?? null,
+    productTypes: collection?.products_page?.product_types ?? [],
     products: page?.items ?? [],
     productsPage: page,
     productsPending: isFirstPage ? details.isPending : products.isPending,
