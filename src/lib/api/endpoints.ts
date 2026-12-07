@@ -3583,21 +3583,38 @@ const collectionListResponseSchema = z.object({
 const priceSchema = z.union([z.string(), z.number()]).nullish()
 
 /** One product of a collection (the details answer's `products`, `GET …/products`'s `items`). */
+/** A whole number sent as a number or as text; anything else reads as missing. */
+const looseNumber = z
+  .union([
+    z.number(),
+    z
+      .string()
+      .regex(/^-?\d+(\.\d+)?$/)
+      .transform(Number),
+  ])
+  .nullish()
+  .catch(null)
+/** A text value; anything else reads as missing. */
+const looseText = z.string().nullish().catch(null)
+
 const collectionProductSchema = z.object({
-  id: z.string(),
-  shopify_id: z.number().nullish(),
-  title: z.string(),
-  handle: z.string().nullish(),
-  status: z.string().nullish(),
-  total_inventory: z.number().nullish(),
-  image_url: z.string().nullish(),
+  id: z.union([z.string(), z.number()]).transform(String),
+  shopify_id: looseNumber,
+  title: z
+    .string()
+    .nullish()
+    .transform((title) => title ?? ''),
+  handle: looseText,
+  status: looseText,
+  total_inventory: looseNumber,
+  image_url: looseText,
   /** Its place in the collection's own order in Shopify. */
-  position: z.number().nullish(),
-  vendor: z.string().nullish(),
-  product_type: z.string().nullish(),
-  sku: z.string().nullish(),
-  price_min: priceSchema,
-  price_max: priceSchema,
+  position: looseNumber,
+  vendor: looseText,
+  product_type: looseText,
+  sku: looseText,
+  price_min: priceSchema.catch(null),
+  price_max: priceSchema.catch(null),
 })
 
 /** One condition of a smart collection, with the backend's own wording ("Price is greater than 10"). */
@@ -3821,6 +3838,48 @@ const collectionProductsResponseSchema = z.object({
   has_next: z.boolean().nullish(),
   sort: z.string().nullish(),
 })
+
+/**
+ * Reads `GET /collections/{id}/products` leniently: the rows under `items` or `products`, the
+ * paging at the top or in `products_page` / `pagination`, the whole answer possibly wrapped in
+ * `result` / `data`, numbers as numbers or text. Missing paging is worked out from what was asked.
+ */
+function readCollectionProducts(
+  data: unknown,
+  params: CollectionProductsParams,
+): CollectionProductsResponse {
+  let body: unknown = data
+  for (const key of ['result', 'data']) {
+    if (isRecord(body) && isRecord(body[key])) body = body[key]
+  }
+  if (isRecord(body) && isRecord(body.collection)) body = body.collection
+  const root = isRecord(body) ? body : {}
+  const paging = [root.products_page, root.pagination, root.meta].find(isRecord) ?? {}
+  const rows = [root.items, root.products].find(Array.isArray) ?? []
+  const items = z.array(collectionProductSchema).parse(rows)
+  const number = (key: string, fallback: number) => {
+    const parsed = looseNumber.parse(paging[key] ?? root[key])
+    return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : fallback
+  }
+  const page = number('page', params.page ?? 1)
+  const pageSize = number('page_size', params.page_size ?? Math.max(items.length, 1))
+  const total = number('total', (page - 1) * pageSize + items.length)
+  const totalPages = number(
+    'total_pages',
+    Math.max(1, Math.ceil(total / Math.max(pageSize, 1))),
+  )
+  const hasNext = paging.has_next ?? root.has_next
+  const sort = paging.sort ?? root.sort
+  return collectionProductsResponseSchema.parse({
+    items,
+    page,
+    page_size: pageSize,
+    total,
+    total_pages: totalPages,
+    has_next: typeof hasNext === 'boolean' ? hasNext : page < totalPages,
+    sort: typeof sort === 'string' ? sort : null,
+  })
+}
 
 /** `GET /collections/rule-options` answers `{ options }`: what the conditions form offers. */
 const collectionRuleOptionsSchema = z.object({
@@ -4992,7 +5051,7 @@ export const api = {
       params: CollectionProductsParams = {},
     ): Promise<CollectionProductsResponse> {
       const data = await apiClient.get(ENDPOINTS.collections.products(id), { params })
-      return collectionProductsResponseSchema.parse(data)
+      return readCollectionProducts(data, params)
     },
 
     /**

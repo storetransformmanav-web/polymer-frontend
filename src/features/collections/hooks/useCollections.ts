@@ -155,12 +155,15 @@ export interface CollectionProductsState {
   productType: string
 }
 
+/** A collection's Products tab: 36 to 96 a page, in steps of 12 (the API's most is 100). */
+export const COLLECTION_PRODUCT_PAGE_SIZES = [36, 48, 60, 72, 84, 96] as const
+
 export const DEFAULT_PRODUCTS_STATE: CollectionProductsState = {
   search: '',
   sort: 'position',
   order: 'asc',
   page: 1,
-  pageSize: 50,
+  pageSize: COLLECTION_PRODUCT_PAGE_SIZES[0],
   status: '',
   productType: '',
 }

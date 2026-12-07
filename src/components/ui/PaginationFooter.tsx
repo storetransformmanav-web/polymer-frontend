@@ -3,9 +3,9 @@ import { SelectField } from './SelectField.tsx'
 
 const SIZES = [10, 25, 50, 100]
 
-/** The usual choices, plus the size in use when a page starts on another (20 on a collection's products). */
-const pageSizeOptions = (current: number) =>
-  (SIZES.includes(current) ? SIZES : [...SIZES, current].sort((a, b) => a - b)).map(
+/** The choices, plus the size in use when a page starts on another. */
+const pageSizeOptions = (current: number, sizes: readonly number[]) =>
+  (sizes.includes(current) ? [...sizes] : [...sizes, current].sort((a, b) => a - b)).map(
     (size) => ({ value: String(size), label: String(size) }),
   )
 
@@ -18,6 +18,8 @@ interface PaginationFooterProps {
   onPageSizeChange: (pageSize: number) => void
   /** A slimmer footer (smaller buttons and padding), for a table inside a card. */
   compact?: boolean
+  /** The page sizes offered; the usual 10 / 25 / 50 / 100 when left out. */
+  sizes?: readonly number[]
 }
 
 /** "Showing 1 to 25 of 6971 entries", page-size picker and page buttons. */
@@ -29,6 +31,7 @@ export function PaginationFooter({
   onPageChange,
   onPageSizeChange,
   compact = false,
+  sizes = SIZES,
 }: PaginationFooterProps) {
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(page * pageSize, total)
@@ -52,7 +55,7 @@ export function PaginationFooter({
             id="page-size"
             label="Entries per page"
             value={String(pageSize)}
-            options={pageSizeOptions(pageSize)}
+            options={pageSizeOptions(pageSize, sizes)}
             onChange={(value) => onPageSizeChange(Number(value))}
             hideLabel
             compact={compact}

@@ -33,9 +33,10 @@ import {
   type CollectionProductSort,
 } from '../../../lib/api/endpoints.ts'
 import { formatPrice } from '../../../lib/format.ts'
-import type {
-  CollectionProductsState,
-  useCollectionDetails,
+import {
+  COLLECTION_PRODUCT_PAGE_SIZES,
+  type CollectionProductsState,
+  type useCollectionDetails,
 } from '../hooks/useCollections.ts'
 import { isSmart } from '../utils/collectionDraft.ts'
 import { useProductsView } from '../hooks/useProductsView.ts'
@@ -556,6 +557,7 @@ export function CollectionProducts({
           compact
           page={page.page}
           pageSize={table.pageSize}
+          sizes={COLLECTION_PRODUCT_PAGE_SIZES}
           total={page.total}
           totalPages={page.total_pages}
           onPageChange={(next) => details.setTable({ page: next })}
