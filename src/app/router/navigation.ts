@@ -90,7 +90,7 @@ export const NAV_ENTRIES: NavEntry[] = [
         label: 'Orders',
         area: 'orders',
         icon: OrdersIcon,
-        badge: 'In Progress',
+        // badge: 'In Progress',
         shopScoped: true,
         fillHeight: true,
         syncs: 'orders',
