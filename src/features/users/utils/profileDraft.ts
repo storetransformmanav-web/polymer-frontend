@@ -10,7 +10,7 @@ import type {
 } from '../../../lib/api/endpoints.ts'
 import { formatDate } from '../../../lib/format.ts'
 import { buildUserUpdateBody, type UserChange } from './userEdit.ts'
-import { normalizeUkField, validateUkField } from './ukValidation.ts'
+import { normalizeUkField, validateUkField } from '../../../lib/ukValidation.ts'
 
 /** The employee details that are one line of text (or a date, a time or a number of minutes). */
 export type EmployeeField =

@@ -18,10 +18,11 @@ import {
   UK_INPUT_MODE,
   UK_LIMITS,
   UK_PLACEHOLDERS,
+  filterUkInput,
   normalizeUkField,
   validateSecurityPin,
   validateUkField,
-} from '../utils/ukValidation.ts'
+} from '../../../lib/ukValidation.ts'
 import type { AskUserUpdate } from './UserEditCells.tsx'
 
 type Kind = 'text' | 'date' | 'time' | 'number'
@@ -64,6 +65,7 @@ export function UserEmployeeCell({
       showIcon
       maxLength={UK_LIMITS[field]}
       placeholder={UK_PLACEHOLDERS[field]}
+      filter={(value) => filterUkInput(field, value)}
       inputMode={UK_INPUT_MODE[field] === 'email' ? undefined : UK_INPUT_MODE[field]}
       inputType={kind === 'text' ? undefined : kind}
       validate={(value) => validateUkField(field, value, related)}

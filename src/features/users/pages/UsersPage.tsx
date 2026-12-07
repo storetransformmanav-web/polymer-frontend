@@ -7,7 +7,6 @@ import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { PlusIcon, UsersIcon } from '../../../components/ui/icons.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
-import { UnsavedChangesGuard } from '../../../components/ui/UnsavedChangesGuard.tsx'
 import { useAccess } from '../../../hooks/useAccess.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import type { UserCreateBody, UserItem } from '../../../lib/api/endpoints.ts'
@@ -28,7 +27,6 @@ import { useUserDetails } from '../hooks/useUserDetails.ts'
 import { useUserTabs } from '../hooks/useUserTabs.ts'
 import { useUsers } from '../hooks/useUsers.ts'
 import { userName } from '../utils/format.ts'
-import { changedFields, type ProfileDraft } from '../utils/profileDraft.ts'
 
 /** How long the "user added" confirmation stays on screen. */
 const NOTICE_MS = 8000
@@ -90,24 +88,6 @@ export function UsersPage() {
     request: UserUpdateRequest
   } | null>(null)
   const { canManage } = useAccess('users')
-  // Profiles being edited, by user id: kept here so switching tabs or going to the list loses
-  // nothing. In memory only (they hold personal details).
-  const [drafts, setDrafts] = useState<Record<string, ProfileDraft>>({})
-  // A tab (or Clear: `id` null) asked to close while a profile has unsaved changes.
-  const [discarding, setDiscarding] = useState<{ id: string | null } | null>(null)
-  const unsaved = (id: string) =>
-    drafts[id] !== undefined && changedFields(drafts[id]).length > 0
-  const anyUnsaved = Object.keys(drafts).some(unsaved)
-
-  const setDraft = useCallback((id: string, draft: ProfileDraft | null) => {
-    setDrafts((current) => {
-      const next = { ...current }
-      if (draft) next[id] = draft
-      else delete next[id]
-      return next
-    })
-  }, [])
-
   // The form is on screen (at /users/new); anywhere else it is only kept.
   const creatingRoute = splat === 'new'
   // Also drawn while the address is /users/new, e.g. after the browser's Back button.
@@ -160,7 +140,6 @@ export function UsersPage() {
   }
 
   function closeUserTab(id: string) {
-    setDraft(id, null)
     const index = userTabs.tabs.findIndex((tab) => tab.id === id)
     const neighbour = userTabs.tabs[index + 1] ?? userTabs.tabs[index - 1]
     userTabs.closeTab(id)
@@ -169,7 +148,6 @@ export function UsersPage() {
 
   /** Clear: closes every opened user, and the New user form (asking first if it has text). */
   function clearTabs() {
-    setDrafts({})
     userTabs.clearTabs()
     if (activeId) navigate(LIST_PATH)
     if (formOpen) requestClose()
@@ -177,7 +155,6 @@ export function UsersPage() {
 
   function handleDeleted(user: UserToDelete, message: string) {
     setDeleting(null)
-    setDraft(user.id, null)
     userTabs.closeTab(user.id)
     setNotice(
       `Deleted “${user.name}”. ${message || 'The account is deactivated; its activity history is kept.'}`,
@@ -209,7 +186,7 @@ export function UsersPage() {
         tabs={[
           ...userTabs.tabs.map((tab) => ({
             id: tab.id,
-            label: `${tab.name ?? `${tab.id.slice(0, 8)}…`}${unsaved(tab.id) ? ' (unsaved)' : ''}`,
+            label: tab.name ?? `${tab.id.slice(0, 8)}…`,
             title: tab.email ?? undefined,
           })),
           ...(formOpen
@@ -226,10 +203,9 @@ export function UsersPage() {
         onSelect={(id) => navigate(id === NEW_TAB ? NEW_PATH : detailsPath(id))}
         onClose={(id) => {
           if (id === NEW_TAB) requestClose()
-          else if (unsaved(id)) setDiscarding({ id })
           else closeUserTab(id)
         }}
-        onClear={() => (anyUnsaved ? setDiscarding({ id: null }) : clearTabs())}
+        onClear={clearTabs}
       />
 
       {activeId && (
@@ -239,8 +215,6 @@ export function UsersPage() {
           shopNames={shopNames}
           roles={roles.roles}
           shops={shops}
-          draft={drafts[activeId] ?? null}
-          onDraftChange={(draft) => setDraft(activeId, draft)}
           onBack={() => navigate(LIST_PATH)}
         />
       )}
@@ -363,24 +337,6 @@ export function UsersPage() {
           user={deleting}
           onClose={closeDelete}
           onDone={(message) => handleDeleted(deleting, message)}
-        />
-      )}
-
-      <UnsavedChangesGuard
-        when={anyUnsaved}
-        lose="your unsaved profile changes"
-        within={LIST_PATH}
-      />
-
-      {discarding && (
-        <ConfirmCancelDialog
-          lose="your unsaved profile changes"
-          onConfirm={() => {
-            if (discarding.id === null) clearTabs()
-            else closeUserTab(discarding.id)
-            setDiscarding(null)
-          }}
-          onKeep={() => setDiscarding(null)}
         />
       )}
 

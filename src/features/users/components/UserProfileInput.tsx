@@ -7,7 +7,12 @@ import {
   type ProfileErrors,
   type ProfileField,
 } from '../utils/profileDraft.ts'
-import { UK_INPUT_MODE, UK_LIMITS, UK_PLACEHOLDERS } from '../utils/ukValidation.ts'
+import {
+  UK_INPUT_MODE,
+  UK_LIMITS,
+  UK_PLACEHOLDERS,
+  filterUkInput,
+} from '../../../lib/ukValidation.ts'
 
 const INPUT =
   'bg-bg text-text focus:border-accent focus:outline-accent-tint aria-[invalid=true]:border-danger h-8 w-full min-w-0 rounded-lg border px-2 text-[0.82rem] font-medium outline-none focus:outline-2'
@@ -68,7 +73,14 @@ export function UserProfileInput({
           maxLength={UK_LIMITS[field]}
           value={value}
           onClick={type === 'date' || type === 'time' ? openCalendar : undefined}
-          onChange={(event) => onChange(field, event.target.value)}
+          onChange={(event) =>
+            onChange(
+              field,
+              DATE_FIELDS.has(field) || field === 'shift_start'
+                ? event.target.value
+                : filterUkInput(field, event.target.value),
+            )
+          }
           className={className}
         />
       )}

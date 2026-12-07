@@ -19,6 +19,7 @@ export function DoubleClickEdit({
   inputMode,
   maxLength,
   placeholder,
+  filter,
   align = 'left',
   highlighted = false,
   showIcon = false,
@@ -44,6 +45,8 @@ export function DoubleClickEdit({
   inputMode?: 'numeric' | 'decimal' | 'text' | 'tel'
   maxLength?: number
   placeholder?: string
+  /** Cleans what is typed or pasted before it is shown (drops characters the field can't hold). */
+  filter?: (next: string) => string
   align?: 'left' | 'right' | 'center'
   /** Drawn as a tinted chip, so it reads as something to edit (the alt text under a picture). */
   highlighted?: boolean
@@ -156,7 +159,7 @@ export function DoubleClickEdit({
                 event.currentTarget.setSelectionRange(end, end)
               }}
               onChange={(event) => {
-                setDraft(event.target.value)
+                setDraft(filter ? filter(event.target.value) : event.target.value)
                 setProblem(null)
               }}
               onKeyDown={handleKeyDown}
@@ -202,7 +205,7 @@ export function DoubleClickEdit({
               placeholder={placeholder}
               onFocus={(event) => event.currentTarget.select()}
               onChange={(event) => {
-                setDraft(event.target.value)
+                setDraft(filter ? filter(event.target.value) : event.target.value)
                 setProblem(null)
               }}
               onKeyDown={handleKeyDown}

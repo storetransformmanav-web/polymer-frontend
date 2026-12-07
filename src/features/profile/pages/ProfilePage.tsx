@@ -37,6 +37,15 @@ import {
   ProfileUpdateDialog,
   type ProfileUpdateRequest,
 } from '../components/ProfileUpdateDialog.tsx'
+import {
+  UK_INPUT_MODE,
+  UK_LIMITS,
+  UK_PLACEHOLDERS,
+  filterUkInput,
+  normalizeUkField,
+  validateUkField,
+  type UkField,
+} from '../../../lib/ukValidation.ts'
 import { RevealedPin, type ViewedPin } from '../components/RevealedPin.tsx'
 import { SecurityPinDialog } from '../components/SecurityPinDialog.tsx'
 import { useProfile } from '../hooks/useProfile.ts'
@@ -84,19 +93,20 @@ function Row({
 }
 
 /**
- * An example in each empty box, in UK form (made-up details, never a real person's). The
- * backend checks what is sent.
+ * Each editable profile value's UK rules (`lib/ukValidation.ts`, shared with a user's page): the
+ * example in its empty box, what can be typed, the check before the question, and the form it is
+ * sent in (a postcode in capitals with one space, a phone as +44 …). The backend still checks.
  */
-const PLACEHOLDERS: Partial<Record<ProfileUpdateField, string>> = {
-  first_name: 'e.g. Jane',
-  last_name: 'e.g. Smith',
-  phone: 'e.g. 07700 900123',
-  address_line1: 'e.g. 10 High Street',
-  address_line2: 'e.g. Flat 2 (optional)',
-  city: 'e.g. London',
-  postcode: 'e.g. SW1A 1AA',
-  emergency_name: 'e.g. John Smith',
-  emergency_phone: 'e.g. 07700 900123',
+const UK_FIELD: Partial<Record<ProfileUpdateField, UkField>> = {
+  first_name: 'firstName',
+  last_name: 'lastName',
+  phone: 'phone',
+  address_line1: 'address_line1',
+  address_line2: 'address_line2',
+  city: 'city',
+  postcode: 'postcode',
+  emergency_name: 'emergency_name',
+  emergency_phone: 'emergency_phone',
 }
 
 /** What a set PIN looks like: always the same, so it doesn't give away the PIN's length. */
@@ -183,12 +193,16 @@ export function ProfilePage() {
     value: string | null | undefined,
   ): ReactNode => {
     if (!editable.has(field)) return value
+    const uk = UK_FIELD[field]
     return (
       <DoubleClickEdit
         value={value ?? ''}
         label={label}
-        placeholder={PLACEHOLDERS[field]}
-        inputMode={field === 'phone' || field === 'emergency_phone' ? 'tel' : undefined}
+        placeholder={uk && UK_PLACEHOLDERS[uk]}
+        inputMode={uk && UK_INPUT_MODE[uk] === 'tel' ? 'tel' : undefined}
+        maxLength={uk && UK_LIMITS[uk]}
+        filter={uk && ((text) => filterUkInput(uk, text))}
+        validate={uk && ((text) => validateUkField(uk, text))}
         showIcon
         rowActionIcon
         busy={asking !== null && field in asking.body}
@@ -199,7 +213,9 @@ export function ProfilePage() {
             <span className="text-text-muted font-normal">—</span>
           )
         }
-        onCommit={(next) => {
+        onCommit={(raw) => {
+          const next = uk ? normalizeUkField(uk, raw) : raw.trim()
+          if (next === (value ?? '').trim()) return
           setNotice(null)
           setAsking({
             label,

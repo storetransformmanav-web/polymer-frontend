@@ -14,9 +14,10 @@ import {
   UK_INPUT_MODE,
   UK_LIMITS,
   UK_PLACEHOLDERS,
+  filterUkInput,
   normalizeUkField,
   validateUkField,
-} from '../utils/ukValidation.ts'
+} from '../../../lib/ukValidation.ts'
 import type { UserUpdateRequest } from './UserUpdateDialog.tsx'
 
 /** Asks "Are you sure?" for a change; nothing is sent until the person says yes. */
@@ -65,6 +66,7 @@ export function UserTextCell({
         showIcon
         maxLength={UK_LIMITS[field]}
         placeholder={UK_PLACEHOLDERS[field]}
+        filter={(value) => filterUkInput(field, value)}
         inputMode={UK_INPUT_MODE[field] === 'email' ? undefined : UK_INPUT_MODE[field]}
         validate={(value) => validateUkField(field, value)}
         onCommit={(next) => {

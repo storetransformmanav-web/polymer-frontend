@@ -1,13 +1,28 @@
 /**
- * UK checks for the fields of a user's profile (`PUT /users/{user_id}`), shared by the edit mode
- * and the small pencils. Each check returns the reason a value can't be saved, or null. An empty
+ * UK checks for a person's details — a user's page (`PUT /users/{user_id}`: its edit mode and
+ * small pencils) and My profile (`PUT /hr/profile`). Each check returns the reason a value can't be saved, or null. An empty
  * value is fine for every field except the first name and the email (the update API marks none
  * required, and a box emptied on purpose clears it). The backend still has the last word.
  *
  * `normalizeField` turns an accepted value into the form it is sent in (a postcode in capitals
  * with one space, an NI number in capitals without spaces…), so "sw1a1aa" saves as "SW1A 1AA".
+ * `filterUkInput` drops, as it is typed or pasted, any character a field can never hold (letters
+ * in a phone number, symbols in a postcode…), so only possible values can be entered.
+ *
+ * The phone, email and postcode rules themselves are the reusable checks in
+ * `contactValidation.ts` (tested in `contactValidation.test.ts`).
  */
-import { validateEmail, validateFirstName } from './userEdit.ts'
+import {
+  emailError,
+  normalizeEmail,
+  normalizeUkPhone,
+  normalizeUkPostcode,
+  ukPhoneError,
+  ukPostcodeError,
+} from './contactValidation.ts'
+
+const validateFirstName = (value: string): string | null =>
+  value.trim() === '' ? 'Enter a first name' : null
 
 /** Every profile field these checks know (the profile draft's names). */
 export type UkField =
@@ -66,10 +81,6 @@ const PLACE = /^[\p{L}][\p{L}\p{M}' .,-]*$/u
 /** Free text without control characters or markup brackets. */
 const PLAIN = /^[^<>\p{Cc}]*$/u
 
-/** A UK postcode (outward + inward code), or the special GIR 0AA. */
-const POSTCODE =
-  /^(?:GIR ?0AA|[A-PR-UWYZ](?:\d[A-HJKPSTUW\d]?|[A-HK-Y]\d[ABEHMNPRV-Y\d]?) ?\d[ABD-HJLNP-UW-Z]{2})$/i
-
 /**
  * A National Insurance number: two prefix letters (D, F, I, Q, U and V never; O never second;
  * BG, GB, KN, NK, NT, TN and ZZ are not issued), six digits and a suffix A–D.
@@ -89,32 +100,6 @@ const TAX_CODE = /^[SC]?(?:\d{1,6}[LMNTPY]|K\d{1,6}|BR|D[0-2]|NT|0T)(?: ?(?:W1|M
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const TIME_24H = /^([01]\d|2[0-3]):[0-5]\d$/
-
-/** The digits of a phone number written with spaces, brackets, dashes or dots. */
-const phoneDigits = (value: string) => value.replace(/[\s().-]/g, '')
-
-/** A UK phone number turned into its national form (0 + 9 or 10 digits), or null. */
-function nationalPhone(value: string): string | null {
-  const compact = phoneDigits(value)
-  let national: string
-  if (/^\+44\d+$/.test(compact)) national = `0${compact.slice(3).replace(/^0/, '')}`
-  else if (/^0044\d+$/.test(compact)) national = `0${compact.slice(4).replace(/^0/, '')}`
-  else if (/^0\d+$/.test(compact)) national = compact
-  else return null
-  // 01, 02, 03, 05, 07, 08 and 09 are numbers people can be called on; 04 and 06 aren't used.
-  return /^0[1235789]\d{8,9}$/.test(national) ? national : null
-}
-
-/** A UK phone number as it is saved: +44 7700 900123 style, kept readable. */
-function formatPhone(value: string): string {
-  const national = nationalPhone(value)
-  if (!national) return value.trim()
-  const rest = national.slice(1)
-  // Mobiles (07…) and most numbers read as 4 + 6; London (020) and others as 2 + 4 + 4.
-  return /^2\d{9}$/.test(rest)
-    ? `+44 ${rest.slice(0, 2)} ${rest.slice(2, 6)} ${rest.slice(6)}`
-    : `+44 ${rest.slice(0, 4)} ${rest.slice(4)}`
-}
 
 /** A real calendar day in `YYYY-MM-DD`, as a UTC time, or null. */
 function readDay(value: string): number | null {
@@ -168,7 +153,7 @@ export function validateUkField(
       (NAME.test(value) ? null : 'Use letters, spaces, hyphens or apostrophes only')
     )
   }
-  if (field === 'email') return validateEmail(value) ?? tooLong(field, value)
+  if (field === 'email') return emailError(value)
   if (value === '') return null
 
   switch (field) {
@@ -181,17 +166,10 @@ export function validateUkField(
 
     case 'phone':
     case 'emergency_phone':
-      if (!/^[+\d\s().-]+$/.test(value)) {
-        return 'Use digits only, e.g. 07700 900123 or +44 7700 900123'
-      }
-      return nationalPhone(value)
-        ? null
-        : 'Enter a UK phone number, e.g. 07700 900123 or +44 20 7946 0958'
+      return ukPhoneError(value)
 
     case 'postcode':
-      return POSTCODE.test(value.replace(/\s+/g, ' '))
-        ? null
-        : 'Enter a UK postcode, e.g. SW1A 1AA'
+      return ukPostcodeError(value)
 
     case 'ni_number': {
       const compact = value.replace(/\s+/g, '').toUpperCase()
@@ -273,14 +251,13 @@ export function normalizeUkField(field: UkField, raw: string): string {
   if (value === '') return ''
   switch (field) {
     case 'email':
-      return value.toLowerCase()
+      return (normalizeEmail(value) ?? value).toLowerCase()
     case 'phone':
     case 'emergency_phone':
-      return formatPhone(value)
-    case 'postcode': {
-      const compact = value.replace(/\s+/g, '').toUpperCase()
-      return compact.length > 3 ? `${compact.slice(0, -3)} ${compact.slice(-3)}` : compact
-    }
+      // Stored with its country code: "07123 456789" → "+447123456789".
+      return normalizeUkPhone(value) ?? value
+    case 'postcode':
+      return normalizeUkPostcode(value) ?? value.toUpperCase()
     case 'ni_number':
       return value.replace(/\s+/g, '').toUpperCase()
     case 'ni_category':
@@ -309,7 +286,7 @@ export const UK_PLACEHOLDERS: Record<UkField, string> = {
   firstName: 'e.g. Jane',
   lastName: 'e.g. Smith',
   email: 'e.g. jane.smith@company.co.uk',
-  phone: 'e.g. 07700 900123',
+  phone: 'e.g. 07123 456789 or +44 7123 456789',
   position: 'e.g. Warehouse Associate',
   department: 'e.g. Logistics',
   joining_date: 'YYYY-MM-DD',
@@ -325,7 +302,7 @@ export const UK_PLACEHOLDERS: Record<UkField, string> = {
   ni_number: 'e.g. QQ 12 34 56 C',
   ni_category: 'e.g. A',
   emergency_name: 'e.g. John Smith',
-  emergency_phone: 'e.g. 07700 900123',
+  emergency_phone: 'e.g. 07123 456789',
 }
 
 /** A security PIN: 4 or 6 digits, as on Add user. */
@@ -335,4 +312,41 @@ export function validateSecurityPin(raw: string): string | null {
   if (!/^\d+$/.test(value)) return 'Use digits only'
   if (value.length !== 4 && value.length !== 6) return 'Use 4 or 6 digits'
   return null
+}
+
+/**
+ * What may be typed into each box: characters a field can never hold are dropped as they are
+ * typed or pasted (a letter in a phone number, a symbol in a postcode…), and the codes are kept
+ * in capitals. The full check (`validateUkField`) still runs before anything is sent.
+ */
+export function filterUkInput(field: UkField, value: string): string {
+  switch (field) {
+    case 'firstName':
+    case 'lastName':
+    case 'emergency_name':
+      return value.replace(/[^\p{L}\p{M}' .-]/gu, '')
+    case 'city':
+      return value.replace(/[^\p{L}\p{M}' .,-]/gu, '')
+    case 'email':
+      return value.replace(/\s/g, '')
+    case 'phone':
+    case 'emergency_phone':
+      // Digits, spaces and hyphens; a + only as the very first character.
+      return value.replace(/[^\d +-]/g, '').replace(/(?!^)\+/g, '')
+    case 'postcode':
+    case 'tax_code':
+    case 'ni_number':
+      return value.replace(/[^A-Za-z0-9 ]/g, '').toUpperCase()
+    case 'ni_category':
+      return value.replace(/[^A-Za-z]/g, '').toUpperCase()
+    case 'late_grace_minutes':
+      return value.replace(/\D/g, '')
+    case 'position':
+    case 'department':
+    case 'address_line1':
+    case 'address_line2':
+      return value.replace(/[<>]/g, '')
+    default:
+      return value
+  }
 }
