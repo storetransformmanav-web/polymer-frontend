@@ -170,8 +170,8 @@ type Extra = typeof BLANK_EXTRA
 
 /** A new user's PIN always has 4 digits. */
 const PIN_LENGTH = 4
-/** What the PIN boxes start with; each digit is typed over to change it. */
-const DEFAULT_PIN = '0000'
+/** The PIN is optional: its boxes start empty, and an empty PIN is not sent. */
+const DEFAULT_PIN = ''
 
 /** The role a new user starts with: "office" if it exists, else the first non-admin role. */
 function defaultRole(roles: Role[]): string {
@@ -214,9 +214,9 @@ function buildEmployee(extra: Extra): UserCreateEmployee | null {
 /**
  * "Add user", opened in place of the list (like "Add product"): a header bar that stays in view
  * (Back, the title and Create user), then — on the left — the basics and the optional sections
- * (employment, personal and address, tax and National Insurance, emergency contact) and the required security PIN,
+ * (employment, personal and address, tax and National Insurance, emergency contact, security PIN),
  * and — on the right — the role and access card. Staff sign in by emailed code or Google, so
- * there is no password. First name, email and the security PIN are required; whatever is left empty is simply
+ * there is no password. First name and email are required; whatever is left empty is simply
  * not sent. Backend errors (a duplicate email, a refused PIN…) show above the cards in the
  * backend's own words.
  */
@@ -347,8 +347,12 @@ export function UserCreateView({
     if (!EMAIL_PATTERN.test(email.trim())) next.email = 'Enter a valid email address'
     const grace = extra.lateGrace.trim()
     if (grace && !/^\d+$/.test(grace)) next.lateGrace = 'Enter whole minutes, e.g. 5'
-    if (extra.pin.length !== PIN_LENGTH || !/^\d+$/.test(extra.pin)) {
-      next.pin = `Enter all ${PIN_LENGTH} digits of the security PIN`
+    // Optional: left empty, no PIN is sent; started, it needs every digit.
+    if (
+      extra.pin !== '' &&
+      (extra.pin.length !== PIN_LENGTH || !/^\d+$/.test(extra.pin))
+    ) {
+      next.pin = `Enter all ${PIN_LENGTH} digits of the security PIN, or leave it empty`
     }
     setErrors(next)
     if (next.firstName || next.email || next.lateGrace || next.pin || !role) return
@@ -408,8 +412,8 @@ export function UserCreateView({
         <div className="min-w-0 flex-1">
           <h2 className="m-0 text-lg leading-tight font-bold">Add User</h2>
           <p className="text-text-muted m-0 text-[0.76rem]">
-            They sign in with an emailed code or Google. First name, email and security
-            PIN are required.
+            They sign in with an emailed code or Google. First name and email are
+            required.
           </p>
         </div>
         <HeaderBackButton onClick={onBack} disabled={isCreating} />
@@ -584,6 +588,8 @@ export function UserCreateView({
           <DetailSection
             title="Security PIN"
             icon={ShieldCheckIcon}
+            titleExtra={OPTIONAL}
+            defaultOpen={false}
             forceOpen={Boolean(errors.pin)}
           >
             <div className="flex flex-col gap-4">
