@@ -30,6 +30,7 @@ export function DoubleClickEdit({
   secret = false,
   inputType,
   showActions = false,
+  saveButton = false,
   className = '',
 }: {
   /** The value as saved. */
@@ -73,6 +74,8 @@ export function DoubleClickEdit({
   inputType?: 'date' | 'time' | 'number'
   /** ✓ Save and ✕ Discard buttons beside the box while it is open (as on the product page's edits). */
   showActions?: boolean
+  /** A labelled "✓ Save" button and a ✕ beside the box while it is open (the profile page). */
+  saveButton?: boolean
   className?: string
 }) {
   const [editing, setEditing] = useState(false)
@@ -238,6 +241,29 @@ export function DoubleClickEdit({
                   <EyeIcon width={16} height={16} />
                 )}
               </button>
+            )}
+            {saveButton && (
+              // Pressing a button must not blur the box first (a blur would keep the change).
+              <span
+                className="flex shrink-0 items-center gap-1"
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <button
+                  type="button"
+                  aria-label={`Save ${label}`}
+                  onClick={() => finish(true)}
+                  className="bg-accent text-accent-contrast hover:bg-accent-hover inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border-none px-3 text-[0.78rem] font-semibold transition-colors"
+                >
+                  <CheckIcon width={12} height={14} />
+                   
+                </button>
+                <IconAction
+                  label="Cancel"
+                  accessibleLabel={`Cancel ${label}`}
+                  icon={XIcon}
+                  onClick={() => finish(false)}
+                />
+              </span>
             )}
             {showActions && (
               // Pressing a button must not blur the box first (a blur would keep the change).

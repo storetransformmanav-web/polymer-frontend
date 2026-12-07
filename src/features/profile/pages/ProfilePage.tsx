@@ -240,6 +240,7 @@ export function ProfilePage() {
         validate={uk && ((text) => validateUkField(uk, text, related))}
         showIcon
         rowActionIcon
+        saveButton
         busy={asking !== null && field in asking.body}
         display={
           visible ? (
