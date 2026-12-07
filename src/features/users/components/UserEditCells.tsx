@@ -9,12 +9,14 @@ import {
   type UserItem,
 } from '../../../lib/api/endpoints.ts'
 import { isAdminRole, roleLabel, roleTone } from '../utils/format.ts'
+import { buildUserUpdateBody } from '../utils/userEdit.ts'
 import {
-  USER_LIMITS,
-  buildUserUpdateBody,
-  validateEmail,
-  validateFirstName,
-} from '../utils/userEdit.ts'
+  UK_INPUT_MODE,
+  UK_LIMITS,
+  UK_PLACEHOLDERS,
+  normalizeUkField,
+  validateUkField,
+} from '../utils/ukValidation.ts'
 import type { UserUpdateRequest } from './UserUpdateDialog.tsx'
 
 /** Asks "Are you sure?" for a change; nothing is sent until the person says yes. */
@@ -24,27 +26,12 @@ type TextField = 'firstName' | 'lastName' | 'email' | 'phone'
 
 const TEXT_FIELDS: Record<
   TextField,
-  {
-    label: string
-    max: number
-    read: (user: UserDetail) => string
-    validate?: (value: string) => string | null
-  }
+  { label: string; read: (user: UserDetail) => string }
 > = {
-  firstName: {
-    label: 'First name',
-    max: USER_LIMITS.name,
-    read: (user) => user.first_name,
-    validate: validateFirstName,
-  },
-  lastName: { label: 'Last name', max: USER_LIMITS.name, read: (user) => user.last_name },
-  email: {
-    label: 'Email',
-    max: USER_LIMITS.email,
-    read: (user) => user.email,
-    validate: validateEmail,
-  },
-  phone: { label: 'Phone', max: USER_LIMITS.phone, read: (user) => user.phone ?? '' },
+  firstName: { label: 'First name', read: (user) => user.first_name },
+  lastName: { label: 'Last name', read: (user) => user.last_name },
+  email: { label: 'Email', read: (user) => user.email },
+  phone: { label: 'Phone', read: (user) => user.phone ?? '' },
 }
 
 const show = (value: string) => (value === '' ? '—' : value)
@@ -76,11 +63,12 @@ export function UserTextCell({
         showActions
         label={spec.label}
         showIcon
-        maxLength={spec.max}
-        inputMode={field === 'phone' ? 'text' : undefined}
-        validate={spec.validate}
+        maxLength={UK_LIMITS[field]}
+        placeholder={UK_PLACEHOLDERS[field]}
+        inputMode={UK_INPUT_MODE[field] === 'email' ? undefined : UK_INPUT_MODE[field]}
+        validate={(value) => validateUkField(field, value)}
         onCommit={(next) => {
-          const value = field === 'email' ? next.trim().toLowerCase() : next.trim()
+          const value = normalizeUkField(field, next)
           if (value === saved) return
           onAsk({
             change: { label: spec.label, from: show(saved), to: show(value) },

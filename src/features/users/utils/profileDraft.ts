@@ -9,12 +9,8 @@ import type {
   UserUpdateBody,
 } from '../../../lib/api/endpoints.ts'
 import { formatDate } from '../../../lib/format.ts'
-import {
-  buildUserUpdateBody,
-  validateEmail,
-  validateFirstName,
-  type UserChange,
-} from './userEdit.ts'
+import { buildUserUpdateBody, type UserChange } from './userEdit.ts'
+import { normalizeUkField, validateUkField } from './ukValidation.ts'
 
 /** The employee details that are one line of text (or a date, a time or a number of minutes). */
 export type EmployeeField =
@@ -148,23 +144,26 @@ export function changedFields(draft: ProfileDraft): ProfileField[] {
 
 export type ProfileErrors = Partial<Record<ProfileField, string>>
 
-/** Only changed fields are checked, so an odd value already saved never blocks another edit. */
+/**
+ * Only changed fields are checked (UK formats: phone, postcode, NI number, tax code, dates…), so
+ * an odd value already saved never blocks another edit. The dates are checked against each
+ * other as typed (joining before leaving, after the date of birth).
+ */
 export function validateProfile(draft: ProfileDraft): ProfileErrors {
   const errors: ProfileErrors = {}
   for (const field of changedFields(draft)) {
-    const value = draft.values[field].trim()
-    const problem =
-      field === 'firstName'
-        ? validateFirstName(value)
-        : field === 'email'
-          ? validateEmail(value)
-          : field === 'late_grace_minutes' && !/^\d+$/.test(value)
-            ? 'Enter whole minutes (0 for none)'
-            : null
+    if (field === 'manager_user_id') continue
+    const problem = validateUkField(field, draft.values[field], draft.values)
     if (problem) errors[field] = problem
   }
   return errors
 }
+
+/** A changed value as it is sent: trimmed, and in its UK form (postcode in capitals…). */
+const sendValue = (draft: ProfileDraft, field: ProfileField) =>
+  field === 'manager_user_id'
+    ? draft.values[field].trim()
+    : normalizeUkField(field, draft.values[field])
 
 const ACCOUNT_FIELDS: ReadonlySet<ProfileField> = new Set<ProfileField>([
   'firstName',
@@ -178,7 +177,7 @@ export function buildProfileBody(user: UserDetail, draft: ProfileDraft): UserUpd
   const account: UserChange = {}
   const employee: Record<string, string | number> = {}
   for (const field of changedFields(draft)) {
-    const value = draft.values[field].trim()
+    const value = sendValue(draft, field)
     if (ACCOUNT_FIELDS.has(field)) account[field as AccountField] = value
     else employee[field] = field === 'late_grace_minutes' ? Number(value) : value
   }
@@ -197,7 +196,7 @@ export function describeChanges(
     const show = (value: string) =>
       value === '' ? '—' : DATE_FIELDS.has(field) ? formatDate(value) : value
     const from = draft.base[field].trim()
-    const to = draft.values[field].trim()
+    const to = sendValue(draft, field)
     return field === 'manager_user_id'
       ? {
           label: FIELD_LABELS[field],

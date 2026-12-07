@@ -24,6 +24,11 @@ export interface OtpInputProps {
   variant?: 'fill' | 'tiles'
   /** The id of the text that describes the boxes (an error or a hint). */
   describedBy?: string
+  /**
+   * Stay in the boxes when the last digit is typed (a PIN being chosen in a form), instead of
+   * leaving them as a code entry does so its form can be sent.
+   */
+  keepFocus?: boolean
 }
 
 const BOX =
@@ -51,6 +56,7 @@ export function OtpInput({
   autoFocus = true,
   variant = 'fill',
   describedBy,
+  keepFocus = false,
 }: OtpInputProps) {
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const digits = Array.from({ length }, (_, index) => value[index] ?? '')
@@ -66,15 +72,18 @@ export function OtpInput({
   useEffect(() => {
     if (disabled) return
     const inGroup = boxes.current.some((box) => box === document.activeElement)
-    if ((autoFocus && value.length === 0) || inGroup) {
+    // A full value being typed over (a pre-filled PIN) keeps the focus where the person is.
+    if ((autoFocus && value.length === 0) || (inGroup && value.length < length)) {
       boxes.current[Math.min(value.length, length - 1)]?.focus()
     }
   }, [value, disabled, length, autoFocus])
 
   function commit(next: string) {
     onChange(next)
-    if (next.length === length) {
-      ;(document.activeElement as HTMLElement | null)?.blur()
+    // Only the digit that completes the value leaves the boxes; changing one digit of a value
+    // that was already complete keeps editing.
+    if (next.length === length && value.length < length) {
+      if (!keepFocus) (document.activeElement as HTMLElement | null)?.blur()
       onComplete?.(next)
     }
   }
@@ -96,6 +105,8 @@ export function OtpInput({
     // One typed digit replaces just this box; multiple (autofill) overwrite from here.
     const tail = incoming.length === 1 ? value.slice(index + 1) : ''
     commit((value.slice(0, index) + incoming + tail).slice(0, length))
+    // Typing over a complete value: on to the next box, ready to type over it too.
+    if (value.length === length && incoming.length === 1) focusBox(index + 1)
   }
 
   function handleKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>) {

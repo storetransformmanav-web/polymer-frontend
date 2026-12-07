@@ -20,14 +20,9 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { Switch } from '../../../components/ui/Switch.tsx'
 import type { UserDetail } from '../../../lib/api/endpoints.ts'
-import { formatDate, formatDateTime } from '../../../lib/format.ts'
+import { formatDateTime } from '../../../lib/format.ts'
 import { areaLabel } from '../utils/format.ts'
-import {
-  DATE_FIELDS,
-  readEmployee,
-  type EmployeeField,
-  type ProfileField,
-} from '../utils/profileDraft.ts'
+import { type EmployeeField, type ProfileField } from '../utils/profileDraft.ts'
 import { buildUserEmployeeBody, buildUserUpdateBody } from '../utils/userEdit.ts'
 import { UserProfileInput, type ProfileEditor } from './UserProfileInput.tsx'
 import { UserTextCell, type AskUserUpdate } from './UserEditCells.tsx'
@@ -48,20 +43,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** Changed often enough to keep a pencil of their own outside the edit mode. */
-const QUICK_FIELDS: ReadonlySet<EmployeeField> = new Set<EmployeeField>([
-  'position',
-  'department',
-  'shift_start',
-])
-
-/** A saved value with no pencil: it is changed in the edit mode. */
-function Saved({ value }: { value: string }) {
-  return (
-    <span className={`break-all ${value ? '' : 'text-text-muted'}`}>{value || '—'}</span>
-  )
-}
-
 // --- Overview -----------------------------------------------------------------
 
 interface OverviewProps {
@@ -73,9 +54,9 @@ interface OverviewProps {
 }
 
 /**
- * The account, employment, personal details, address and emergency contact. To read, only the
- * often-changed values (phone, position, department, manager, shift start) have a small pencil;
- * with `editor` every value is a box, saved together. The role, status, last login, "user since"
+ * The account, employment, personal details, address and emergency contact. To read, every
+ * editable value has a small pencil of its own (one field, asked about and saved alone); with
+ * `editor` every value is a box, saved together. The role, status, last login, "user since"
  * and employee code are in the header.
  */
 export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
@@ -88,19 +69,16 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
     kind?: 'text' | 'date' | 'time' | 'number',
   ) => {
     if (editor) return box(field)
-    if (QUICK_FIELDS.has(field)) {
-      return (
-        <UserEmployeeCell
-          user={user}
-          field={field}
-          label={label}
-          kind={kind}
-          onAsk={onAsk}
-        />
-      )
-    }
-    const value = readEmployee(user, field)
-    return <Saved value={value && DATE_FIELDS.has(field) ? formatDate(value) : value} />
+    // Every editable value has its own pencil (one field, asked about and saved on its own).
+    return (
+      <UserEmployeeCell
+        user={user}
+        field={field}
+        label={label}
+        kind={kind}
+        onAsk={onAsk}
+      />
+    )
   }
   // A card with a problem in it is opened.
   const broken = (...fields: ProfileField[]) =>
@@ -118,21 +96,27 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
           title="Profile & Account"
           icon={UsersIcon}
           compact
-          forceOpen={broken('firstName', 'email')}
+          forceOpen={broken('firstName', 'lastName', 'email', 'phone')}
         >
           <dl className="m-0">
             <Row label="First name">
-              {box('firstName') ?? <Saved value={user.first_name} />}
+              {box('firstName') ?? (
+                <UserTextCell user={user} field="firstName" onAsk={onAsk} />
+              )}
             </Row>
             <Row label="Last name">
-              {box('lastName') ?? <Saved value={user.last_name} />}
+              {box('lastName') ?? (
+                <UserTextCell user={user} field="lastName" onAsk={onAsk} />
+              )}
             </Row>
             <Row label="Email">
               {box('email') ?? (
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <Saved value={user.email} />
-                  <CopyButton value={user.email} label="Copy email" />
-                </span>
+                <UserTextCell
+                  user={user}
+                  field="email"
+                  onAsk={onAsk}
+                  after={<CopyButton value={user.email} label="Copy email" />}
+                />
               )}
             </Row>
             <Row label="Phone">
@@ -160,7 +144,14 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
           title="Employment"
           icon={UsersIcon}
           compact
-          forceOpen={broken('late_grace_minutes')}
+          forceOpen={broken(
+            'position',
+            'department',
+            'joining_date',
+            'leaving_date',
+            'shift_start',
+            'late_grace_minutes',
+          )}
         >
           <dl className="m-0">
             <Row label="Employment status">{user.employee?.employment_status ?? '—'}</Row>
@@ -180,7 +171,12 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
       </div>
 
       <div className="flex min-w-0 flex-col gap-3 md:col-span-2 lg:col-span-1 lg:self-stretch [&>section]:grow [&>section[data-state=closed]]:grow-0">
-        <DetailSection title="Personal details" icon={FileTextIcon} compact>
+        <DetailSection
+          title="Personal details"
+          icon={FileTextIcon}
+          compact
+          forceOpen={broken('date_of_birth')}
+        >
           <dl className="m-0">
             <Row label="Date of birth">
               {cell('date_of_birth', 'Date of birth', 'date')}
@@ -188,7 +184,12 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
           </dl>
         </DetailSection>
 
-        <DetailSection title="Tax and National Insurance" icon={FileTextIcon} compact>
+        <DetailSection
+          title="Tax and National Insurance"
+          icon={FileTextIcon}
+          compact
+          forceOpen={broken('tax_code', 'ni_number', 'ni_category')}
+        >
           <dl className="m-0">
             <Row label="Tax code">{cell('tax_code', 'Tax code')}</Row>
             <Row label="NI number">{cell('ni_number', 'NI number')}</Row>
@@ -198,7 +199,12 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
       </div>
 
       <div className="min-w-0 md:col-span-2 lg:col-span-2">
-        <DetailSection title="Address" icon={MapPinIcon} compact>
+        <DetailSection
+          title="Address"
+          icon={MapPinIcon}
+          compact
+          forceOpen={broken('address_line1', 'address_line2', 'city', 'postcode')}
+        >
           <dl className="m-0 grid grid-cols-2 gap-y-3 sm:grid-cols-4">
             {(
               [
@@ -225,7 +231,12 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
       </div>
 
       <div className="min-w-0 md:col-span-2 lg:col-span-1">
-        <DetailSection title="Emergency contact" icon={PhoneIcon} compact>
+        <DetailSection
+          title="Emergency contact"
+          icon={PhoneIcon}
+          compact
+          forceOpen={broken('emergency_name', 'emergency_phone')}
+        >
           <dl className="m-0">
             <Row label="Contact name">{cell('emergency_name', 'Contact name')}</Row>
             <Row label="Contact phone">{cell('emergency_phone', 'Contact phone')}</Row>

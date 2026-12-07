@@ -41,7 +41,7 @@ export function DoubleClickEdit({
   onCommit: (next: string) => void
   /** A reason to refuse a new value, or null when it is fine. */
   validate?: (next: string) => string | null
-  inputMode?: 'numeric' | 'decimal' | 'text'
+  inputMode?: 'numeric' | 'decimal' | 'text' | 'tel'
   maxLength?: number
   placeholder?: string
   align?: 'left' | 'right' | 'center'

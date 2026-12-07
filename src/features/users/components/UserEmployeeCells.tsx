@@ -13,7 +13,15 @@ import type { UserCreateEmployee, UserDetail } from '../../../lib/api/endpoints.
 import { formatDate } from '../../../lib/format.ts'
 import { useManagerOptions } from '../hooks/useManagerOptions.ts'
 import { readEmployee, type EmployeeField } from '../utils/profileDraft.ts'
-import { buildUserEmployeeBody, validateMinutes } from '../utils/userEdit.ts'
+import { buildUserEmployeeBody } from '../utils/userEdit.ts'
+import {
+  UK_INPUT_MODE,
+  UK_LIMITS,
+  UK_PLACEHOLDERS,
+  normalizeUkField,
+  validateSecurityPin,
+  validateUkField,
+} from '../utils/ukValidation.ts'
 import type { AskUserUpdate } from './UserEditCells.tsx'
 
 type Kind = 'text' | 'date' | 'time' | 'number'
@@ -33,16 +41,20 @@ export function UserEmployeeCell({
   label,
   kind = 'text',
   onAsk,
-  maxLength = 120,
 }: {
   user: UserDetail
   field: EmployeeField
   label: string
   kind?: Kind
   onAsk: AskUserUpdate
-  maxLength?: number
 }) {
   const saved = readEmployee(user, field)
+  // The saved dates, so a new one is checked against them (joining before leaving…).
+  const related = {
+    joining_date: readEmployee(user, 'joining_date'),
+    leaving_date: readEmployee(user, 'leaving_date'),
+    date_of_birth: readEmployee(user, 'date_of_birth'),
+  }
 
   return (
     <DoubleClickEdit
@@ -50,10 +62,14 @@ export function UserEmployeeCell({
       showActions
       label={label}
       showIcon
-      maxLength={kind === 'number' ? 4 : maxLength}
+      maxLength={UK_LIMITS[field]}
+      placeholder={UK_PLACEHOLDERS[field]}
+      inputMode={UK_INPUT_MODE[field] === 'email' ? undefined : UK_INPUT_MODE[field]}
       inputType={kind === 'text' ? undefined : kind}
-      validate={field === 'late_grace_minutes' ? validateMinutes : undefined}
-      onCommit={(next) => {
+      validate={(value) => validateUkField(field, value, related)}
+      onCommit={(raw) => {
+        const next = normalizeUkField(field, raw)
+        if (next === saved) return
         const employee: UserCreateEmployee =
           field === 'late_grace_minutes'
             ? { late_grace_minutes: Number(next) }
@@ -144,18 +160,28 @@ export function UserPinCell({
 }) {
   const [draft, setDraft] = useState('')
   const [reveal, setReveal] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const isSet = user.employee?.security_pin?.is_set
 
   function close() {
     setDraft('')
     setReveal(false)
+    setError(null)
     onEditingChange(false)
   }
 
   function commit() {
     const next = draft.trim()
+    if (!next) {
+      close()
+      return
+    }
+    const problem = validateSecurityPin(next)
+    if (problem) {
+      setError(problem)
+      return
+    }
     close()
-    if (!next) return
     onAsk({
       change: { label: 'Security PIN', from: isSet ? 'Set' : 'Not set', to: '••••' },
       body: buildUserEmployeeBody(user, { security_pin: next }),
@@ -181,54 +207,67 @@ export function UserPinCell({
   }
 
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      <input
-        autoFocus
-        type={reveal ? 'text' : 'password'}
-        autoComplete="new-password"
-        inputMode="numeric"
-        maxLength={20}
-        aria-label="New security PIN"
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            commit()
-          } else if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            close()
-          }
-        }}
-        className="border-accent bg-bg text-text focus:outline-accent-tint h-8 w-full min-w-0 rounded-lg border px-2 text-[0.8rem] font-medium outline-none focus:outline-2"
-      />
-      <button
-        type="button"
-        aria-label={reveal ? 'Hide new security PIN' : 'Show new security PIN'}
-        aria-pressed={reveal}
-        onClick={() => setReveal((value) => !value)}
-        className="text-text-muted hover:text-accent inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent transition-colors"
-      >
-        {reveal ? (
-          <EyeOffIcon width={16} height={16} />
-        ) : (
-          <EyeIcon width={16} height={16} />
-        )}
-      </button>
-      <IconAction
-        label="Save"
-        accessibleLabel="Save new security PIN"
-        icon={CheckIcon}
-        tone="primary"
-        onClick={commit}
-      />
-      <IconAction
-        label="Discard"
-        accessibleLabel="Discard new security PIN"
-        icon={XIcon}
-        onClick={close}
-      />
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <input
+          autoFocus
+          type={reveal ? 'text' : 'password'}
+          autoComplete="new-password"
+          inputMode="numeric"
+          maxLength={6}
+          aria-label="New security PIN"
+          aria-invalid={error ? true : undefined}
+          placeholder="4 or 6 digits"
+          value={draft}
+          onChange={(event) => {
+            // Digits only: anything else typed or pasted is left out.
+            setDraft(event.target.value.replace(/\D/g, '').slice(0, 6))
+            setError(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              commit()
+            } else if (event.key === 'Escape') {
+              event.preventDefault()
+              event.stopPropagation()
+              close()
+            }
+          }}
+          className="border-accent bg-bg text-text focus:outline-accent-tint h-8 w-full min-w-0 rounded-lg border px-2 text-[0.8rem] font-medium outline-none focus:outline-2"
+        />
+        <button
+          type="button"
+          aria-label={reveal ? 'Hide new security PIN' : 'Show new security PIN'}
+          aria-pressed={reveal}
+          onClick={() => setReveal((value) => !value)}
+          className="text-text-muted hover:text-accent inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent transition-colors"
+        >
+          {reveal ? (
+            <EyeOffIcon width={16} height={16} />
+          ) : (
+            <EyeIcon width={16} height={16} />
+          )}
+        </button>
+        <IconAction
+          label="Save"
+          accessibleLabel="Save new security PIN"
+          icon={CheckIcon}
+          tone="primary"
+          onClick={commit}
+        />
+        <IconAction
+          label="Discard"
+          accessibleLabel="Discard new security PIN"
+          icon={XIcon}
+          onClick={close}
+        />
+      </span>
+      {error && (
+        <span role="alert" className="text-danger text-[0.74rem] font-normal">
+          {error}
+        </span>
+      )}
     </span>
   )
 }

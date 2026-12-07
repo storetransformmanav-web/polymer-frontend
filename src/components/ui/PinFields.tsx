@@ -22,11 +22,16 @@ interface PinFieldsProps {
   onConfirmChange?: (pin: string) => void
   error?: string
   disabled?: boolean
+  /** No length dropdown: the PIN always has `length` digits. */
+  fixedLength?: boolean
+  /** The digits are shown (not dots) until Hide is pressed. */
+  defaultShown?: boolean
 }
 
 /**
- * Choosing a PIN: first its length (4 or 6 digits), then that many boxes. The digits are dots
- * until Show is pressed.
+ * Choosing a PIN: first its length (4 or 6 digits), then that many boxes — or, with
+ * `fixedLength`, just the boxes. The digits are dots until Show is pressed (`defaultShown`
+ * starts them shown).
  */
 export function PinFields({
   id,
@@ -38,14 +43,18 @@ export function PinFields({
   onConfirmChange,
   error,
   disabled = false,
+  fixedLength = false,
+  defaultShown = false,
 }: PinFieldsProps) {
-  const [show, setShow] = useState(false)
+  const [show, setShow] = useState(defaultShown)
   const errorId = `${id}-error`
   const boxes = {
     length,
     masked: !show,
     autoFocus: false,
     variant: 'tiles' as const,
+    // Typing the last digit never throws the person out of the PIN boxes.
+    keepFocus: true,
     disabled,
     invalid: Boolean(error),
     describedBy: error ? errorId : undefined,
@@ -53,14 +62,16 @@ export function PinFields({
 
   return (
     <div className="flex flex-col gap-3">
-      <SelectField
-        id={`${id}-length`}
-        label="PIN length"
-        value={length ? String(length) : ''}
-        options={LENGTH_OPTIONS}
-        disabled={disabled}
-        onChange={(value) => onLengthChange(Number(value))}
-      />
+      {!fixedLength && (
+        <SelectField
+          id={`${id}-length`}
+          label="PIN length"
+          value={length ? String(length) : ''}
+          options={LENGTH_OPTIONS}
+          disabled={disabled}
+          onChange={(value) => onLengthChange(Number(value))}
+        />
+      )}
       {length > 0 && (
         <>
           <div className="flex flex-col gap-2">

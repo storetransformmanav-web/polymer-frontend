@@ -1,5 +1,4 @@
 import { useId, type MouseEvent } from 'react'
-import { MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useManagerOptions } from '../hooks/useManagerOptions.ts'
 import {
   DATE_FIELDS,
@@ -8,18 +7,10 @@ import {
   type ProfileErrors,
   type ProfileField,
 } from '../utils/profileDraft.ts'
-import { USER_LIMITS } from '../utils/userEdit.ts'
+import { UK_INPUT_MODE, UK_LIMITS, UK_PLACEHOLDERS } from '../utils/ukValidation.ts'
 
 const INPUT =
   'bg-bg text-text focus:border-accent focus:outline-accent-tint aria-[invalid=true]:border-danger h-8 w-full min-w-0 rounded-lg border px-2 text-[0.82rem] font-medium outline-none focus:outline-2'
-
-const LIMITS: Partial<Record<ProfileField, number>> = {
-  firstName: USER_LIMITS.name,
-  lastName: USER_LIMITS.name,
-  email: USER_LIMITS.email,
-  phone: USER_LIMITS.phone,
-  late_grace_minutes: 4,
-}
 
 /** What the edit mode hands to every box. */
 export interface ProfileEditor {
@@ -72,8 +63,9 @@ export function UserProfileInput({
           aria-describedby={error ? errorId : undefined}
           autoComplete="off"
           spellCheck={false}
-          inputMode={field === 'late_grace_minutes' ? 'numeric' : undefined}
-          maxLength={LIMITS[field] ?? MAX_TEXT}
+          inputMode={UK_INPUT_MODE[field]}
+          placeholder={UK_PLACEHOLDERS[field]}
+          maxLength={UK_LIMITS[field]}
           value={value}
           onClick={type === 'date' || type === 'time' ? openCalendar : undefined}
           onChange={(event) => onChange(field, event.target.value)}

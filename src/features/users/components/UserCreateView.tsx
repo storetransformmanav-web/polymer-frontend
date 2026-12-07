@@ -168,6 +168,11 @@ const BLANK_EXTRA = {
 }
 type Extra = typeof BLANK_EXTRA
 
+/** A new user's PIN always has 4 digits. */
+const PIN_LENGTH = 4
+/** What the PIN boxes start with; each digit is typed over to change it. */
+const DEFAULT_PIN = '0000'
+
 /** The role a new user starts with: "office" if it exists, else the first non-admin role. */
 function defaultRole(roles: Role[]): string {
   return (
@@ -235,9 +240,7 @@ export function UserCreateView({
   const [chosenRole, setChosenRole] = useState('')
   const [shopKeys, setShopKeys] = useState<string[]>([])
   const [reminders, setReminders] = useState(false)
-  const [extra, setExtra] = useState<Extra>(BLANK_EXTRA)
-  /** How many digits the PIN will have; 0 until one is chosen. */
-  const [pinLength, setPinLength] = useState(0)
+  const [extra, setExtra] = useState<Extra>({ ...BLANK_EXTRA, pin: DEFAULT_PIN })
   const [errors, setErrors] = useState<{
     firstName?: string
     email?: string
@@ -268,8 +271,8 @@ export function UserCreateView({
     chosenRole !== '' ||
     shopKeys.length > 0 ||
     reminders ||
-    pinLength > 0 ||
-    Object.values(extra).some((value) => value.trim() !== '')
+    extra.pin !== DEFAULT_PIN ||
+    Object.entries(extra).some(([key, value]) => key !== 'pin' && value.trim() !== '')
   useEffect(() => {
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
@@ -344,9 +347,8 @@ export function UserCreateView({
     if (!EMAIL_PATTERN.test(email.trim())) next.email = 'Enter a valid email address'
     const grace = extra.lateGrace.trim()
     if (grace && !/^\d+$/.test(grace)) next.lateGrace = 'Enter whole minutes, e.g. 5'
-    if (!pinLength) next.pin = 'Choose a 4 or 6 digit security PIN'
-    else if (extra.pin.length !== pinLength) {
-      next.pin = `Enter all ${pinLength} digits of the security PIN`
+    if (extra.pin.length !== PIN_LENGTH || !/^\d+$/.test(extra.pin)) {
+      next.pin = `Enter all ${PIN_LENGTH} digits of the security PIN`
     }
     setErrors(next)
     if (next.firstName || next.email || next.lateGrace || next.pin || !role) return
@@ -588,12 +590,10 @@ export function UserCreateView({
               <div className="max-w-sm">
                 <PinFields
                   id={`${formId}-pin`}
-                  length={pinLength}
-                  onLengthChange={(length) => {
-                    // Another length starts the PIN again.
-                    setPinLength(length)
-                    setField('pin', '')
-                  }}
+                  length={PIN_LENGTH}
+                  fixedLength
+                  defaultShown
+                  onLengthChange={() => {}}
                   pin={extra.pin}
                   onPinChange={(value) => setField('pin', value)}
                   error={errors.pin}
