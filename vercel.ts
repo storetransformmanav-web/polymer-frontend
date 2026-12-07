@@ -103,10 +103,27 @@ for (const rule of headers) {
   }
 }
 
+interface Rewrite {
+  source: string
+  destination: string
+}
+
+// Built as ready strings before `config`, like the headers: Vercel refused the rewrite
+// ("rewrites[0] missing required property `destination`") when it was worked out inline.
+const apiDestination: string = `${apiUrl}/api/:path*`
+
+const rewrites: Rewrite[] = [
+  { source: '/api/:path*', destination: apiDestination },
+  { source: '/(.*)', destination: '/index.html' },
+]
+
+for (const rule of rewrites) {
+  if (typeof rule.destination !== 'string' || rule.destination.trim() === '') {
+    throw new Error(`vercel.ts: the rewrite for ${rule.source} has no destination.`)
+  }
+}
+
 export const config = {
-  rewrites: [
-    { source: '/api/:path*', destination: apiUrl + '/api/:path*' },
-    { source: '/(.*)', destination: '/index.html' },
-  ],
+  rewrites,
   headers,
 }
