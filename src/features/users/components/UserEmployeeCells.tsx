@@ -75,7 +75,8 @@ export function UserEmployeeCell({
         const employee: UserCreateEmployee =
           field === 'late_grace_minutes'
             ? { late_grace_minutes: Number(next) }
-            : { [field]: next }
+            : // A date or time cleared is `null`: the API refuses an empty text for them.
+              { [field]: kind !== 'text' && next === '' ? null : next }
         onAsk({
           change: {
             label,
@@ -136,7 +137,8 @@ export function UserManagerCell({
             from: manager?.full_name ?? 'No manager',
             to: name(next),
           },
-          body: buildUserEmployeeBody(user, { manager_user_id: next }),
+          // No manager is `null`: the API takes only a UUID or null here.
+          body: buildUserEmployeeBody(user, { manager_user_id: next || null }),
         })
       }
     />

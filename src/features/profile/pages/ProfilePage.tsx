@@ -283,7 +283,8 @@ export function ProfilePage() {
             label,
             from: visible || 'Empty',
             to: (isDate ? date(next) : next) || 'Empty',
-            body: { [field]: next },
+            // A date cleared is `null`: the API refuses an empty text for a date.
+            body: { [field]: isDate && next === '' ? null : next },
           })
         }}
       />
@@ -560,7 +561,8 @@ export function ProfilePage() {
                                   ? 'No manager'
                                   : (managers.find((person) => person.id === next)
                                       ?.label ?? next),
-                              body: { manager_user_id: next },
+                              // No manager is `null`: the API takes only a UUID or null here.
+                              body: { manager_user_id: next || null },
                             })
                           }}
                         />

@@ -744,7 +744,20 @@ export const PROFILE_UPDATE_FIELDS = [
   'security_pin',
 ] as const
 export type ProfileUpdateField = (typeof PROFILE_UPDATE_FIELDS)[number]
-export type ProfileUpdateBody = Partial<Record<ProfileUpdateField, string>> & {
+/** Profile fields an empty text is refused for: `null` takes the value away instead. */
+type ProfileClearableField =
+  'manager_user_id' | 'date_of_birth' | 'joining_date' | 'leaving_date'
+export type ProfileUpdateBody = Partial<
+  Record<Exclude<ProfileUpdateField, ProfileClearableField>, string>
+> & {
+  /**
+   * The manager's user id (a UUID) and the dates (`YYYY-MM-DD`): `null` takes the value away
+   * (the API refuses an empty text for them).
+   */
+  manager_user_id?: string | null
+  date_of_birth?: string | null
+  joining_date?: string | null
+  leaving_date?: string | null
   /** Clears a locked PIN (too many wrong tries). */
   unlock_security_pin?: boolean
 }
@@ -815,12 +828,12 @@ export interface UserCreateBody {
 export interface UserCreateEmployee {
   position?: string
   department?: string
-  /** The manager's user id (a UUID from `GET /users`). */
-  manager_user_id?: string
-  /** `yyyy-mm-dd`. */
-  joining_date?: string
-  leaving_date?: string
-  date_of_birth?: string
+  /** The manager's user id (a UUID from `GET /users`); `null` takes the manager away. */
+  manager_user_id?: string | null
+  /** `yyyy-mm-dd`; `null` takes the date away (an empty text is refused). */
+  joining_date?: string | null
+  leaving_date?: string | null
+  date_of_birth?: string | null
   address_line1?: string
   address_line2?: string
   city?: string
@@ -830,8 +843,8 @@ export interface UserCreateEmployee {
   ni_category?: string
   emergency_name?: string
   emergency_phone?: string
-  /** `HH:mm`. */
-  shift_start?: string
+  /** `HH:mm`; `null` takes the time away. */
+  shift_start?: string | null
   late_grace_minutes?: number
   security_pin?: string
   unlock_security_pin?: boolean

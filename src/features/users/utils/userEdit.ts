@@ -113,7 +113,7 @@ export function applyUserBody<T extends UserItem | UserDetail>(
   }
 }
 
-const blankToNull = (value: string | undefined) =>
+const blankToNull = (value: string | null | undefined) =>
   value === undefined ? undefined : value || null
 
 /** The employee details as shown, with a saved change put in (the PIN's status is left to the re-read). */
