@@ -242,9 +242,10 @@ function useList<T>(
   params: SalesOverviewParams,
   short: T[],
   pick: (overview: SalesOverview) => T[],
+  wanted: number,
 ): ListState<T> {
   const [open, setOpen] = useState(false)
-  const full = useFullSalesLists(params, open)
+  const full = useFullSalesLists(params, open, wanted)
   const longer = open && full.overview ? pick(full.overview) : null
   return {
     rows: longer ?? short,
@@ -290,8 +291,6 @@ function ListCard({
 }) {
   const { icon: Icon, tone } = LISTS[listKey]
   const shown = list.rows.length
-  // The report stops at its own limit, which can be fewer than the group holds.
-  const cut = list.open && !list.loading && !list.error && shown < total
 
   return (
     <section
@@ -373,12 +372,6 @@ function ListCard({
             </button>
           </p>
         )}
-        {cut && (
-          <p className="m-0">
-            Showing {formatCount(shown)} of {formatCount(total)}: the most the report
-            returns.
-          </p>
-        )}
         {shown > 0 && note && <p className="m-0">{note}</p>}
       </div>
     </section>
@@ -410,25 +403,6 @@ export function SalesLists({
   params: SalesOverviewParams
 }) {
   const { currency, levels } = overview
-  const top = useList<SoldProduct>(params, overview.top_products, (o) => o.top_products)
-  const low = useList<SoldProduct>(params, overview.low_products, (o) => o.low_products)
-  const outOfStock = useList<OutOfStockProduct>(
-    params,
-    overview.out_of_stock_products,
-    (o) => o.out_of_stock_products,
-  )
-  const activeOnly = (products: UnsoldProduct[]) =>
-    products.filter(
-      (product) => !product.status || product.status.toUpperCase() === 'ACTIVE',
-    )
-  const unsold = useList<UnsoldProduct>(
-    params,
-    activeOnly(overview.unsold_products),
-    (o) => activeOnly(o.unsold_products),
-  )
-
-  const keys = listKeys(overview)
-  const { order, move } = useCardOrder(keys)
   const section = (key: ListKey) => overview.sections.find((item) => item.key === key)
   const titleOf = (key: ListKey) => section(key)?.title || LISTS[key].title
   const totals: Record<ListKey, number> = {
@@ -441,6 +415,38 @@ export function SalesLists({
       section('unsold_products')?.count ?? levels.none_active ?? levels.none,
     low_products: section('low_products')?.count ?? levels.low,
   }
+  // "View all" asks for every product of the group (the card's count), so the whole list shows.
+  const top = useList<SoldProduct>(
+    params,
+    overview.top_products,
+    (o) => o.top_products,
+    totals.top_products,
+  )
+  const low = useList<SoldProduct>(
+    params,
+    overview.low_products,
+    (o) => o.low_products,
+    totals.low_products,
+  )
+  const outOfStock = useList<OutOfStockProduct>(
+    params,
+    overview.out_of_stock_products,
+    (o) => o.out_of_stock_products,
+    totals.out_of_stock_products,
+  )
+  const activeOnly = (products: UnsoldProduct[]) =>
+    products.filter(
+      (product) => !product.status || product.status.toUpperCase() === 'ACTIVE',
+    )
+  const unsold = useList<UnsoldProduct>(
+    params,
+    activeOnly(overview.unsold_products),
+    (o) => activeOnly(o.unsold_products),
+    totals.unsold_products,
+  )
+
+  const keys = listKeys(overview)
+  const { order, move } = useCardOrder(keys)
 
   // --- Moving the cards: drag the grip (mouse, finger or pen) onto another card, or focus it and
   // use the arrow keys. The new place is kept on this browser.
@@ -516,7 +522,6 @@ export function SalesLists({
     )
   }
 
-  const hasFree = low.rows.some((product) => product.revenue === 0)
   const mostStockFirst = unsold.rows.every(
     (product, index) =>
       index === 0 ||
@@ -621,16 +626,7 @@ export function SalesLists({
         )
       case 'low_products':
         return (
-          <ListCard
-            {...common}
-            list={low}
-            empty="No low sellers in this period."
-            note={
-              hasFree
-                ? `Rows at ${formatPrice(0, currency)} sold units but brought in no revenue.`
-                : undefined
-            }
-          >
+          <ListCard {...common} list={low} empty="No low sellers in this period.">
             {low.rows.map(row(key))}
           </ListCard>
         )

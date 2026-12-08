@@ -94,6 +94,35 @@ export function lockPagePath(handle: string | null | undefined): string | null {
 }
 
 /**
+ * When a list row was created: the answer's `created_at` when it is a date, else
+ * `shopify_created_at`; null when neither is.
+ */
+export function productCreatedAt(
+  product: Pick<ProductListItem, 'created_at' | 'shopify_created_at'>,
+): string | null {
+  for (const value of [product.created_at, product.shopify_created_at]) {
+    if (typeof value === 'string' && value.trim() && !Number.isNaN(Date.parse(value))) {
+      return value
+    }
+  }
+  return null
+}
+
+/**
+ * Who created a list row, as the answer names them: `created_by` as text, or a user object's
+ * `full_name`, `name`, first + last name or `email`; '' when it says nothing usable.
+ */
+export function productCreatedBy(product: Pick<ProductListItem, 'created_by'>): string {
+  const value = product.created_by
+  if (typeof value === 'string') return value.trim()
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return ''
+  const user = value as Record<string, unknown>
+  const text = (key: string) => (typeof user[key] === 'string' ? user[key].trim() : '')
+  const joined = [text('first_name'), text('last_name')].filter(Boolean).join(' ')
+  return text('full_name') || text('name') || joined || text('email')
+}
+
+/**
  * The SKUs a list row carries, as one text ("SKU-1, SKU-2"), or '' when it carries none. A SKU is a
  * variant's, so the row may hold one (`sku`) or several (`skus`); a value of another kind is
  * ignored, so an unexpected answer can never fail the list.

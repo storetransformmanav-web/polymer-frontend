@@ -13,6 +13,8 @@ export const PRODUCT_COLUMN_IDS = [
   'status',
   'inventory',
   'price',
+  'created',
+  'created_by',
   'sku',
   'category',
   'product_type',
@@ -20,7 +22,6 @@ export const PRODUCT_COLUMN_IDS = [
   'tags',
   'handle',
   'store',
-  'created',
   'updated',
   'synced',
 ] as const
@@ -53,6 +54,9 @@ export const PRODUCT_COLUMNS: Record<ProductColumnId, ProductColumnDef> =
     column('status', 'Status', 8, 'center'),
     column('inventory', 'Inventory', 9, 'right', 'inventory'),
     column('price', 'Price', 10, 'right', 'price'),
+    // The date and time it was created (12-hour, AM / PM), then who created it: two columns.
+    column('created', 'Created date', 11, 'center', 'created_at'),
+    column('created_by', 'Created by', 11),
     // Hidden to begin with (not in the defaults below); not sortable, the API has no SKU sort.
     column('sku', 'SKU', 11),
     column('category', 'Category', 12),
@@ -61,7 +65,6 @@ export const PRODUCT_COLUMNS: Record<ProductColumnId, ProductColumnDef> =
     column('tags', 'Tags', 14),
     column('handle', 'Handle', 12),
     column('store', 'Store', 11),
-    column('created', 'Created', 9, 'center', 'created_at'),
     column('updated', 'Updated', 9, 'center', 'updated_at'),
     // Not sortable: the Sort by box has no Last synced choice (removed by choice).
     column('synced', 'Last synced', 9, 'center'),
@@ -73,6 +76,8 @@ export const DEFAULT_VISIBLE_PRODUCT_COLUMNS: ProductColumnId[] = [
   'status',
   'inventory',
   'price',
+  'created',
+  'created_by',
 ]
 
 /** Width of the fixed columns, in rem: the tick box, Image, the least the Product name gets, Actions. */

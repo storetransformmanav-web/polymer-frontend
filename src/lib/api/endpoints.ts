@@ -1410,6 +1410,11 @@ const productListItemSchema = z.object({
   shopify_created_at: z.string().nullable(),
   shopify_updated_at: z.string().nullable(),
   synced_at: z.string(),
+  // The "Created date & by" column. Not in the list's documentation, so both are read leniently:
+  // `created_at` (else `shopify_created_at`) and `created_by` as a name or a user object
+  // (`full_name` / `name` / `email`) — see `productCreatedBy`. A dash until the backend sends them.
+  created_at: z.unknown().optional(),
+  created_by: z.unknown().optional(),
 })
 
 // How many variants-by-stock: in stock, low (at or under the threshold) and out of stock.

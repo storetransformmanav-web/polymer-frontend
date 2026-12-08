@@ -6,7 +6,8 @@ import {
   shownProductColumns,
 } from '../utils/columns.ts'
 
-const STORAGE_KEY = 'polymer-crm:product-columns'
+// v3: "Created date" and "Created by" were added to the defaults, so an older saved choice is not kept.
+const STORAGE_KEY = 'polymer-crm:product-columns:v3'
 
 /**
  * Which columns the products table shows, and in what order — chosen in the Columns menu and

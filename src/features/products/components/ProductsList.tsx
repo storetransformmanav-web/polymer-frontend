@@ -23,7 +23,7 @@ import type {
   ProductListItem,
   ProductSort,
 } from '../../../lib/api/endpoints.ts'
-import { formatDate } from '../../../lib/format.ts'
+import { formatDate, formatDateTimeAmPm } from '../../../lib/format.ts'
 import {
   PRODUCT_ACTIONS_COLUMN_REM,
   productTableMinWidthRem,
@@ -31,6 +31,8 @@ import {
 } from '../utils/columns.ts'
 import {
   formatPriceRange,
+  productCreatedAt,
+  productCreatedBy,
   productSkus,
   storefrontProductUrl,
   statusLabel,
@@ -115,6 +117,14 @@ function TextCell({ value }: { value: string }) {
 
 const dateOrDash = (value: string | null | undefined) => (value ? formatDate(value) : '—')
 
+/** "08 Dec 2026, 10:15 AM" — when it was created, 12-hour with AM / PM; a dash when unknown. */
+
+function CreatedDateCell({ product }: { product: ProductListItem }) {
+  const created = productCreatedAt(product)
+
+  return created ? <>{formatDateTimeAmPm(created)}</> : DASH
+}
+
 /** What one chosen column shows for one product. */
 function ColumnCell({
   column,
@@ -161,7 +171,9 @@ function ColumnCell({
     case 'store':
       return <TextCell value={product.shop?.name?.trim() ?? ''} />
     case 'created':
-      return <>{dateOrDash(product.shopify_created_at)}</>
+      return <CreatedDateCell product={product} />
+    case 'created_by':
+      return <TextCell value={productCreatedBy(product)} />
     case 'updated':
       return <>{dateOrDash(product.shopify_updated_at)}</>
     case 'synced':
