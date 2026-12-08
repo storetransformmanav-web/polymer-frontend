@@ -373,11 +373,15 @@ export const restoreSession = createAsyncThunk<
     const remembered = stored?.user.id === me.user.id ? stored.switchedBy : undefined
     const switchedBy =
       me.switched_by === undefined ? remembered : (me.switched_by ?? undefined)
-    // Keep the expiry the sign-in set; a session found only by its cookie takes the backend's. A
-    // switch that has ended gives the admin their own expiry back.
+    // The backend's current token expiry when it sends one (it may have been extended); else the
+    // expiry the sign-in set — a switch that has ended gives the admin their own expiry back — or,
+    // for a session found only by its cookie, the time of this check.
     const kept =
       stored?.switchedBy && !switchedBy ? stored.adminExpiresAt : stored?.expiresAt
-    const expiresAt = kept ?? sessionExpiry(me.expires_at)
+    const current = Number.isFinite(Date.parse(me.expires_at ?? ''))
+      ? sessionExpiry(me.expires_at)
+      : undefined
+    const expiresAt = current ?? kept ?? sessionExpiry(me.expires_at)
     const idleTimeoutMinutes =
       fromCsrf?.idleTimeoutMinutes ??
       readIdleTimeoutMinutes(me.idle_timeout_minutes) ??

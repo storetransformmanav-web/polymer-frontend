@@ -2,13 +2,14 @@ import { act, fireEvent } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { googleSignIn, SESSION_STORAGE_KEY } from '../app/store/authSlice.ts'
 import { refreshCsrfSession } from '../lib/api/client.ts'
+import { ApiError } from '../lib/api/ApiError.ts'
 import { api, type AuthUser } from '../lib/api/endpoints.ts'
 import { renderWithProviders } from '../test/renderWithProviders.tsx'
 import { useSessionGuard } from './useSessionGuard.ts'
 
 vi.mock('../lib/api/endpoints.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/api/endpoints.ts')>()),
-  api: { auth: { logout: vi.fn() } },
+  api: { auth: { logout: vi.fn(), me: vi.fn(), csrf: vi.fn() } },
 }))
 
 vi.mock('../lib/api/client.ts', async (importOriginal) => ({
@@ -65,6 +66,7 @@ describe('useSessionGuard', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.mocked(api.auth.logout).mockResolvedValue(undefined)
+    vi.mocked(api.auth.csrf).mockResolvedValue({ idleTimeoutMinutes: null })
     vi.mocked(refreshCsrfSession).mockResolvedValue({
       token: 'test-csrf',
       idleTimeoutMinutes: null,
@@ -77,7 +79,7 @@ describe('useSessionGuard', () => {
     window.localStorage.clear()
   })
 
-  it('never signs anyone out for doing nothing, whatever idle limit the backend sent', async () => {
+  it('never signs anyone out for doing nothing while the token is valid, whatever idle limit the backend sent', async () => {
     const store = setup(30 * DAY, 30)
 
     await advance(3 * DAY)
@@ -87,14 +89,69 @@ describe('useSessionGuard', () => {
     expect(api.auth.logout).not.toHaveBeenCalled()
   })
 
-  it('never signs anyone out when the session’s date passes, and shows no warning first', async () => {
-    const store = setup(2 * MINUTE)
+  it('asks the backend nothing before the token expires', async () => {
+    const store = setup(2 * DAY)
 
-    await advance(40 * DAY)
+    await advance(2 * DAY - MINUTE)
 
+    expect(api.auth.me).not.toHaveBeenCalled()
     expect(auth(store).session).not.toBeNull()
-    expect(api.auth.logout).not.toHaveBeenCalled()
-    expect(document.querySelector('[role="alertdialog"], [role="dialog"]')).toBeNull()
+  })
+
+  it('signs out and opens the login page once the token has expired (the backend answers 401)', async () => {
+    vi.mocked(api.auth.me).mockRejectedValue(
+      new ApiError('Your session has expired.', { status: 401 }),
+    )
+    const store = setup(2 * DAY)
+
+    await advance(2 * DAY + 2_000)
+
+    expect(api.auth.me).toHaveBeenCalledTimes(1)
+    expect(auth(store).session).toBeNull()
+    expect(auth(store).signedOutReason).toBe('expired')
+  })
+
+  it('keeps the session when the backend still accepts it, and waits for its new expiry', async () => {
+    const later = () => new Date(Date.now() + 5 * DAY).toISOString()
+    let next = ''
+    vi.mocked(api.auth.me).mockImplementation(async () => {
+      next = later()
+      return { user: USER, expires_at: next } as Awaited<ReturnType<typeof api.auth.me>>
+    })
+    const store = setup(2 * DAY)
+
+    await advance(2 * DAY + 2_000)
+
+    expect(api.auth.me).toHaveBeenCalledTimes(1)
+    expect(auth(store).session).not.toBeNull()
+    expect(auth(store).session?.expiresAt).toBe(next)
+    // Nothing more is asked until that new expiry.
+    await advance(4 * DAY)
+    expect(api.auth.me).toHaveBeenCalledTimes(1)
+  })
+
+  it('signs nobody out when the backend cannot be reached at expiry, and asks again later', async () => {
+    vi.mocked(api.auth.me).mockRejectedValue(new ApiError('Network error', {}))
+    const store = setup(2 * DAY)
+
+    await advance(2 * DAY + 2_000)
+    expect(auth(store).session).not.toBeNull()
+
+    await advance(MINUTE)
+    expect(api.auth.me).toHaveBeenCalledTimes(2)
+    expect(auth(store).session).not.toBeNull()
+  })
+
+  it('does not ask again and again when the backend sends no expiry of its own', async () => {
+    vi.mocked(api.auth.me).mockResolvedValue({ user: USER, expires_at: null } as Awaited<
+      ReturnType<typeof api.auth.me>
+    >)
+    const store = setup(MINUTE)
+
+    await advance(2 * DAY)
+
+    expect(api.auth.me).toHaveBeenCalledTimes(1)
+    expect(auth(store).session).not.toBeNull()
   })
 
   it('tells the server someone is here while they work, so its own timer keeps the session', async () => {
