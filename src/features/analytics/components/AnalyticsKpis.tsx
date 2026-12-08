@@ -84,5 +84,5 @@ export function AnalyticsKpis({ overview }: { overview: SalesOverview | null }) 
     },
   ]
 
-  return <KpiCards compact items={items} />
+  return <KpiCards compact oneRowFromLg items={items} />
 }

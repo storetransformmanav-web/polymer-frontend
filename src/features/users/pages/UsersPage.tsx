@@ -209,14 +209,17 @@ export function UsersPage() {
       />
 
       {activeId && (
-        <UserDetailsView
-          key={activeId}
-          details={details}
-          shopNames={shopNames}
-          roles={roles.roles}
-          shops={shops}
-          onBack={() => navigate(LIST_PATH)}
-        />
+        // A user's page scrolls inside the page's own box (the page itself does not scroll).
+        <div className="relative lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <UserDetailsView
+            key={activeId}
+            details={details}
+            shopNames={shopNames}
+            roles={roles.roles}
+            shops={shops}
+            onBack={() => navigate(LIST_PATH)}
+          />
+        </div>
       )}
 
       {notice && <FormMessage tone="success">{notice}</FormMessage>}
@@ -244,7 +247,13 @@ export function UsersPage() {
 
       {/* Kept mounted but hidden while the form is open (display: none also removes it
           from tab order and screen readers). */}
-      <div className={creatingRoute || activeId ? 'hidden' : 'flex flex-col gap-4'}>
+      <div
+        className={
+          creatingRoute || activeId
+            ? 'hidden'
+            : 'flex flex-col gap-4 lg:min-h-0 lg:flex-1'
+        }
+      >
         <UsersToolbar
           filters={filters}
           roles={roles.roles}
@@ -267,7 +276,8 @@ export function UsersPage() {
 
         <section
           aria-label="Users"
-          className="border-border bg-bg relative overflow-hidden rounded-2xl border"
+          // From `lg` the card takes the height that is left; the table scrolls inside it.
+          className="border-border bg-bg relative flex flex-col overflow-hidden rounded-2xl border lg:min-h-0 lg:flex-1"
         >
           {/* Thin activity bar: results stay on screen while a refresh runs. */}
           <div

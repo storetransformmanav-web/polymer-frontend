@@ -20,7 +20,7 @@ function Skeleton() {
   const block = `${CARD} bg-surface animate-pulse`
   return (
     <div role="status" aria-label="Loading analytics" className="flex flex-col gap-4">
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className={`${block} h-72`} />
         <div className={`${block} h-72`} />
       </div>
@@ -132,7 +132,8 @@ export function AnalyticsPage() {
               isShowingPrevious ? 'opacity-60' : ''
             }`}
           >
-            <div className="grid gap-3 xl:h-[21rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
+            {/* Side by side from 1024px (a laptop: 1197 × 836), so the lists start on the first screen. */}
+            <div className="grid gap-3 lg:h-[19rem] lg:grid-cols-[minmax(0,1fr)_17rem] xl:h-[21rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
               <SalesChart overview={overview} />
               <ProductHealth overview={overview} />
             </div>

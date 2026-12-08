@@ -180,7 +180,14 @@ export const NAV_ENTRIES: NavEntry[] = [
       },
     ],
   },
-  { to: '/users', label: 'User Management', icon: UserCogIcon, area: 'users' },
+  {
+    to: '/users',
+    label: 'User Management',
+    icon: UserCogIcon,
+    area: 'users',
+    // The page fills the window from `lg`: the table scrolls in its own box, not the page.
+    fillHeight: true,
+  },
   {
     to: '/activity',
     label: 'Activity Management',

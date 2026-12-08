@@ -61,12 +61,12 @@ describe('the four product cards', () => {
   beforeEach(() => window.localStorage.clear())
   afterEach(() => vi.restoreAllMocks())
 
-  it('are four independent cards, in the answer’s order, two to a row from a medium width', () => {
+  it('are four independent cards, in the answer’s order, two to a row where both tables fit', () => {
     renderLists()
     expect(order()).toEqual(DEFAULT)
     // One column below a medium width, two from it: a 2 × 2 grid for the four cards.
     expect(group().className).toContain('grid-cols-1')
-    expect(group().className).toContain('@[40rem]:grid-cols-2')
+    expect(group().className).toContain('@[89rem]:grid-cols-2')
     // No tabs any more.
     expect(screen.queryByRole('tablist')).toBeNull()
     // Each card has its own heading, rows and grip.

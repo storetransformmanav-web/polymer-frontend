@@ -126,7 +126,7 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
 
       <div
         ref={box}
-        className="relative mt-3 h-60 w-full xl:h-auto xl:min-h-40 xl:flex-1"
+        className="relative mt-3 h-60 w-full lg:h-auto lg:min-h-40 lg:flex-1"
       >
         {trend.length === 0 ? (
           <p className="text-text-muted m-0 py-16 text-center text-[0.85rem]">

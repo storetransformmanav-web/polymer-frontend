@@ -648,8 +648,9 @@ export function SalesLists({
       <div
         aria-label="Product lists"
         role="group"
-        // Two cards to a row from a medium width, one under another below that.
-        className="relative grid grid-cols-1 items-stretch gap-3 @[40rem]:grid-cols-2"
+        // Two cards to a row only where both tables fit whole (each is at least 44rem wide), one
+        // under another below that — so no column is ever hidden behind a sideways scroll.
+        className="relative grid grid-cols-1 items-stretch gap-3 @[89rem]:grid-cols-2"
       >
         {order.map((key) => (
           <div

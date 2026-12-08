@@ -34,18 +34,31 @@ const VALUE_TONE = {
  * padding, a small icon tile that gives way when the card is narrow, and all of them (seven or eight)
  * in one row from 1280px up (four on medium screens, two on phones). It applies to cards that have an `info` tooltip.
  */
+/** `oneRowFromLg`: every compact card in one row from 1024px (the cards shrink, the icon gives way). */
+const LG_ONE_ROW: Record<number, string> = {
+  4: 'lg:grid-cols-4',
+  5: 'lg:grid-cols-5',
+  6: 'lg:grid-cols-6',
+  7: 'lg:grid-cols-7',
+  8: 'lg:grid-cols-8',
+}
+
 export function KpiCards({
   items,
   compact = false,
+  oneRowFromLg = false,
 }: {
   items: Kpi[]
   compact?: boolean
+  /** Compact only: one row from 1024px instead of 1280px (a page that must fit a laptop screen). */
+  oneRowFromLg?: boolean
 }) {
+  const lgRow = compact && oneRowFromLg ? (LG_ONE_ROW[items.length] ?? '') : ''
   return (
     <div
       className={
         compact
-          ? `grid grid-cols-2 gap-3 md:grid-cols-4 ${
+          ? `grid grid-cols-2 gap-3 md:grid-cols-4 ${lgRow} ${
               items.length === 4
                 ? 'xl:grid-cols-4'
                 : items.length === 5
@@ -71,7 +84,15 @@ export function KpiCards({
     >
       {items.map((kpi) => {
         if (kpi.info || compact) {
-          return <InfoCard key={kpi.label} kpi={kpi} info={kpi.info} compact={compact} />
+          return (
+            <InfoCard
+              key={kpi.label}
+              kpi={kpi}
+              info={kpi.info}
+              compact={compact}
+              wrapLabel={oneRowFromLg}
+            />
+          )
         }
         const card = `border-border bg-bg flex items-center justify-between gap-3 rounded-2xl border px-5 py-4 ${
           kpi.onClick
@@ -152,7 +173,18 @@ export function KpiCards({
  * clicks through); only the (i) takes the pointer, so pointing at or focusing it never presses the
  * card.
  */
-function InfoCard({ kpi, info, compact }: { kpi: Kpi; info?: string; compact: boolean }) {
+function InfoCard({
+  kpi,
+  info,
+  compact,
+  wrapLabel = false,
+}: {
+  kpi: Kpi
+  info?: string
+  compact: boolean
+  /** Narrow one-row cards: the label may take two lines instead of being cut with "…". */
+  wrapLabel?: boolean
+}) {
   const clickable = !!kpi.onClick
   return (
     <div
@@ -188,7 +220,9 @@ function InfoCard({ kpi, info, compact }: { kpi: Kpi; info?: string; compact: bo
           <span
             className={
               compact
-                ? 'text-text-muted truncate text-[0.66rem] leading-tight font-semibold'
+                ? `text-text-muted text-[0.66rem] leading-tight font-semibold ${
+                    wrapLabel ? 'line-clamp-2' : 'truncate'
+                  }`
                 : 'text-text-muted text-[0.68rem] font-bold tracking-wider uppercase'
             }
           >
