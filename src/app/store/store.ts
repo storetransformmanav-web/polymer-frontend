@@ -14,6 +14,7 @@ import {
   SESSION_STORAGE_KEY,
   type Session,
 } from './authSlice.ts'
+import { collectionsReducer } from './collectionsSlice.ts'
 import { customersReducer } from './customersSlice.ts'
 import { inventoryReducer } from './inventorySlice.ts'
 import { ordersReducer } from './ordersSlice.ts'
@@ -56,6 +57,7 @@ const appReducer = combineReducers({
   auth: authReducer,
   products: productsReducer,
   customers: customersReducer,
+  collections: collectionsReducer,
   inventory: inventoryReducer,
   orders: ordersReducer,
   shop: shopReducer,

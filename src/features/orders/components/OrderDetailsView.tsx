@@ -14,6 +14,7 @@ import {
   AlertTriangleIcon,
   BarcodeIcon,
   CalendarIcon,
+  ExternalLinkIcon,
   MailIcon,
   OrdersIcon,
   StoreIcon,
@@ -38,6 +39,7 @@ import {
   orderLabel,
   financialTone,
   fulfillmentTone,
+  shopifyAdminOrderUrl,
 } from '../utils/format.ts'
 import { returnOrderOf } from '../utils/returnOrder.ts'
 import { notesCount } from '../utils/tracking.ts'
@@ -122,6 +124,10 @@ export function OrderDetailsView({
   // The order's email and Shopify ID.
   const email = known?.email?.trim() || known?.customer?.email?.trim() || ''
   const shopifyId = known?.shopify_id != null ? String(known.shopify_id) : ''
+  // The order's edit page in the Shopify admin (null when the store's address isn't known).
+  const shopifyAdminUrl = known
+    ? shopifyAdminOrderUrl(known.shop, known.shopify_id)
+    : null
   const tabs: { id: TabId; label: string; count?: number }[] = [
     { id: 'details', label: 'Overview' },
     ...(order ? [{ id: 'items' as const, label: 'Items', count: totalItems }] : []),
@@ -265,6 +271,18 @@ export function OrderDetailsView({
                   <span className="flex items-center gap-1.5">
                     {shopifyId}
                     <CopyButton value={shopifyId} label="Copy Shopify ID" />
+                    {shopifyAdminUrl && (
+                      <a
+                        href={shopifyAdminUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open order #${title} in Shopify`}
+                        title="Open in Shopify"
+                        className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
+                      >
+                        <ExternalLinkIcon width={15} height={15} />
+                      </a>
+                    )}
                   </span>
                 </HeaderChip>
               )}

@@ -7,6 +7,12 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
+import {
+  collectionFiltersChanged,
+  collectionFiltersReset,
+  type CollectionFilters,
+} from '../../../app/store/collectionsSlice.ts'
+import { useAppDispatch, useAppSelector } from '../../../app/store/hooks.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import { ApiError, toUserMessage } from '../../../lib/api/ApiError.ts'
 import { isShownMetafield } from '../utils/metafieldDraft.ts'
@@ -31,25 +37,12 @@ const STALE_MS = 30_000
 /** Every cached collection read starts with this (a write marks them all stale). */
 export const ROOT = 'collections'
 
-/** The list's filters (local to the page). */
-export interface CollectionFilters {
-  search: string
-  type: '' | 'custom' | 'smart'
-  sort: 'title' | 'products' | 'updated'
-  order: 'asc' | 'desc'
-  page: number
-  pageSize: number
-}
-
-export const DEFAULT_COLLECTION_FILTERS: CollectionFilters = {
-  search: '',
-  type: '',
-  // Newest first: sorted by the Updated column, descending.
-  sort: 'updated',
-  order: 'desc',
-  page: 1,
-  pageSize: 50,
-}
+/**
+ * The list's filters live in the store (`collectionsSlice`), not in the page, so an update — or
+ * anything else that rebuilds the page — never puts them back to the defaults.
+ */
+export type { CollectionFilters } from '../../../app/store/collectionsSlice.ts'
+export { DEFAULT_COLLECTION_FILTERS } from '../../../app/store/collectionsSlice.ts'
 
 /**
  * The store the page works on. The list follows the top-bar dropdown (`shop`, or every store with
@@ -79,7 +72,8 @@ export function useCollectionShop() {
 
 /** `GET /collections`: one page, searched, filtered and sorted by the backend. */
 export function useCollections(shop: string) {
-  const [filters, setFiltersState] = useState(DEFAULT_COLLECTION_FILTERS)
+  const filters = useAppSelector((state) => state.collections.filters)
+  const dispatch = useAppDispatch()
   const storeKnown = useShopSettled()
   const params: CollectionListParams = {
     sort: filters.sort,
@@ -109,18 +103,8 @@ export function useCollections(shop: string) {
     retry: () => void query.refetch(),
     /** Anything but an explicit page change goes back to page 1. */
     setFilters: (changes: Partial<CollectionFilters>) =>
-      setFiltersState((current) => ({
-        ...current,
-        ...changes,
-        page: 'page' in changes ? (changes.page ?? 1) : 1,
-      })),
-    resetFilters: () =>
-      setFiltersState((current) => ({
-        ...DEFAULT_COLLECTION_FILTERS,
-        sort: current.sort,
-        order: current.order,
-        pageSize: current.pageSize,
-      })),
+      dispatch(collectionFiltersChanged(changes)),
+    resetFilters: () => dispatch(collectionFiltersReset()),
   }
 }
 
@@ -354,19 +338,9 @@ export function useCollectionDetails(id: string, shop: string) {
         })
         const answer = result.collection
         if (!collectionView) {
-          // The answer holds a page of the whole collection in its own order, not of this view.
-          // Sorted by anything but the collection's order the move would be invisible, so the
-          // table switches to Collection order (keeping the search and filters), on the page the
-          // product is now on when nothing narrows the list; then everything is read again.
-          if (table.sort !== 'position' || table.order !== 'asc') {
-            const narrowed = filtered || table.search.trim() !== ''
-            setTableState((current) => ({
-              ...current,
-              sort: 'position',
-              order: 'asc',
-              page: narrowed ? 1 : Math.max(1, Math.ceil(target / current.pageSize)),
-            }))
-          }
+          // The answer holds a page of the whole collection in its own order, not of this view, so
+          // it isn't shown. The table keeps the sort, order, search, filters and page that were
+          // chosen (it never switches to Collection order by itself); everything is read again.
           void queryClient.invalidateQueries({ queryKey: detailKey(id) })
           void queryClient.invalidateQueries({ queryKey: [ROOT, 'list'] })
           return result.message

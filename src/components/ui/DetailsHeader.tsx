@@ -124,13 +124,15 @@ export function DetailsHeader({
 }: DetailsHeaderProps) {
   return (
     <header className={className}>
-      <div className="flex items-start gap-4">
+      {/* `flex-wrap` + the title column's minimum width: on a phone the buttons drop to a line of
+          their own instead of squeezing the title into a letter per line. */}
+      <div className="flex flex-wrap items-start gap-4">
         {visual}
         <div
           className="bg-border hidden h-14 w-px shrink-0 sm:block"
           aria-hidden="true"
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-[min(12rem,100%)] flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1
               className="m-0 min-w-0 text-lg leading-snug font-bold break-words sm:text-2xl"
@@ -146,7 +148,7 @@ export function DetailsHeader({
             </div>
           )}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
           {actions}
           {onBack && <HeaderBackButton onClick={onBack} label={backLabel} />}
         </div>

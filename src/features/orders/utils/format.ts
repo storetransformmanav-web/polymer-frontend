@@ -178,3 +178,22 @@ export function recordFields(record: Record<string, unknown>): [string, string][
     return []
   })
 }
+
+/**
+ * The order's edit page in the Shopify admin —
+ * `https://admin.shopify.com/store/<store>/orders/<shopify order id>` — or null when it can't be
+ * worked out (no `*.myshopify.com` address for the order's store, or an id that isn't a plain
+ * positive number). The store name is the part of that address before `.myshopify.com`; nothing
+ * about the store is written in the app.
+ */
+export function shopifyAdminOrderUrl(
+  shop: { domain?: string | null } | null | undefined,
+  shopifyId: number | null | undefined,
+): string | null {
+  const match = /^([a-z0-9][a-z0-9-]*)\.myshopify\.com$/i.exec(
+    (shop?.domain ?? '').trim(),
+  )
+  if (!match || !Number.isSafeInteger(shopifyId) || (shopifyId as number) <= 0)
+    return null
+  return `https://admin.shopify.com/store/${match[1].toLowerCase()}/orders/${shopifyId}`
+}

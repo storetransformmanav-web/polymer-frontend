@@ -438,15 +438,16 @@ export function CustomerOverviewPanel({
         }
       >
         <div className="border-border bg-surface grid grid-cols-2 gap-x-4 gap-y-4 rounded-xl border p-4">
-          <div>
+          <div className="min-w-0">
             <p className={MINI_LABEL}>Orders</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight">
+            <p className="mt-1 text-base leading-snug font-bold tracking-tight break-words sm:text-2xl">
               {orders.toLocaleString('en-GB')}
             </p>
           </div>
-          <div className="text-right">
+          <div className="min-w-0 text-right">
             <p className={MINI_LABEL}>Total spent</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight">
+            {/* Smaller on a phone, and a long amount wraps instead of running out of the card. */}
+            <p className="mt-1 text-base leading-snug font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
               {formatPrice(source?.total_spent ?? '0', source?.currency)}
             </p>
           </div>
