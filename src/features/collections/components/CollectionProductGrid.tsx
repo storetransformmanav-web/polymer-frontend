@@ -71,11 +71,14 @@ export function MoveHandle({
 export function CollectionProductGrid({
   products,
   pending,
+  ghosts = 12,
   drag,
   linkedState,
 }: {
   products: CollectionProduct[]
   pending: boolean
+  /** How many ghost tiles to draw while the page is being read. */
+  ghosts?: number
   drag: DragOrder
   linkedState: ReturnType<typeof useLinkedState>
 }) {
@@ -85,10 +88,11 @@ export function CollectionProductGrid({
   if (pending) {
     return (
       <ul aria-hidden="true" className={grid}>
-        {Array.from({ length: 12 }, (_, tile) => (
+        {Array.from({ length: ghosts }, (_, tile) => (
           <li key={tile} className="flex flex-col items-center gap-2 p-2">
             <div className="bg-border/70 h-[5.9rem] w-[5.9rem] animate-pulse rounded-lg" />
             <div className="bg-border/70 h-3 w-20 animate-pulse rounded" />
+            <div className="bg-border/50 h-3 w-12 animate-pulse rounded" />
           </li>
         ))}
       </ul>

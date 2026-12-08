@@ -434,6 +434,71 @@ export function ProductTextCell({
 }
 
 /**
+ * The product's title in the page header, changed where it is shown: a **double-click** on it (or
+ * Enter on it from the keyboard) turns it into a box — there is no pencil. Enter or leaving the box
+ * asks "Are you sure?" with old → new, and only "Yes, update" sends `PUT /products/{id}`
+ * `{ title }`; Escape puts the old title back. A title can't be blank.
+ */
+export function ProductTitleEdit({
+  product,
+  onSaved,
+}: {
+  product: ProductDetail
+  onSaved?: SavedHandler
+}) {
+  const { save, error, clearError } = useSaveProduct()
+  const [asking, setAsking] = useState<string | null>(null)
+  const [sending, setSending] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const saved = product.title
+
+  async function confirm() {
+    const next = asking
+    if (next === null) return
+    setAsking(null)
+    setSending(next)
+    setFailed(false)
+    clearError()
+    const body: ProductUpdateBody = { title: next }
+    const result = await save({ id: product.id, body, shop: product.shop?.key })
+    setSending(null)
+    if (result) onSaved?.(result, product, body)
+    else setFailed(true)
+  }
+
+  return (
+    <>
+      <DoubleClickEdit
+        value={saved}
+        label="Product title"
+        maxLength={LIMITS.title}
+        busy={sending !== null}
+        validate={(next) => (next.trim() === '' ? 'Enter a title.' : null)}
+        onCommit={(next) => {
+          const trimmed = next.trim()
+          if (trimmed !== '' && trimmed !== saved) setAsking(trimmed)
+        }}
+        className="font-[inherit] text-[length:inherit] leading-[inherit]"
+        display={<span className="break-words">{sending ?? saved}</span>}
+      />
+      {failed && error && (
+        <span role="alert" className="text-danger block text-[0.72rem] font-normal">
+          {error}
+        </span>
+      )}
+      {asking !== null && (
+        <ConfirmUpdateDialog
+          title={`Update “${product.title}”?`}
+          change={{ label: 'Title', from: saved, to: asking }}
+          onConfirm={() => void confirm()}
+          onCancel={() => setAsking(null)}
+        />
+      )}
+    </>
+  )
+}
+
+/**
  * An image's alt text under its picture on the Media tab, changed where it is shown: double-click
  * it, edit, Enter. It asks "Are you sure?" first, then sends just that image's alt text (the same
  * save as the lightbox's, `useImageAltSave`).

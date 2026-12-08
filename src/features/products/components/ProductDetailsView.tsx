@@ -14,6 +14,7 @@ import { useProductDetails } from '../hooks/useProductDetails.ts'
 import { useProductStatusChange } from '../hooks/useProductStatusChange.ts'
 import type { SavedHandler } from '../hooks/useSectionEdit.ts'
 import { ConfirmUpdateDialog } from './ConfirmUpdateDialog.tsx'
+import { ProductTitleEdit } from './InlineEdits.tsx'
 import { ProductStatusSelect } from './ProductStatusSelect.tsx'
 import { ProductSyncStatus } from './ProductSyncStatus.tsx'
 import {
@@ -179,7 +180,12 @@ export function ProductDetailsView({
             {/* Name, then stock and price right beside it (they wrap below on narrow screens). */}
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <h1 className="text-lg leading-snug font-bold break-words sm:text-2xl">
-                {title}
+                {/* Double-click the loaded product's title to rename it (no pencil). */}
+                {product ? (
+                  <ProductTitleEdit product={product} onSaved={onSaved} />
+                ) : (
+                  title
+                )}
               </h1>
 
               <dl className="flex flex-col gap-y-2 lg:flex-row lg:flex-wrap lg:items-center">

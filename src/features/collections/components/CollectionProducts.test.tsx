@@ -54,6 +54,7 @@ const detailsState = {
   products: PRODUCTS,
   productsPage: { page: 1, page_size: 25, total: 2, total_pages: 1, has_next: false },
   productsPending: false,
+  productsLoading: false,
   productsFetching: false,
   productsError: null,
   retryProducts: vi.fn(),

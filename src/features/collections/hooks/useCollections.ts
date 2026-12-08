@@ -387,6 +387,13 @@ export function useCollectionDetails(id: string, shop: string) {
     productsPage: page,
     productsPending: isFirstPage ? details.isPending : products.isPending,
     productsFetching: isFirstPage ? false : products.isFetching,
+    /**
+     * Draw the ghost rows: nothing to show yet, or another page / search / sort / filter is being
+     * read (the previous page's rows would otherwise stand in for it).
+     */
+    productsLoading: isFirstPage
+      ? details.isPending
+      : products.isPending || (products.isPlaceholderData && products.isFetching),
     productsError:
       !isFirstPage && products.isError && !products.data
         ? toUserMessage(products.error)

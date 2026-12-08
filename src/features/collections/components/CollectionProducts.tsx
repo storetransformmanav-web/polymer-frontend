@@ -109,6 +109,12 @@ const DIVIDER = 'bg-border-strong hidden h-5 w-px shrink-0 lg:block'
 const TH =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-2.5 align-middle text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase'
 const TD = 'px-3 py-2 align-middle whitespace-nowrap'
+/** A ghost (placeholder) shape shown while a page of products is being read. */
+const GHOST = 'bg-border/70 animate-pulse rounded'
+/** Varied name lengths, so the ghost rows read like a list rather than a block. */
+const GHOST_WIDTHS = [62, 45, 74, 52, 68, 40, 57, 70]
+/** At most this many ghost rows / tiles, whatever the page size. */
+const MAX_GHOSTS = 12
 
 const statusTone = (status: string | null | undefined) => {
   const value = (status ?? '').toUpperCase()
@@ -159,6 +165,7 @@ export function CollectionProducts({
   const manual = !isSmart(collection.collection_type)
   const editable = manual && canManage && collection.editable !== false
   const table = details.table
+  const ghostCount = Math.min(table.pageSize, MAX_GHOSTS)
   const page = details.productsPage
   const currency = collection.shop?.currency
   const [search, setSearch] = useDebouncedField(table.search, (value) =>
@@ -411,7 +418,7 @@ export function CollectionProducts({
               Try again
             </button>
           </Message>
-        ) : !details.productsPending && details.products.length === 0 ? (
+        ) : !details.productsLoading && details.products.length === 0 ? (
           <Message>
             <ProductsIcon width={28} height={28} />
             <p>
@@ -427,7 +434,8 @@ export function CollectionProducts({
             {view === 'grid' ? (
               <CollectionProductGrid
                 products={details.products}
-                pending={details.productsPending}
+                pending={details.productsLoading}
+                ghosts={ghostCount}
                 drag={drag}
                 linkedState={linkedState}
               />
@@ -444,19 +452,43 @@ export function CollectionProducts({
                     <th className={`${TH} w-24 text-center`}>Actions</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {details.productsPending
-                    ? Array.from({ length: 6 }, (_, row) => (
+                <tbody aria-busy={details.productsLoading || undefined}>
+                  {details.productsLoading
+                    ? Array.from({ length: ghostCount }, (_, row) => (
                         <tr
                           key={row}
                           aria-hidden="true"
-                          className="border-border border-b"
+                          className="border-border even:bg-surface border-b"
                         >
-                          {Array.from({ length: 7 }, (_, cell) => (
-                            <td key={cell} className={TD}>
-                              <div className="bg-border/70 h-4 w-full max-w-24 animate-pulse rounded" />
-                            </td>
-                          ))}
+                          <td className={`${TD} text-center`}>
+                            <div className={`${GHOST} mx-auto h-3.5 w-6`} />
+                          </td>
+                          <td className={TD}>
+                            <div className="flex items-center gap-2.5">
+                              <div className={`${GHOST} h-8 w-8 shrink-0 rounded-md`} />
+                              <div
+                                className={`${GHOST} h-3.5`}
+                                style={{
+                                  width: `${GHOST_WIDTHS[row % GHOST_WIDTHS.length]}%`,
+                                }}
+                              />
+                            </div>
+                          </td>
+                          <td className={TD}>
+                            <div className={`${GHOST} h-3.5 w-20`} />
+                          </td>
+                          <td className={`${TD} text-center`}>
+                            <div className={`${GHOST} mx-auto h-5 w-16 rounded-full`} />
+                          </td>
+                          <td className={`${TD} text-right`}>
+                            <div className={`${GHOST} ml-auto h-3.5 w-10`} />
+                          </td>
+                          <td className={`${TD} text-right`}>
+                            <div className={`${GHOST} ml-auto h-3.5 w-16`} />
+                          </td>
+                          <td className={`${TD} text-center`}>
+                            <div className={`${GHOST} mx-auto h-7 w-16 rounded-md`} />
+                          </td>
                         </tr>
                       ))
                     : details.products.map((product, index) => (
