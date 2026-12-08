@@ -1967,6 +1967,12 @@ const customerListItemSchema = z.object({
   can_delete: z.unknown().nullish(),
   mergeable: z.unknown().nullish(),
   updated_at: z.unknown().nullish(),
+  // The "Created date" and "Created by" columns. Not in the list's documentation, so read
+  // leniently: `created_at` (else `shopify_created_at`), and who created the customer as
+  // `created_by_name`, or `created_by` as a name or a user object — see `customerCreatedBy`.
+  created_at: z.unknown().nullish(),
+  created_by: z.unknown().nullish(),
+  created_by_name: z.unknown().nullish(),
 })
 
 const customerListResponseSchema = z.object({

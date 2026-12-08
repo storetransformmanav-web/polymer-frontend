@@ -17,7 +17,12 @@ import {
 import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
 import type { CustomerListItem, CustomerSort } from '../../../lib/api/endpoints.ts'
-import { formatDate, formatPrice, initials } from '../../../lib/format.ts'
+import {
+  formatDate,
+  formatDateTimeZone,
+  formatPrice,
+  initials,
+} from '../../../lib/format.ts'
 import {
   ACTIONS_COLUMN_REM,
   tableMinWidthRem,
@@ -27,6 +32,8 @@ import {
   asFlag,
   asText,
   capitalize,
+  customerCreatedAt,
+  customerCreatedBy,
   customerLocation,
   customerName,
   humanize,
@@ -229,8 +236,12 @@ function ColumnCell({
         </span>
       )
     }
-    case 'added':
-      return <>{dateOrDash(customer.shopify_created_at)}</>
+    case 'added': {
+      const created = customerCreatedAt(customer)
+      return created ? <>{formatDateTimeZone(created)}</> : DASH
+    }
+    case 'created_by':
+      return <TextCell value={customerCreatedBy(customer)} />
     case 'updated':
       return <>{dateOrDash(asText(customer.updated_at))}</>
     case 'sms_subscription':

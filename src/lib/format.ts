@@ -84,6 +84,22 @@ export function formatDateTimeAmPm(isoString: string): string {
     .replace(/(am|pm)/i, (marker) => marker.toUpperCase())
 }
 
+/**
+ * "11 Nov 2026, 06:20 AM GMT" — `formatDateTimeAmPm` followed by the store clock's time-zone name
+ * (GMT / BST for a UK store), so the reader knows which clock the time is on.
+ */
+export function formatDateTimeZone(isoString: string): string {
+  const date = new Date(isoString)
+  const zone =
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: getStoreTimeZone(),
+      timeZoneName: 'short',
+    })
+      .formatToParts(date)
+      .find((part) => part.type === 'timeZoneName')?.value ?? ''
+  return zone ? `${formatDateTimeAmPm(isoString)} ${zone}` : formatDateTimeAmPm(isoString)
+}
+
 /** "14 Oct 2026, 11:04:03" — down to the second, for log entries; on the store's clock. */
 export function formatTimestamp(isoString: string): string {
   return new Intl.DateTimeFormat('en-GB', {

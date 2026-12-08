@@ -65,6 +65,35 @@ export function asText(value: unknown): string {
 }
 
 /** true / false from a value of unknown kind ("true" / "false" text too); null when it says neither. */
+/**
+ * When the customer was created: the answer's `created_at` when it is a date, else
+ * `shopify_created_at`; null when neither is.
+ */
+export function customerCreatedAt(customer: CustomerListItem): string | null {
+  for (const value of [customer.created_at, customer.shopify_created_at]) {
+    if (typeof value === 'string' && value.trim() && !Number.isNaN(Date.parse(value))) {
+      return value
+    }
+  }
+  return null
+}
+
+/**
+ * Who created the customer, as the answer names them: `created_by_name`, or `created_by` as text
+ * or a user object's `full_name`, `name`, first + last name or `email`; '' when it says nothing.
+ */
+export function customerCreatedBy(customer: CustomerListItem): string {
+  const named = asText(customer.created_by_name)
+  if (named) return named
+  const value = customer.created_by
+  if (typeof value === 'string') return value.trim()
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return ''
+  const user = value as Record<string, unknown>
+  const text = (key: string) => (typeof user[key] === 'string' ? user[key].trim() : '')
+  const joined = [text('first_name'), text('last_name')].filter(Boolean).join(' ')
+  return text('full_name') || text('name') || joined || text('email')
+}
+
 export function asFlag(value: unknown): boolean | null {
   if (typeof value === 'boolean') return value
   if (typeof value === 'string') {

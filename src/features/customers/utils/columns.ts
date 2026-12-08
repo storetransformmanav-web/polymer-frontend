@@ -25,6 +25,7 @@ export const CUSTOMER_COLUMN_IDS = [
   'language',
   'id',
   'added',
+  'created_by',
   'updated',
   'sms_subscription',
   'whatsapp_subscription',
@@ -80,11 +81,12 @@ export const CUSTOMER_COLUMNS: Record<CustomerColumnId, CustomerColumnDef> = {
   id: { id: 'id', label: 'Id', width: 11, align: 'left' },
   added: {
     id: 'added',
-    label: 'Customer added date',
-    width: 11,
+    label: 'Created date',
+    width: 14,
     align: 'center',
     sort: 'created_at',
   },
+  created_by: { id: 'created_by', label: 'Created by', width: 12, align: 'left' },
   updated: {
     id: 'updated',
     label: 'Date customer updated',
@@ -129,6 +131,8 @@ export const DEFAULT_VISIBLE_COLUMNS: CustomerColumnId[] = [
   'location',
   'orders',
   'amount_spent',
+  'added',
+  'created_by',
 ]
 
 /** Width of the fixed columns, in rem: Customer name (at least) and Actions. */
