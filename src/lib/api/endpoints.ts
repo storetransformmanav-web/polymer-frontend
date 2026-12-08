@@ -1326,7 +1326,7 @@ const loginResponseSchema = z.object({
   csrf_token: z.string().nullish(),
   expires_at: z.string().nullish(),
   /**
-   * How many minutes without activity the session lasts (the backend's own number, 1440 now). Read
+   * How many minutes without activity the session lasts (the backend's own number; kept as information only). Read
    * with `readIdleTimeoutMinutes`; `unknown` so an odd value can never fail a sign-in.
    */
   idle_timeout_minutes: z.unknown().optional(),

@@ -137,7 +137,6 @@ export function createAppStore() {
     const { ui, auth, products } = appStore.getState()
 
     if (auth.session !== previousSession) {
-      const signedIn = previousSession === null
       const otherUser =
         previousSession !== null &&
         auth.session !== null &&
@@ -159,12 +158,9 @@ export function createAppStore() {
             SESSION_STORAGE_KEY,
             JSON.stringify(storedSession(auth.session)),
           )
-          // A new sign-in starts the idle clock afresh (see useSessionGuard).
-          if (signedIn) {
-            window.localStorage.setItem(SESSION_ACTIVITY_KEY, String(Date.now()))
-          }
         } else {
           window.localStorage.removeItem(SESSION_STORAGE_KEY)
+          // Left by an older version, which kept an idle clock (there is no idle sign-out now).
           window.localStorage.removeItem(SESSION_ACTIVITY_KEY)
         }
       } catch {

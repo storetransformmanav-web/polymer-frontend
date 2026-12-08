@@ -47,8 +47,6 @@ describe('LoginForm', () => {
   })
 
   describe('how long signing in lasts', () => {
-    const DAY = 24 * 60 * 60 * 1000
-
     it('has a "Remember me" checkbox on the email step, unticked by default', () => {
       renderWithProviders(<LoginForm />)
 
@@ -56,7 +54,7 @@ describe('LoginForm', () => {
       expect(box).not.toBeChecked()
     })
 
-    it('ticked: asks the backend for a 30-day sign-in and the session lasts 30 days', async () => {
+    it('ticked: asks the backend for a 30-day sign-in; the session keeps the backend’s date', async () => {
       vi.mocked(api.auth.verifyOtp).mockResolvedValue(LOGIN_RESPONSE)
       const user = userEvent.setup()
       const { store } = renderWithProviders(<LoginForm />)
@@ -66,12 +64,13 @@ describe('LoginForm', () => {
       await waitFor(() => expect(store.getState().auth.session).not.toBeNull())
 
       expect(api.auth.verifyOtp).toHaveBeenCalledWith(EMAIL, '123456', true)
-      const left = Date.parse(store.getState().auth.session!.expiresAt) - Date.now()
-      expect(left).toBeGreaterThan(30 * DAY - 60_000)
-      expect(left).toBeLessThanOrEqual(30 * DAY)
+      // The app adds no number of days of its own: the date is the backend's.
+      expect(store.getState().auth.session!.expiresAt).toBe(
+        new Date(LOGIN_RESPONSE.expires_at).toISOString(),
+      )
     })
 
-    it('unticked: uses the default session (remember_me false, one day), not 30 days', async () => {
+    it('unticked: asks the backend for its default session (remember_me false)', async () => {
       vi.mocked(api.auth.verifyOtp).mockResolvedValue(LOGIN_RESPONSE)
       const user = userEvent.setup()
       const { store } = renderWithProviders(<LoginForm />)
@@ -80,9 +79,9 @@ describe('LoginForm', () => {
       await waitFor(() => expect(store.getState().auth.session).not.toBeNull())
 
       expect(api.auth.verifyOtp).toHaveBeenCalledWith(EMAIL, '123456', false)
-      const left = Date.parse(store.getState().auth.session!.expiresAt) - Date.now()
-      expect(left).toBeGreaterThan(DAY - 60_000)
-      expect(left).toBeLessThanOrEqual(DAY)
+      expect(store.getState().auth.session!.expiresAt).toBe(
+        new Date(LOGIN_RESPONSE.expires_at).toISOString(),
+      )
     })
 
     it('keeps the choice when going back to change the email', async () => {

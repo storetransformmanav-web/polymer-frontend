@@ -1,6 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useCanOpen, useIsOffice } from '../../hooks/useAccess.ts'
-import { useAuth } from '../../hooks/useAuth.ts'
 import { setStoreTimeZone } from '../../lib/storeTime.ts'
 import { useAppSelector } from '../store/hooks.ts'
 import { ALL_SHOPS, shopValue } from '../store/shopSlice.ts'
@@ -9,7 +8,6 @@ import { useSessionGuard } from '../../hooks/useSessionGuard.ts'
 import { AppBar } from './AppBar.tsx'
 import { Navbar } from './Navbar.tsx'
 import { NoAccessPage } from './NoAccessPage.tsx'
-import { SessionWarningDialog } from './SessionWarningDialog.tsx'
 import { SystemNote } from './SystemNote.tsx'
 import { useActiveNavItem } from './useActiveNavItem.ts'
 
@@ -23,11 +21,10 @@ import { useActiveNavItem } from './useActiveNavItem.ts'
 export function DashboardLayout() {
   // Nothing is loaded here: each page asks for what it needs when it opens (the sidebar
   // warms a page's data when the pointer reaches its link — see Navbar).
-  // Idle timeout, token expiry, cross-tab logout and the warning before a sign-out.
-  const guard = useSessionGuard()
+  // Cross-tab sign-out and the keep-alive ping. There is no timed sign-out (only a sign-out ends a session).
+  useSessionGuard()
   // A PIN the backend asks for (`pin_change_required`) no longer blocks the app with a screen of
   // its own (removed by choice): the person sets it from My profile.
-  const { isAuthenticated, logout } = useAuth()
   const activeItem = useActiveNavItem()
   // The Add user form and the profile page fill the window too (from `lg`): the page does not scroll,
   // their cards do, inside their own box under a fixed header — like Add lock.
@@ -54,16 +51,6 @@ export function DashboardLayout() {
     chosen?.timezone ?? shops.find((shop) => shop.timezone)?.timezone,
   )
 
-  const sessionWarning =
-    isAuthenticated && guard.warning ? (
-      <SessionWarningDialog
-        warning={guard.warning}
-        onStay={guard.staySignedIn}
-        onDismiss={guard.dismissWarning}
-        onSignOut={logout}
-      />
-    ) : null
-
   // The "office" role has only the Shopify Management pages: anywhere else (the dashboard after
   // sign-in, an old bookmark) goes to Orders.
   if (isOffice && !canView && activeItem?.to !== SHOPIFY_HOME)
@@ -88,7 +75,6 @@ export function DashboardLayout() {
           {canView ? <Outlet key={timeZone} /> : <NoAccessPage />}
         </main>
       </div>
-      {sessionWarning}
     </div>
   )
 }

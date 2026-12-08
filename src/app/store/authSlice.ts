@@ -7,16 +7,13 @@ import {
 } from '@reduxjs/toolkit'
 import { ApiError, toUserMessage } from '../../lib/api/ApiError.ts'
 import { getCsrfToken } from '../../lib/api/csrf.ts'
-import {
-  DEFAULT_IDLE_TIMEOUT_MINUTES,
-  readIdleTimeoutMinutes,
-} from '../../lib/idleTimeout.ts'
+import { readIdleTimeoutMinutes } from '../../lib/idleTimeout.ts'
 import { z } from 'zod'
 import { authUserSchema, switchedBySchema } from '../../lib/api/authSchemas.ts'
 import { api, type AuthUser, type SwitchedBy } from '../../lib/api/endpoints.ts'
 
 export const SESSION_STORAGE_KEY = 'polymer-crm:session'
-/** When the signed-in person last did something, shared by every tab (see useSessionGuard). */
+/** An older version's idle clock; only removed now (the app no longer signs anyone out on a timer). */
 export const SESSION_ACTIVITY_KEY = 'polymer-crm:last-activity'
 
 /**
@@ -26,13 +23,16 @@ export const SESSION_ACTIVITY_KEY = 'polymer-crm:last-activity'
  * every time the page loads (`restoreSession`).
  */
 export interface Session {
-  /** When the app ends this session: the backend's expiry, or sooner (see `sessionExpiry`). */
+  /**
+   * The backend token's end date, as it sent it (the sign-in time when it sent none). Information
+   * only: the app never signs anyone out on it.
+   */
   expiresAt: string
   user: AuthUser
   /**
    * How many minutes without activity the session lasts — the backend's `idle_timeout_minutes`
-   * (sent when signing in with a code or Google, and by `GET /auth/csrf` after a reload). The idle
-   * timer follows it (`useSessionGuard`); a session without it uses the default (1440).
+   * (sent when signing in with a code or Google, and by `GET /auth/csrf` after a reload), when it
+   * sends one. Information only: the app has no idle timer.
    */
   idleTimeoutMinutes?: number
   /** Set while an admin is "logged in as" this user: who the admin is, and until when. */
@@ -41,43 +41,30 @@ export interface Session {
   adminExpiresAt?: string
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000
-/** "Remember me" ticked: the session lasts 30 days (the backend issues a 30-day token). */
-export const SESSION_DAYS = 30
-/** "Remember me" not ticked: the default session — one day (the backend's default token). */
-export const DEFAULT_SESSION_DAYS = 1
-
 /**
- * When the app ends a session that starts now: after 30 days with "Remember me" (1 day
- * without), or when the backend's token runs out if that is sooner.
+ * The session's `expiresAt`: the backend token's end date exactly as it sent it — the app adds no
+ * number of days of its own ("Remember me" only asks the backend for a longer token). When the
+ * backend sends no readable date, the time of signing in is kept instead.
  */
 export function sessionExpiry(
   backendExpiresAt: string | null | undefined,
   now = Date.now(),
-  rememberMe = true,
 ): string {
-  const limit = now + (rememberMe ? SESSION_DAYS : DEFAULT_SESSION_DAYS) * DAY_MS
   const backend = Date.parse(backendExpiresAt ?? '')
-  return new Date(
-    Number.isFinite(backend) ? Math.min(backend, limit) : limit,
-  ).toISOString()
+  return new Date(Number.isFinite(backend) ? backend : now).toISOString()
 }
 
-function buildSession(
-  response: {
-    expires_at?: string | null
-    idle_timeout_minutes?: unknown
-    user: AuthUser
-  },
-  rememberMe: boolean,
-): Session {
+function buildSession(response: {
+  expires_at?: string | null
+  idle_timeout_minutes?: unknown
+  user: AuthUser
+}): Session {
   // Anything else in the answer — a token, if the backend still sends one — is dropped here.
+  const idleTimeoutMinutes = readIdleTimeoutMinutes(response.idle_timeout_minutes)
   return {
-    expiresAt: sessionExpiry(response.expires_at, Date.now(), rememberMe),
+    expiresAt: sessionExpiry(response.expires_at),
     user: response.user,
-    idleTimeoutMinutes:
-      readIdleTimeoutMinutes(response.idle_timeout_minutes) ??
-      DEFAULT_IDLE_TIMEOUT_MINUTES,
+    ...(idleTimeoutMinutes !== null ? { idleTimeoutMinutes } : {}),
   }
 }
 
@@ -182,8 +169,10 @@ function getStoredSession(): Session | null {
     }
     const stored = checked.data
 
-    const expiresAt = Date.parse(stored.expiresAt)
-    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    // A stored session is kept whatever date its `expiresAt` holds: the app never signs anyone out
+    // on a timer (only a sign-out does). `GET /auth/me` on load still asks the server, and a 401
+    // there opens the login page. Only a value that is not a date at all is thrown away.
+    if (!Number.isFinite(Date.parse(stored.expiresAt))) {
       window.localStorage.removeItem(SESSION_STORAGE_KEY)
       return null
     }
@@ -329,7 +318,7 @@ export const verifyOtp = createAsyncThunk<
     try {
       const { email, rememberMe } = getState().auth
       const response = await api.auth.verifyOtp(email, code, rememberMe)
-      return buildSession(response, rememberMe)
+      return buildSession(response)
     } catch (error) {
       return rejectWithValue(toMessage(error))
     }
@@ -351,7 +340,7 @@ export const googleSignIn = createAsyncThunk<
     try {
       const { rememberMe } = getState().auth
       const response = await api.auth.google(credential, nonce, rememberMe)
-      return buildSession(response, rememberMe)
+      return buildSession(response)
     } catch (error) {
       return rejectWithValue(toMessage(error))
     }
@@ -384,20 +373,20 @@ export const restoreSession = createAsyncThunk<
     const remembered = stored?.user.id === me.user.id ? stored.switchedBy : undefined
     const switchedBy =
       me.switched_by === undefined ? remembered : (me.switched_by ?? undefined)
-    // Keep the expiry the sign-in set; a session found only by its cookie gets the default. A
+    // Keep the expiry the sign-in set; a session found only by its cookie takes the backend's. A
     // switch that has ended gives the admin their own expiry back.
     const kept =
       stored?.switchedBy && !switchedBy ? stored.adminExpiresAt : stored?.expiresAt
-    const expiresAt = kept ?? sessionExpiry(me.expires_at, Date.now(), false)
+    const expiresAt = kept ?? sessionExpiry(me.expires_at)
+    const idleTimeoutMinutes =
+      fromCsrf?.idleTimeoutMinutes ??
+      readIdleTimeoutMinutes(me.idle_timeout_minutes) ??
+      stored?.idleTimeoutMinutes
     return {
       user: me.user,
       expiresAt: switchedBy ? sooner(expiresAt, switchedBy.expires_at) : expiresAt,
       ...(switchedBy ? { switchedBy, adminExpiresAt: stored?.adminExpiresAt } : {}),
-      idleTimeoutMinutes:
-        fromCsrf?.idleTimeoutMinutes ??
-        readIdleTimeoutMinutes(me.idle_timeout_minutes) ??
-        stored?.idleTimeoutMinutes ??
-        DEFAULT_IDLE_TIMEOUT_MINUTES,
+      ...(idleTimeoutMinutes !== undefined ? { idleTimeoutMinutes } : {}),
     }
   } catch (error) {
     return rejectWithValue(
@@ -586,7 +575,7 @@ export const switchUser = createAsyncThunk<
         email: admin?.user.email,
         expires_at: response.expires_at,
       }
-      const session = buildSession(response, true)
+      const session = buildSession(response)
       dispatch(
         sessionSwitched({
           ...session,
@@ -613,7 +602,7 @@ export const switchBack = createAsyncThunk<
   const switched = getState().auth.session
   try {
     const response = await api.auth.switchBack()
-    const session = buildSession(response, true)
+    const session = buildSession(response)
     dispatch(
       sessionSwitched({
         ...session,
