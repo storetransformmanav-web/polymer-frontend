@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { z } from 'zod'
 import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
 import {
   collectionFiltersChanged,
@@ -16,7 +17,7 @@ import { useAppDispatch, useAppSelector } from '../../../app/store/hooks.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import { ApiError, toUserMessage } from '../../../lib/api/ApiError.ts'
 import { isShownMetafield } from '../utils/metafieldDraft.ts'
-import { placeInCollection, withMoved } from '../utils/reorder.ts'
+import { placeInCollection } from '../utils/reorder.ts'
 import {
   api,
   type CollectionCreateBody,
@@ -155,20 +156,75 @@ export const DEFAULT_PRODUCTS_STATE: CollectionProductsState = {
 const detailKey = (id: string) => [ROOT, 'detail', id] as const
 
 /**
- * A page shown in another order or narrowed down (sorted by name, filtered, searched) with one
- * product moved from row `from` to row `to`: the rows keep the places in the whole collection they
- * had between them, handed out again in the new order.
+ * A page with the products of rows `from` and `to` swapped, each taking the other's place in the
+ * whole collection (`fromPlace` / `toPlace`); every other row stays as it is.
  */
-function withMovedByPlace<Item extends { position?: number | null }>(
+function withSwapped<Item extends { position?: number | null }>(
   items: readonly Item[],
   from: number,
   to: number,
+  fromPlace: number,
+  toPlace: number,
 ): Item[] {
-  const places = items.map((item) => item.position)
   const next = [...items]
-  const [moved] = next.splice(from, 1)
-  next.splice(to, 0, moved)
-  return next.map((item, index) => ({ ...item, position: places[index] }))
+  next[from] = { ...items[to], position: fromPlace }
+  next[to] = { ...items[from], position: toPlace }
+  return next
+}
+
+/** Where the dragged orders of sorted views are remembered, per collection. */
+const ARRANGEMENTS_KEY = 'polymer-crm:collection-arrangements'
+/** At most this many views per collection, and this many collections, are remembered. */
+const MAX_VIEWS = 50
+const MAX_COLLECTIONS = 100
+
+const arrangementsSchema = z.record(z.string(), z.record(z.string(), z.array(z.string())))
+
+/** Every remembered arrangement (read defensively: anything odd counts as none). */
+function readAllArrangements(): z.infer<typeof arrangementsSchema> {
+  try {
+    const raw = window.localStorage.getItem(ARRANGEMENTS_KEY)
+    const parsed = arrangementsSchema.safeParse(raw ? JSON.parse(raw) : {})
+    return parsed.success ? parsed.data : {}
+  } catch {
+    return {}
+  }
+}
+
+/** The dragged orders remembered for one collection's sorted views. */
+function readArrangements(collectionId: string): Record<string, string[]> {
+  return collectionId ? (readAllArrangements()[collectionId] ?? {}) : {}
+}
+
+/** Remembers one collection's dragged orders (the newest views and collections are kept). */
+function writeArrangements(collectionId: string, views: Record<string, string[]>) {
+  if (!collectionId) return
+  try {
+    const all = readAllArrangements()
+    delete all[collectionId]
+    const kept = Object.fromEntries(Object.entries(views).slice(-MAX_VIEWS))
+    const next = Object.fromEntries(
+      [...Object.entries(all), [collectionId, kept] as const].slice(-MAX_COLLECTIONS),
+    )
+    window.localStorage.setItem(ARRANGEMENTS_KEY, JSON.stringify(next))
+  } catch {
+    // No storage (private window, full): the order is kept until the page is left.
+  }
+}
+
+/**
+ * The page's products in the order they were dragged into (`ids`); a product the arrangement
+ * doesn't know (new to this page) keeps its place after the arranged ones.
+ */
+function inArrangement<Item extends { id: string }>(
+  items: readonly Item[],
+  ids: readonly string[],
+): Item[] {
+  const place = new Map(ids.map((itemId, index) => [itemId, index]))
+  const known = items.filter((item) => place.has(item.id))
+  const unknown = items.filter((item) => !place.has(item.id))
+  known.sort((a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0))
+  return [...known, ...unknown]
 }
 
 /**
@@ -178,6 +234,24 @@ function withMovedByPlace<Item extends { position?: number | null }>(
  */
 export function useCollectionDetails(id: string, shop: string) {
   const [table, setTableState] = useState(DEFAULT_PRODUCTS_STATE)
+  /**
+   * The order products were dragged into in a view sorted by anything but the collection's own
+   * order (Title, Price…), by view (sort, order, search, filters and page): the backend always
+   * answers such a view in its own sort, so the arrangement is put back on top of every answer.
+   * It is remembered in this browser (`localStorage`), so it is still there after a refresh. The
+   * moves themselves are saved in Shopify.
+   */
+  const [arranged, setArrangedState] = useState<Record<string, string[]>>(() =>
+    readArrangements(id),
+  )
+  const setArranged = (
+    update: (current: Record<string, string[]>) => Record<string, string[]>,
+  ) =>
+    setArrangedState((current) => {
+      const next = update(current)
+      writeArrangements(id, next)
+      return next
+    })
   const details = useQuery({
     queryKey: [...detailKey(id), shop],
     queryFn: () =>
@@ -239,21 +313,16 @@ export function useCollectionDetails(id: string, shop: string) {
   const moving = useRef(false)
   const move = useMutation({
     mutationFn: (request: {
-      product: string
-      position: number
+      moves: { product: string; position: number }[]
       page: number
       pageSize: number
       shop: string
     }) =>
-      api.collections.reorder(
-        id,
-        [{ product: request.product, position: request.position }],
-        {
-          page: request.page,
-          page_size: request.pageSize,
-          ...(request.shop ? { shop: request.shop } : {}),
-        },
-      ),
+      api.collections.reorder(id, request.moves, {
+        page: request.page,
+        page_size: request.pageSize,
+        ...(request.shop ? { shop: request.shop } : {}),
+      }),
   })
   const reread = useMutation({
     mutationFn: (store: string) => api.collections.refresh(id, store || null),
@@ -274,7 +343,16 @@ export function useCollectionDetails(id: string, shop: string) {
         total_pages: collection.products_page?.total_pages ?? 1,
       }
     : null
-  const page = isFirstPage ? fromDetails : (products.data ?? null)
+  const fetched = isFirstPage ? fromDetails : (products.data ?? null)
+  // The view without the store: the top-bar store resets to "All shops" on every visit, and a
+  // collection belongs to one store anyway, so a remembered order is found again after a refresh.
+  const { shop: _store, ...view } = params
+  const viewKey = JSON.stringify(view)
+  const arrangement = isFirstPage ? undefined : arranged[viewKey]
+  const page =
+    fetched && arrangement
+      ? { ...fetched, items: inArrangement(fetched.items, arrangement) }
+      : fetched
 
   // Products are only moved while the collection's saved product order is Manually.
   const isManualOrder = collection?.sort_order?.toUpperCase() === 'MANUAL'
@@ -305,33 +383,39 @@ export function useCollectionDetails(id: string, shop: string) {
     if (!page || !isManualOrder || !inCollectionOrder || !pageIsCurrent) return null
     if (moving.current) return null
     if (from === to || !items[from] || !items[to]) return null
-    moving.current = true
     const shown = page.page
     const size = page.page_size
     const detailsKey = [...detailKey(id), shop]
     const productsKey = [...detailKey(id), 'products', params]
     const shownKey = isFirstPage ? detailsKey : productsKey
-    // In any other view the product takes the place in the whole collection of the one it is
-    // dropped on.
-    const target = collectionView
-      ? placeInCollection(shown, size, to)
-      : items[to].position
-    if (typeof target !== 'number') return null
+    // A drop **swaps** the two products: the dragged one takes the place in the whole collection
+    // of the one it is dropped on, and that one takes the dragged one's place; every other
+    // product keeps its place. (In the collection's own view a place comes from the page and the
+    // row; in any other view from each product's own `position`.)
+    const placeOf = (row: number) =>
+      collectionView ? placeInCollection(shown, size, row) : items[row].position
+    const fromPlace = placeOf(from)
+    const toPlace = placeOf(to)
+    if (typeof fromPlace !== 'number' || typeof toPlace !== 'number') return null
+    moving.current = true
     try {
       await queryClient.cancelQueries({ queryKey: detailKey(id) })
       const before = queryClient.getQueryData(shownKey)
-      const reordered = collectionView
-        ? withMoved(items, from, to, shown, size)
-        : withMovedByPlace(items, from, to)
+      const reordered = withSwapped(items, from, to, fromPlace, toPlace)
       queryClient.setQueryData(shownKey, (current: object | undefined) =>
         current
           ? { ...current, [isFirstPage ? 'products' : 'items']: reordered }
           : current,
       )
       try {
+        // Applied in order: the dragged product to the other's place (the products between shift
+        // by one), then the other one to the dragged one's old place (they shift back) — so
+        // only the two change places.
         const result = await move.mutateAsync({
-          product: items[from].id,
-          position: target,
+          moves: [
+            { product: items[from].id, position: toPlace },
+            { product: items[to].id, position: fromPlace },
+          ],
           page: shown,
           pageSize: size,
           shop: collection?.shop?.key ?? shop,
@@ -340,7 +424,14 @@ export function useCollectionDetails(id: string, shop: string) {
         if (!collectionView) {
           // The answer holds a page of the whole collection in its own order, not of this view, so
           // it isn't shown. The table keeps the sort, order, search, filters and page that were
-          // chosen (it never switches to Collection order by itself); everything is read again.
+          // chosen (it never switches to Collection order by itself), and this view remembers the
+          // order the products were dragged into, so the product stays where it was dropped —
+          // also after the view is read again or left and come back to. Everything is read again
+          // (the places in the collection change).
+          setArranged((current) => ({
+            ...current,
+            [viewKey]: reordered.map((item) => item.id),
+          }))
           void queryClient.invalidateQueries({ queryKey: detailKey(id) })
           void queryClient.invalidateQueries({ queryKey: [ROOT, 'list'] })
           return result.message
