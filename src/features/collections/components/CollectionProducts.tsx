@@ -205,7 +205,7 @@ export function CollectionProducts({
       : collection.sort_order?.toUpperCase() !== 'MANUAL'
         ? 'To drag and drop, set Product order to Manually.'
         : !details.inCollectionOrder
-          ? 'To drag, clear the search and filters and sort by Collection order, ascending.'
+          ? 'Dragging is off here: the products on this page have no place in the collection to move to. Sort by Collection order to drag.'
           : null
 
   return (

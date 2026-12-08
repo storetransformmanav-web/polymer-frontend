@@ -171,6 +171,23 @@ export const DEFAULT_PRODUCTS_STATE: CollectionProductsState = {
 const detailKey = (id: string) => [ROOT, 'detail', id] as const
 
 /**
+ * A page shown in another order or narrowed down (sorted by name, filtered, searched) with one
+ * product moved from row `from` to row `to`: the rows keep the places in the whole collection they
+ * had between them, handed out again in the new order.
+ */
+function withMovedByPlace<Item extends { position?: number | null }>(
+  items: readonly Item[],
+  from: number,
+  to: number,
+): Item[] {
+  const places = items.map((item) => item.position)
+  const next = [...items]
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved)
+  return next.map((item, index) => ({ ...item, position: places[index] }))
+}
+
+/**
  * One collection (`GET /collections/{id}`, its first page of products included) and the page of
  * products the table shows. The first page with the default sort comes with the details; any other
  * page, search or sort asks the lighter `GET /collections/{id}/products`.
@@ -277,13 +294,19 @@ export function useCollectionDetails(id: string, shop: string) {
 
   // Products are only moved while the collection's saved product order is Manually.
   const isManualOrder = collection?.sort_order?.toUpperCase() === 'MANUAL'
-  // A row's place in the whole collection is only known when the page shows the collection's own
-  // order, unsearched, and what is on screen really is the page asked for.
-  const inCollectionOrder =
+  // The page shows the collection's own order, unsearched and unfiltered: a row's place in the
+  // whole collection is worked out from the page and the row.
+  const collectionView =
     table.sort === 'position' &&
     table.order === 'asc' &&
     table.search.trim() === '' &&
     !filtered
+  // Any other view (another sort or order, a search, a status or type filter): each row's place
+  // comes from the product's own `position`, so dragging works there too while every row has one.
+  const positionsKnown = (page?.items ?? []).every(
+    (item) => typeof item.position === 'number',
+  )
+  const inCollectionOrder = collectionView || positionsKnown
   const pageIsCurrent = isFirstPage
     ? !details.isPending
     : !products.isPlaceholderData && !products.isFetching && Boolean(products.data)
@@ -304,10 +327,18 @@ export function useCollectionDetails(id: string, shop: string) {
     const detailsKey = [...detailKey(id), shop]
     const productsKey = [...detailKey(id), 'products', params]
     const shownKey = isFirstPage ? detailsKey : productsKey
+    // In any other view the product takes the place in the whole collection of the one it is
+    // dropped on.
+    const target = collectionView
+      ? placeInCollection(shown, size, to)
+      : items[to].position
+    if (typeof target !== 'number') return null
     try {
       await queryClient.cancelQueries({ queryKey: detailKey(id) })
       const before = queryClient.getQueryData(shownKey)
-      const reordered = withMoved(items, from, to, shown, size)
+      const reordered = collectionView
+        ? withMoved(items, from, to, shown, size)
+        : withMovedByPlace(items, from, to)
       queryClient.setQueryData(shownKey, (current: object | undefined) =>
         current
           ? { ...current, [isFirstPage ? 'products' : 'items']: reordered }
@@ -316,12 +347,30 @@ export function useCollectionDetails(id: string, shop: string) {
       try {
         const result = await move.mutateAsync({
           product: items[from].id,
-          position: placeInCollection(shown, size, to),
+          position: target,
           page: shown,
           pageSize: size,
           shop: collection?.shop?.key ?? shop,
         })
         const answer = result.collection
+        if (!collectionView) {
+          // The answer holds a page of the whole collection in its own order, not of this view.
+          // Sorted by anything but the collection's order the move would be invisible, so the
+          // table switches to Collection order (keeping the search and filters), on the page the
+          // product is now on when nothing narrows the list; then everything is read again.
+          if (table.sort !== 'position' || table.order !== 'asc') {
+            const narrowed = filtered || table.search.trim() !== ''
+            setTableState((current) => ({
+              ...current,
+              sort: 'position',
+              order: 'asc',
+              page: narrowed ? 1 : Math.max(1, Math.ceil(target / current.pageSize)),
+            }))
+          }
+          void queryClient.invalidateQueries({ queryKey: detailKey(id) })
+          void queryClient.invalidateQueries({ queryKey: [ROOT, 'list'] })
+          return result.message
+        }
         if (isFirstPage) {
           queryClient.setQueryData(detailsKey, answer)
         } else {
