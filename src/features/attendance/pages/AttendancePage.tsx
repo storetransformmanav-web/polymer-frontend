@@ -12,13 +12,25 @@ import { AttendanceDetailsView } from '../components/AttendanceDetailsView.tsx'
 import { MonthlyGrid } from '../components/MonthlyGrid.tsx'
 import { MonthlyKpis } from '../components/MonthlyKpis.tsx'
 import { MonthlyToolbar } from '../components/MonthlyToolbar.tsx'
-import { useMonthlyAttendance } from '../hooks/useMonthlyAttendance.ts'
+import {
+  defaultMonthlyFilters,
+  useMonthlyAttendance,
+} from '../hooks/useMonthlyAttendance.ts'
 import { employeeKey, employeeName } from '../utils/employee.ts'
 import { visibleDays } from '../utils/month.ts'
 
 const LIST_PATH = '/hrms/attendance'
 const MAX_TABS = 10
 const SCROLL_VIEW = 'relative flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto'
+
+/**
+ * The roles that see the whole team's grid (Admin, HR). Everyone else sees only their own days, and
+ * for them the monthly team call is never made — their page asks only for their own attendance.
+ * Like every role check here it only tidies the screen: the backend decides what each person may read.
+ */
+const TEAM_ROLES = new Set(['admin', 'hr'])
+const isTeamRole = (role?: string | null) =>
+  TEAM_ROLES.has(role?.trim().toLowerCase() ?? '')
 
 const employeePath = (id: string) => `${LIST_PATH}/${encodeURIComponent(id)}`
 
@@ -43,12 +55,14 @@ interface EmployeeTab {
 export function AttendancePage() {
   const role = useAppSelector((state) => state.auth.session?.user.role)
   const userId = useAppSelector((state) => state.auth.session?.user.id)
-  const attendance = useMonthlyAttendance()
+  const teamRole = isTeamRole(role)
+  // Only a team role asks for the month's grid; anyone else goes straight to their own days.
+  const attendance = useMonthlyAttendance(teamRole)
   const { filters, data } = attendance
   const rows = data?.items ?? []
   const days = visibleDays(data?.days ?? [], rows)
-  // The answer says who may see the team; until it arrives, an administrator is assumed to.
-  const isTeam = data?.scope ? data.scope !== 'own' : role?.toLowerCase() === 'admin'
+  // A team role sees the grid unless the backend's answer says its scope is only `own`.
+  const isTeam = teamRole && data?.scope !== 'own'
 
   const navigate = useNavigate()
   const { '*': splat } = useParams()
@@ -95,8 +109,25 @@ export function AttendancePage() {
     if (id === activeId) navigate(neighbour ? employeePath(neighbour.id) : LIST_PATH)
   }
 
-  // Until the first answer says who may see what, neither page is drawn (so an own-only user
-  // never sees the team page, and no one else's days are asked for from a typed address).
+  // Not a team role: only the signed-in user's own attendance is asked for (no monthly call).
+  if (!teamRole) {
+    // Another employee's address leads back to their own page.
+    if (activeId) return <Navigate to={LIST_PATH} replace />
+    const ownId = userId ?? ''
+    return (
+      <div className={SCROLL_VIEW}>
+        <AttendanceDetailsView
+          key={ownId}
+          employeeId={ownId}
+          month={defaultMonthlyFilters().month}
+          preview={null}
+          refreshInBar
+        />
+      </div>
+    )
+  }
+
+  // Until the first answer arrives, the team page is not drawn (the backend may still say `own`).
   if (!data && attendance.isPending) {
     return (
       <div role="status" aria-label="Loading attendance">

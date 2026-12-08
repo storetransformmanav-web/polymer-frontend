@@ -61,9 +61,10 @@ export function toMonthlyParams(filters: MonthlyFilters): MonthlyAttendanceParam
 
 /**
  * The monthly grid (`GET /hr/attendance/monthly`). The month, search, members, role, sorting and
- * paging are all the server's work. It opens on this month; nothing is asked until the page opens.
+ * paging are all the server's work. It opens on this month; nothing is asked until the page opens,
+ * and nothing at all while `enabled` is false (someone who sees only their own days never needs it).
  */
-export function useMonthlyAttendance() {
+export function useMonthlyAttendance(enabled = true) {
   const [filters, setFilters] = useState(defaultMonthlyFilters)
   const params = toMonthlyParams(filters)
   const query = useQuery({
@@ -71,6 +72,7 @@ export function useMonthlyAttendance() {
     queryFn: () => api.hr.monthlyAttendance(params),
     staleTime: ATTENDANCE_STALE_MS,
     placeholderData: keepPreviousData,
+    enabled,
   })
 
   const defaults = defaultMonthlyFilters()

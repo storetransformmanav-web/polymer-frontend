@@ -53,14 +53,15 @@ export function toAttendanceParams(
 export function useEmployeeAttendance(employee: string, month: string) {
   const [filters, setFilters] = useState(() => defaultAttendanceFilters(month))
   const problem = rangeProblem(filters.from, filters.to)
-  const enabled = problem === null
+  // No employee (a session without a user id): nothing is asked for.
+  const enabled = problem === null && employee !== ''
   const allTime = !filters.from && !filters.to
 
   const all = useQuery({
     queryKey: ['attendance', 'all', employee],
     queryFn: () => readAllAttendance({ employee }),
     staleTime: ATTENDANCE_STALE_MS,
-    enabled: allTime,
+    enabled: allTime && employee !== '',
   })
   const allRows = useMemo(() => {
     const rows = all.data?.items ?? []
