@@ -10,6 +10,8 @@ import { DetailsHeader, HeaderChip } from '../../../components/ui/DetailsHeader.
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import {
   AlertTriangleIcon,
+  BarcodeIcon,
+  ExternalLinkIcon,
   StoreIcon,
   TagIcon,
   ClockIcon,
@@ -37,6 +39,7 @@ import type {
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { formatDateTimeAmPm } from '../../../lib/format.ts'
 import { safeUrl } from '../../../lib/safeUrl.ts'
+import { shopifyAdminCollectionUrl } from '../utils/shopifyUrl.ts'
 import { ProductLightbox, type LightboxSlide } from '../../products/index.ts'
 import {
   useCollectionDetails,
@@ -169,6 +172,13 @@ export function CollectionDetailsView({
     }
   }
 
+  // The collection's page in the Shopify admin (null — so no icon — when the store or id is unknown).
+  const shopifyAdminUrl = shopifyAdminCollectionUrl(
+    collection.shop,
+    collection.shopify_id,
+  )
+  const shopifyId = collection.shopify_id ? String(collection.shopify_id) : ''
+
   // The visible words are for the eye; `HeaderChip` already gives a screen reader its label.
   const facts = (
     <>
@@ -195,6 +205,29 @@ export function CollectionDetailsView({
             {formatDateTimeAmPm(collection.shopify_updated_at)}
           </span>
         </HeaderChip>
+      )}
+      {shopifyId && (
+        <HeaderChip icon={BarcodeIcon} label="Shopify ID">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="text-text-muted">
+              Shopify ID:
+            </span>
+            {shopifyId}
+            <CopyButton value={shopifyId} label="Copy Shopify ID" />
+          </span>
+        </HeaderChip>
+      )}
+      {shopifyAdminUrl && (
+        <a
+          href={shopifyAdminUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open the details page in Shopify"
+          title="Open the details page in Shopify"
+          className="border-border bg-bg text-text-muted hover:border-accent hover:text-accent focus-visible:outline-accent inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2"
+        >
+          <ExternalLinkIcon width={15} height={15} />
+        </a>
       )}
     </>
   )

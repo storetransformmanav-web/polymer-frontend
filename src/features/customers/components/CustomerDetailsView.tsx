@@ -9,7 +9,9 @@ import {
 } from '../../../components/ui/DetailsHeader.tsx'
 import {
   AlertTriangleIcon,
+  BarcodeIcon,
   CalendarIcon,
+  ExternalLinkIcon,
   MailIcon,
   TrashIcon,
   UsersIcon,
@@ -17,6 +19,7 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { useAccess } from '../../../hooks/useAccess.ts'
 import { formatDateTimeAmPm, initials } from '../../../lib/format.ts'
+import { shopifyAdminCustomerUrl } from '../utils/shopifyUrl.ts'
 import { useCustomerDetails } from '../hooks/useCustomerDetails.ts'
 import { capitalize, customerName, customerSource, stateTone } from '../utils/format.ts'
 import {
@@ -77,6 +80,11 @@ export function CustomerDetailsView({
 
   const known = customer ?? preview
   const name = known ? customerName(known) : 'Loading customer…'
+  // The customer's Shopify ID and their page in the Shopify admin (no icon when either is unknown).
+  const shopifyId = known?.shopify_id ? String(known.shopify_id) : ''
+  const shopifyAdminUrl = known
+    ? shopifyAdminCustomerUrl(known.shop, known.shopify_id)
+    : null
   const email = known?.email
   const state = known?.shopify_state
   const created = customer
@@ -191,6 +199,29 @@ export function CustomerDetailsView({
                   </span>
                   {formatDateTimeAmPm(customer.updated_at)}
                 </HeaderChip>
+              )}
+              {shopifyId && (
+                <HeaderChip icon={BarcodeIcon} label="Shopify ID">
+                  <span className="flex items-center gap-1.5">
+                    <span aria-hidden="true" className="text-text-muted">
+                      Shopify ID:
+                    </span>
+                    {shopifyId}
+                    <CopyButton value={shopifyId} label="Copy Shopify ID" />
+                  </span>
+                </HeaderChip>
+              )}
+              {shopifyAdminUrl && (
+                <a
+                  href={shopifyAdminUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Open the details page in Shopify"
+                  title="Open the details page in Shopify"
+                  className="border-border bg-bg text-text-muted hover:border-accent hover:text-accent focus-visible:outline-accent inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2"
+                >
+                  <ExternalLinkIcon width={15} height={15} />
+                </a>
               )}
             </>
           )

@@ -6,6 +6,7 @@ import {
   CalendarIcon,
   CheckCircleIcon,
   ClockIcon,
+  ExternalLinkIcon,
   StoreIcon,
   TagIcon,
   UsersIcon,
@@ -40,6 +41,7 @@ import {
   productCreatedAt,
   productCreatedBy,
   productLastUpdatedAt,
+  shopifyAdminProductUrl,
 } from '../utils/format.ts'
 import { formatDateTimeAmPm } from '../../../lib/format.ts'
 import { ProductImage } from './ProductImage.tsx'
@@ -114,6 +116,10 @@ export function ProductDetailsView({
   // When it was created and last changed (12-hour, AM / PM) and by whom — the full record's,
   // else the list row's. Each shows only when the backend sent it.
   const stamps = product ?? preview
+  // The product's page in the Shopify admin (null — so no icon — when the store or id is unknown).
+  const shopifyAdminUrl = stamps
+    ? shopifyAdminProductUrl(stamps.shop, stamps.shopify_id)
+    : null
   const createdAt = stamps ? productCreatedAt(stamps) : null
   const createdBy = stamps ? productCreatedBy(stamps) : ''
   const updatedAt = stamps ? productLastUpdatedAt(stamps) : null
@@ -288,6 +294,18 @@ export function ProductDetailsView({
                 </span>{' '}
                 {formatDateTimeAmPm(updatedAt)}
               </HeaderChip>
+            )}
+            {shopifyAdminUrl && (
+              <a
+                href={shopifyAdminUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open the details page in Shopify"
+                title="Open the details page in Shopify"
+                className="border-border bg-bg text-text-muted hover:border-accent hover:text-accent focus-visible:outline-accent inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2"
+              >
+                <ExternalLinkIcon width={15} height={15} />
+              </a>
             )}
           </>
         }
