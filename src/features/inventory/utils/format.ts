@@ -25,6 +25,29 @@ export function statusTone(status: string | null | undefined): BadgeTone {
   }
 }
 
+/**
+ * When a variant's stock was last updated: the row's own `updated_at`, else the newest of its
+ * locations' `updated_at`; null when the answer carries none.
+ */
+export function stockUpdatedAt(
+  item: Pick<InventoryItem, 'updated_at' | 'locations'>,
+): string | null {
+  const dates = [
+    item.updated_at,
+    ...item.locations.map((line) => line.updated_at),
+  ].filter(
+    (value): value is string =>
+      typeof value === 'string' &&
+      value.trim() !== '' &&
+      !Number.isNaN(Date.parse(value)),
+  )
+  return dates.reduce<string | null>(
+    (newest, value) =>
+      newest === null || Date.parse(value) > Date.parse(newest) ? value : newest,
+    null,
+  )
+}
+
 /** The variant's own name, or null for a product's one default variant. */
 export function variantName(item: Pick<InventoryItem, 'variant_title'>): string | null {
   const name = item.variant_title?.trim()

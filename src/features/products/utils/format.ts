@@ -1,6 +1,7 @@
 import type { ProductListItem } from '../../../lib/api/endpoints.ts'
 import type { BadgeTone } from '../../../components/ui/Badge.tsx'
 import { formatPrice } from '../../../lib/format.ts'
+import { personName } from '../../../lib/personName.ts'
 
 /** "£170.00" when min and max match, otherwise "£10.00 – £12.00". */
 export function formatRange(
@@ -130,15 +131,6 @@ export function productLastUpdatedAt(product: {
 /** Who (or which app) last updated a list row — `last_updated_by` as the answer names it. */
 export function productLastUpdatedBy(product: { last_updated_by?: unknown }): string {
   return personName(product.last_updated_by)
-}
-
-function personName(value: unknown): string {
-  if (typeof value === 'string') return value.trim()
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return ''
-  const user = value as Record<string, unknown>
-  const text = (key: string) => (typeof user[key] === 'string' ? user[key].trim() : '')
-  const joined = [text('first_name'), text('last_name')].filter(Boolean).join(' ')
-  return text('full_name') || text('name') || joined || text('email')
 }
 
 /**

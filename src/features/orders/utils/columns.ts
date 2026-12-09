@@ -9,6 +9,7 @@ import type { ColumnConfig as BaseColumnConfig } from '../../../lib/columnConfig
  */
 export const ORDER_COLUMN_IDS = [
   'created',
+  'created_by',
   'customer',
   'email',
   'payment_status',
@@ -35,6 +36,8 @@ export const ORDER_COLUMN_IDS = [
   'refunded',
   'net_payment',
   'updated',
+  'last_updated',
+  'last_updated_by',
   'closed',
   'cancelled',
 ] as const
@@ -63,6 +66,8 @@ const column = (
 
 export const ORDER_COLUMNS: Record<OrderColumnId, OrderColumnDef> = Object.fromEntries([
   column('created', 'Created date', 11, 'left', 'created_at'),
+  // Who created the order (a name, or the app that placed it) — hidden to begin with.
+  column('created_by', 'Created by', 13),
   column('customer', 'Customer name', 10, 'left', 'customer'),
   column('email', 'Email', 12),
   // The pills are 9.5rem wide, so these two keep the room they always had.
@@ -90,6 +95,9 @@ export const ORDER_COLUMNS: Record<OrderColumnId, OrderColumnDef> = Object.fromE
   column('refunded', 'Refunded', 7, 'right'),
   column('net_payment', 'Net payment', 8, 'right'),
   column('updated', 'Updated date', 11, 'left', 'updated_at'),
+  // The latest change as the list answer carries it: when, and who or which app made it.
+  column('last_updated', 'Updated at', 11),
+  column('last_updated_by', 'Updated by', 13),
   column('closed', 'Closed date', 11),
   column('cancelled', 'Cancelled date', 11),
 ]) as Record<OrderColumnId, OrderColumnDef>
@@ -105,6 +113,8 @@ export const DEFAULT_VISIBLE_ORDER_COLUMNS: OrderColumnId[] = [
   'fulfillment_status',
   'items',
   'total',
+  'last_updated',
+  'last_updated_by',
 ]
 
 /** Width of the fixed columns, in rem: Order and Actions. */

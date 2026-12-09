@@ -17,7 +17,8 @@ import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
 import type { InventoryItem, InventorySort } from '../../../lib/api/endpoints.ts'
 import { formatQuantity, stockLevel } from '../../../lib/inventoryStock.ts'
-import { statusLabel, statusTone, variantName } from '../utils/format.ts'
+import { formatDateTimeAmPm } from '../../../lib/format.ts'
+import { statusLabel, statusTone, stockUpdatedAt, variantName } from '../utils/format.ts'
 import { StockQuickEdit } from './StockQuickEdit.tsx'
 import { StockTable } from './StockTable.tsx'
 import { VariantImage } from './VariantImage.tsx'
@@ -88,8 +89,8 @@ interface InventoryListProps {
 
 /**
  * The results area: a sticky-header table from `md` up (stacked cards below it). A row shows the
- * variant (picture, product with the variant under it, SKU, product status — no barcode column) and its
- * totals — Available, On hand, Committed, Incoming, Unavailable; a small pencil beside Available and On
+ * variant (picture, product with the variant under it, SKU — no status or barcode column) and its
+ * totals — Available, On hand, Committed, Incoming, Unavailable, then Updated at; a small pencil beside Available and On
  * hand opens the quick-edit box (Set to / Adjust by), and the only row action is **View** (there is no
  * Edit stock button). A **chevron opens the row** to the variant's stock **location by location** —
  * every quantity at each location and a total, **read-only** (nothing to edit there; the pencils and a
@@ -238,14 +239,12 @@ export function InventoryList({
             </th>
             {head('Product', 'title')}
             {head('SKU', 'sku')}
-            <th scope="col" className={TH_CENTER}>
-              Status
-            </th>
             {head('Available', 'available', TH_RIGHT)}
             {head('On hand', 'on_hand', TH_RIGHT)}
             {head('Committed', 'committed', TH_RIGHT)}
             {head('Incoming', 'incoming', TH_RIGHT)}
             {head('Unavailable', 'unavailable', TH_RIGHT)}
+            {head('Updated at', 'updated', TH_CENTER)}
             <th scope="col" className={TH_CENTER}>
               Actions
             </th>
@@ -319,14 +318,6 @@ export function InventoryList({
                           <span className="text-text-muted">—</span>
                         )}
                       </td>
-                      <td className={`${TD} text-center`}>
-                        <Badge
-                          tone={statusTone(item.status)}
-                          className="w-24 justify-center"
-                        >
-                          {statusLabel(item.status)}
-                        </Badge>
-                      </td>
                       <td className={`${TD} text-right`}>
                         <span className="inline-flex items-center justify-end gap-1.5">
                           <Figure
@@ -351,6 +342,16 @@ export function InventoryList({
                       </td>
                       <td className={`${TD} text-right`}>
                         <Figure value={item.totals.unavailable} threshold={threshold} />
+                      </td>
+                      <td className={`${TD} text-center whitespace-nowrap`}>
+                        {(() => {
+                          const updatedAt = stockUpdatedAt(item)
+                          return updatedAt ? (
+                            formatDateTimeAmPm(updatedAt)
+                          ) : (
+                            <span className="text-text-muted">—</span>
+                          )
+                        })()}
                       </td>
                       <td className={`${TD} text-center`}>
                         <span className={ROW_ACTIONS}>

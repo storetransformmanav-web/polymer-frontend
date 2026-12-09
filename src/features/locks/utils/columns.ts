@@ -50,7 +50,7 @@ export const LOCK_COLUMNS: Record<LockColumnId, LockColumnDef> = Object.fromEntr
   // for the amber "Manual" tag beside it.
   column('status', 'Status', 13),
   column('shopify', 'Shopify', 9),
-  column('updated', 'Updated', 8),
+  column('updated', 'Updated at', 11),
   column('handle', 'Handle', 12, 'left'),
   column('product_status', 'Product status', 9),
   column('store', 'Store', 11),

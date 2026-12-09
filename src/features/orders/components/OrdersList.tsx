@@ -15,6 +15,7 @@ import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
 import type { OrderListItem, OrderSort } from '../../../lib/api/endpoints.ts'
 import { formatDateTime, formatPrice } from '../../../lib/format.ts'
+import { firstPersonName } from '../../../lib/personName.ts'
 import { formatRelativeDateTime } from '../../../lib/storeTime.ts'
 import {
   ORDER_ACTIONS_COLUMN_REM,
@@ -127,6 +128,16 @@ function ColumnCell({
     case 'created':
       // "Today at 10:37 am" / "Yesterday at …" / "4 Nov at 10:38 am"; the full date and time on hover.
       return <DateCell value={order.shopify_created_at} />
+    case 'created_by': {
+      const name = firstPersonName(order.created_by_name, order.created_by)
+      return name ? (
+        <span className="block truncate" title={name}>
+          {name}
+        </span>
+      ) : (
+        DASH
+      )
+    }
     case 'customer':
       return name ? (
         // The name, with a small copy icon always visible beside it — the same button and 20px box
@@ -226,6 +237,30 @@ function ColumnCell({
       return amount(order.net_payment, order)
     case 'updated':
       return <DateCell value={order.shopify_updated_at} />
+    case 'last_updated': {
+      const updatedAt = [order.last_updated_at, order.updated_at].find(
+        (value): value is string =>
+          typeof value === 'string' &&
+          value.trim() !== '' &&
+          !Number.isNaN(Date.parse(value)),
+      )
+      return <DateCell value={updatedAt} />
+    }
+    case 'last_updated_by': {
+      const name = firstPersonName(
+        order.last_updated_by_name,
+        order.last_updated_by,
+        order.updated_by_name,
+        order.updated_by,
+      )
+      return name ? (
+        <span className="block truncate" title={name}>
+          {name}
+        </span>
+      ) : (
+        DASH
+      )
+    }
     case 'closed':
       return <DateCell value={order.closed_at} />
     case 'cancelled':

@@ -2,6 +2,12 @@ import { screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CollectionListItem } from '../../../lib/api/endpoints.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
+import { defaultColumnConfig } from '../../../lib/columnConfig.ts'
+import {
+  COLLECTION_COLUMN_IDS,
+  DEFAULT_VISIBLE_COLLECTION_COLUMNS,
+  shownCollectionColumns,
+} from '../utils/columns.ts'
 import { CollectionsList } from './CollectionsList.tsx'
 
 function row(
@@ -33,7 +39,10 @@ function renderList(items: CollectionListItem[]) {
       error={null}
       hasFilters={false}
       isStale={false}
-      showStore={false}
+      columns={shownCollectionColumns(
+        defaultColumnConfig(COLLECTION_COLUMN_IDS, DEFAULT_VISIBLE_COLLECTION_COLUMNS),
+        false,
+      )}
       sort="title"
       order="asc"
       onSort={vi.fn()}

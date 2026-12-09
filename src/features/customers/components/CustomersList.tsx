@@ -1,3 +1,4 @@
+import { firstPersonName } from '../../../lib/personName.ts'
 import { CopyButton } from '../../../components/ui/CopyButton.tsx'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
 import type { ReactNode } from 'react'
@@ -25,6 +26,7 @@ import {
 } from '../../../lib/format.ts'
 import {
   ACTIONS_COLUMN_REM,
+  NAME_COLUMN_MIN_REM,
   tableMinWidthRem,
   type CustomerColumnDef,
 } from '../utils/columns.ts'
@@ -244,6 +246,25 @@ function ColumnCell({
       return <TextCell value={customerCreatedBy(customer)} />
     case 'updated':
       return <>{dateOrDash(asText(customer.updated_at))}</>
+    case 'last_updated': {
+      const updatedAt = asText(customer.last_updated_at) || asText(customer.updated_at)
+      return updatedAt && !Number.isNaN(Date.parse(updatedAt)) ? (
+        <>{formatDateTimeZone(updatedAt)}</>
+      ) : (
+        DASH
+      )
+    }
+    case 'last_updated_by':
+      return (
+        <TextCell
+          value={firstPersonName(
+            customer.last_updated_by_name,
+            customer.last_updated_by,
+            customer.updated_by_name,
+            customer.updated_by,
+          )}
+        />
+      )
     case 'sms_subscription':
       return <MarketingCell value={customer.sms_marketing_state} />
     case 'whatsapp_subscription':
@@ -413,24 +434,32 @@ export function CustomersList({
     )
   }
 
+  // Every column gets its share of the table's width (a percentage of the whole), so the table
+  // always fits its box — whichever columns are shown — and never scrolls sideways.
+  const totalRem = tableMinWidthRem(columns)
+  const share = (rem: number) => `${(rem / totalRem) * 100}%`
+
   return (
     <div
       aria-busy={isPending || isStale}
-      className="max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
+      className="max-h-[min(68svh,760px)] overflow-x-hidden overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1"
     >
       <table
-        style={{ minWidth: `${tableMinWidthRem(columns)}rem` }}
         className={`w-full table-fixed border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
       >
         <thead>
           <tr>
-            <th className={TH} aria-sort={ariaSort(sort === 'name', order)}>
+            <th
+              className={TH}
+              style={{ width: share(NAME_COLUMN_MIN_REM) }}
+              aria-sort={ariaSort(sort === 'name', order)}
+            >
               {sortHeader('Customer name', 'name')}
             </th>
             {columns.map((column) => (
               <th
                 key={column.id}
-                style={{ width: `${column.width}rem` }}
+                style={{ width: share(column.width) }}
                 className={
                   column.align === 'right'
                     ? TH_RIGHT
@@ -445,7 +474,7 @@ export function CustomersList({
                 {column.sort ? sortHeader(column.label, column.sort) : column.label}
               </th>
             ))}
-            <th className={TH_CENTER} style={{ width: `${ACTIONS_COLUMN_REM}rem` }}>
+            <th className={TH_CENTER} style={{ width: share(ACTIONS_COLUMN_REM) }}>
               Actions
             </th>
           </tr>

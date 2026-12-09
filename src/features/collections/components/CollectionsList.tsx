@@ -17,7 +17,8 @@ import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
 import type { CollectionListItem } from '../../../lib/api/endpoints.ts'
 import type { CollectionFilters } from '../hooks/useCollections.ts'
-import { formatDateTime } from '../../../lib/format.ts'
+import { formatDateTime, formatDateTimeAmPm } from '../../../lib/format.ts'
+import { firstPersonName as firstName } from '../../../lib/personName.ts'
 import { formatUpdatedAt } from '../../../lib/storeTime.ts'
 import { CollectionImage, Message, TypeBadge } from './CollectionParts.tsx'
 import {
@@ -25,6 +26,7 @@ import {
   conditionLines,
   type ConditionLine,
 } from '../utils/conditions.ts'
+import { collectionTableMinWidthRem, type CollectionColumnDef } from '../utils/columns.ts'
 import { count, MESSAGE_BUTTON } from '../utils/ui.ts'
 
 // No alignment in the base classes: each column sets its own, header and cells alike.
@@ -36,25 +38,6 @@ const TD = 'px-3 py-1.5 align-middle whitespace-nowrap'
 const TD_CENTER = `${TD} text-center`
 const SKELETON_ROWS = 8
 
-// Every column gets a share of the table's width (it is fixed-layout), so the gaps between them
-// stay even at any window width instead of the Collection column taking all the spare room.
-const COLUMN_WIDTHS = {
-  collection: 31,
-  condition: 29,
-  products: 10,
-  store: 0,
-  updated: 19,
-  actions: 11,
-}
-const COLUMN_WIDTHS_WITH_STORE = {
-  collection: 26,
-  condition: 24,
-  products: 9,
-  store: 15,
-  updated: 16,
-  actions: 10,
-}
-
 interface CollectionsListProps {
   items: CollectionListItem[]
   isPending: boolean
@@ -62,8 +45,8 @@ interface CollectionsListProps {
   hasFilters: boolean
   /** Rows belong to the previous query while the new one loads. */
   isStale: boolean
-  /** Several stores are listed (All shops): show which one each collection is in. */
-  showStore: boolean
+  /** The columns to draw between Collection and Actions, in order (the Columns menu's choice). */
+  columns: CollectionColumnDef[]
   /** The column the list is sorted by and which way (only Collection, Products and Updated sort). */
   sort: CollectionFilters['sort']
   order: CollectionFilters['order']
@@ -82,6 +65,67 @@ interface CollectionsListProps {
 // the current time on every render; the full date and time is the hover text.
 const updated = (value: string | null | undefined) =>
   value ? <span title={formatDateTime(value)}>{formatUpdatedAt(value) || '—'}</span> : '—'
+
+const ACTIONS_COLUMN_REM = 7
+
+const asDate = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() && !Number.isNaN(Date.parse(value))
+    ? value
+    : null
+
+/** A name (or app) cut with "…" when long, its full text as the hover text; a dash when empty. */
+function NameCell({ value }: { value: string }) {
+  return value ? (
+    <span className="block truncate" title={value}>
+      {value}
+    </span>
+  ) : (
+    <>—</>
+  )
+}
+
+/** What one chosen column shows for one collection — each from the list answer's own field. */
+function ColumnCell({
+  column,
+  collection,
+}: {
+  column: CollectionColumnDef
+  collection: CollectionListItem
+}) {
+  switch (column.id) {
+    case 'condition':
+      return <ConditionCell collection={collection} />
+    case 'products':
+      return <span className="font-semibold">{count(collection.products_count)}</span>
+    case 'store':
+      return <NameCell value={collection.shop?.name ?? ''} />
+    case 'created_at': {
+      const created = asDate(collection.created_at)
+      return created ? <>{formatDateTimeAmPm(created)}</> : <>—</>
+    }
+    case 'created_by':
+      return (
+        <NameCell value={firstName(collection.created_by_name, collection.created_by)} />
+      )
+    case 'updated_at':
+      return updated(
+        asDate(collection.last_updated_at) ??
+          asDate(collection.updated_at) ??
+          collection.shopify_updated_at,
+      )
+    case 'updated_by':
+      return (
+        <NameCell
+          value={firstName(
+            collection.last_updated_by_name,
+            collection.last_updated_by,
+            collection.updated_by_name,
+            collection.updated_by,
+          )}
+        />
+      )
+  }
+}
 
 /** Width of the dropdown, used to keep it on the screen. */
 const PANEL_WIDTH = 340
@@ -248,7 +292,7 @@ export function CollectionsList({
   error,
   hasFilters,
   isStale,
-  showStore,
+  columns,
   sort,
   order,
   onSort,
@@ -259,8 +303,6 @@ export function CollectionsList({
   emptyAction,
 }: CollectionsListProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)')
-  const width = showStore ? COLUMN_WIDTHS_WITH_STORE : COLUMN_WIDTHS
-
   if (error) {
     return (
       <Message>
@@ -348,15 +390,12 @@ export function CollectionsList({
         className="relative max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
       >
         <table
-          className={`w-full min-w-[1100px] table-fixed border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
+          style={{ minWidth: `${collectionTableMinWidthRem(columns)}rem` }}
+          className={`w-full table-fixed border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
         >
           <thead>
             <tr>
-              <th
-                className={TH_LEFT}
-                style={{ width: `${width.collection}%` }}
-                aria-sort={ariaSort(sort === 'title', order)}
-              >
+              <th className={TH_LEFT} aria-sort={ariaSort(sort === 'title', order)}>
                 <SortButton
                   label="Collection"
                   active={sort === 'title'}
@@ -364,39 +403,28 @@ export function CollectionsList({
                   onClick={() => onSort('title')}
                 />
               </th>
-              <th className={TH_LEFT} style={{ width: `${width.condition}%` }}>
-                Condition
-              </th>
-              <th
-                className={TH_CENTER}
-                style={{ width: `${width.products}%` }}
-                aria-sort={ariaSort(sort === 'products', order)}
-              >
-                <SortButton
-                  label="Products"
-                  active={sort === 'products'}
-                  order={order}
-                  onClick={() => onSort('products')}
-                />
-              </th>
-              {showStore && (
-                <th className={TH_CENTER} style={{ width: `${width.store}%` }}>
-                  Store
+              {columns.map((column) => (
+                <th
+                  key={column.id}
+                  className={column.align === 'left' ? TH_LEFT : TH_CENTER}
+                  style={{ width: `${column.width}rem` }}
+                  aria-sort={
+                    column.sort ? ariaSort(sort === column.sort, order) : undefined
+                  }
+                >
+                  {column.sort ? (
+                    <SortButton
+                      label={column.label}
+                      active={sort === column.sort}
+                      order={order}
+                      onClick={() => onSort(column.sort as CollectionFilters['sort'])}
+                    />
+                  ) : (
+                    column.label
+                  )}
                 </th>
-              )}
-              <th
-                className={TH_CENTER}
-                style={{ width: `${width.updated}%` }}
-                aria-sort={ariaSort(sort === 'updated', order)}
-              >
-                <SortButton
-                  label="Updated"
-                  active={sort === 'updated'}
-                  order={order}
-                  onClick={() => onSort('updated')}
-                />
-              </th>
-              <th className={TH_CENTER} style={{ width: `${width.actions}%` }}>
+              ))}
+              <th className={TH_CENTER} style={{ width: `${ACTIONS_COLUMN_REM}rem` }}>
                 Actions
               </th>
             </tr>
@@ -410,7 +438,7 @@ export function CollectionsList({
             {isPending
               ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
                   <tr key={row} aria-hidden="true" className="border-border border-b">
-                    {Array.from({ length: showStore ? 6 : 5 }, (_, cell) => (
+                    {Array.from({ length: columns.length + 2 }, (_, cell) => (
                       <td key={cell} className={TD}>
                         <div className="bg-border/70 h-4 w-full max-w-24 animate-pulse rounded" />
                       </td>
@@ -437,25 +465,14 @@ export function CollectionsList({
                         </span>
                       </span>
                     </td>
-                    <td className={`${TD} overflow-hidden text-left`}>
-                      <ConditionCell collection={collection} />
-                    </td>
-                    <td className={`${TD_CENTER} font-semibold`}>
-                      {count(collection.products_count)}
-                    </td>
-                    {showStore && (
-                      <td className={`${TD_CENTER} overflow-hidden`}>
-                        <span
-                          className="block truncate"
-                          title={collection.shop?.name ?? ''}
-                        >
-                          {collection.shop?.name ?? '—'}
-                        </span>
+                    {columns.map((column) => (
+                      <td
+                        key={column.id}
+                        className={`${column.align === 'left' ? `${TD} text-left` : TD_CENTER} overflow-hidden`}
+                      >
+                        <ColumnCell column={column} collection={collection} />
                       </td>
-                    )}
-                    <td className={TD_CENTER}>
-                      {updated(collection.shopify_updated_at)}
-                    </td>
+                    ))}
                     <td className={TD_CENTER}>
                       <span className={ROW_ACTIONS}>
                         <ViewButton collection={collection} onOpen={onOpen} />

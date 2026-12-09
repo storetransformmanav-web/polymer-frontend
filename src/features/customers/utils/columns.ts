@@ -27,6 +27,8 @@ export const CUSTOMER_COLUMN_IDS = [
   'added',
   'created_by',
   'updated',
+  'last_updated',
+  'last_updated_by',
   'sms_subscription',
   'whatsapp_subscription',
   'tax_exempt',
@@ -94,6 +96,14 @@ export const CUSTOMER_COLUMNS: Record<CustomerColumnId, CustomerColumnDef> = {
     align: 'center',
     sort: 'updated_at',
   },
+  // The latest change as the list answer carries it: when, and who or which app made it.
+  last_updated: { id: 'last_updated', label: 'Updated at', width: 14, align: 'center' },
+  last_updated_by: {
+    id: 'last_updated_by',
+    label: 'Updated by',
+    width: 14,
+    align: 'left',
+  },
   sms_subscription: {
     id: 'sms_subscription',
     label: 'SMS subscription',
@@ -133,6 +143,8 @@ export const DEFAULT_VISIBLE_COLUMNS: CustomerColumnId[] = [
   'amount_spent',
   'added',
   'created_by',
+  'last_updated',
+  'last_updated_by',
 ]
 
 /** Width of the fixed columns, in rem: Customer name (at least) and Actions. */

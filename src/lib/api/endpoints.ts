@@ -1536,6 +1536,17 @@ const orderListItemSchema = z.object({
   line_items_preview: z.array(z.string()).default([]),
   shopify_created_at: z.string().nullish(),
   shopify_updated_at: z.string().nullish(),
+  // The "Updated at" / "Updated by" columns, read leniently under the names the list answer may
+  // use (a date as ISO text, a name as text or a user object): see `firstPersonName`.
+  last_updated_at: z.unknown().nullish(),
+  last_updated_by: z.unknown().nullish(),
+  last_updated_by_name: z.unknown().nullish(),
+  updated_by: z.unknown().nullish(),
+  updated_by_name: z.unknown().nullish(),
+  updated_at: z.unknown().nullish(),
+  // The "Created by" column: a name as text or a user object, under either field name.
+  created_by: z.unknown().nullish(),
+  created_by_name: z.unknown().nullish(),
   cancelled_at: z.string().nullish(),
   closed_at: z.string().nullish(),
   /** Whether the order is cancelled, as the backend says it. */
@@ -1977,6 +1988,13 @@ const customerListItemSchema = z.object({
   created_at: z.unknown().nullish(),
   created_by: z.unknown().nullish(),
   created_by_name: z.unknown().nullish(),
+  // The "Updated at" / "Updated by" columns, read leniently under the names the list answer may
+  // use (a date as ISO text, a name as text or a user object): see `firstPersonName`.
+  last_updated_at: z.unknown().nullish(),
+  last_updated_by: z.unknown().nullish(),
+  last_updated_by_name: z.unknown().nullish(),
+  updated_by: z.unknown().nullish(),
+  updated_by_name: z.unknown().nullish(),
 })
 
 const customerListResponseSchema = z.object({
@@ -2707,6 +2725,8 @@ const inventoryItemBase = z.object({
   image_url: z.string().nullish(),
   totals: stockQuantitiesSchema.nullish(),
   locations: z.array(stockLineSchema).nullish(),
+  /** When the variant's stock last changed, when the list answer carries it on the row itself. */
+  updated_at: z.string().nullish(),
 })
 
 /** Fills in what an answer may leave out, so the rest of the app can rely on it. */
@@ -3614,6 +3634,19 @@ const collectionListItemSchema = z.object({
   products_count: z.number().nullish(),
   shop: shopRefSchema.nullish(),
   shopify_updated_at: z.string().nullish(),
+  // The Created at / Created by / Updated at / Updated by columns, as the list answer carries
+  // them: dates as ISO text, names as text or a user object. Read leniently (see `personName`), so
+  // a value of an unexpected kind can never fail the list; a dash shows until the backend sends it.
+  created_at: z.unknown().optional(),
+  created_by: z.unknown().optional(),
+  last_updated_at: z.unknown().optional(),
+  last_updated_by: z.unknown().optional(),
+  // The same facts under the other names the list answer may use (see `firstPresent`).
+  updated_at: z.unknown().optional(),
+  updated_by: z.unknown().optional(),
+  updated_by_name: z.unknown().optional(),
+  last_updated_by_name: z.unknown().optional(),
+  created_by_name: z.unknown().optional(),
   /**
    * A smart collection's conditions, as the list answer carries them: what each checks (`column`),
    * how (`relation`) and its value (`condition`) — the table writes them as "Tag includes b2b".

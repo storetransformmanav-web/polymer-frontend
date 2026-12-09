@@ -19,7 +19,7 @@ import {
 import { useLinkedState } from '../../../hooks/useLinkedState.ts'
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
 import type { AccessLock } from '../../../lib/api/endpoints.ts'
-import { formatDate, formatDateTime, formatDateTimeAmPm } from '../../../lib/format.ts'
+import { formatDateTimeAmPm } from '../../../lib/format.ts'
 import {
   LOCK_ACTIONS_COLUMN_REM,
   LOCK_PRODUCT_COLUMN_REM,
@@ -195,8 +195,9 @@ function DeleteButton({
 const count = (value: number | null | undefined) =>
   value == null ? '—' : value.toLocaleString('en-GB')
 
+// "11 Nov 2026, 06:20 AM": the date and time with AM / PM.
 const updated = (value: string | null | undefined) =>
-  value ? <span title={formatDateTime(value)}>{formatDate(value)}</span> : '—'
+  value && !Number.isNaN(Date.parse(value)) ? <>{formatDateTimeAmPm(value)}</> : '—'
 
 const yesNo = (value: boolean) => (value ? 'Yes' : 'No')
 

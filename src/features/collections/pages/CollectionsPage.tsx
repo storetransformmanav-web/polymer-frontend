@@ -20,7 +20,10 @@ import {
   type CollectionToDelete,
 } from '../components/CollectionDeleteDialog.tsx'
 import { CollectionsToolbar } from '../components/CollectionsToolbar.tsx'
+import { ColumnsMenu } from '../../../components/ui/ColumnsMenu.tsx'
+import { useCollectionColumns } from '../hooks/useCollectionColumns.ts'
 import { useCollections, useCollectionShop } from '../hooks/useCollections.ts'
+import { COLLECTION_COLUMNS, shownCollectionColumns } from '../utils/columns.ts'
 
 const LIST_PATH = '/collections'
 const NEW_PATH = '/collections/new'
@@ -205,6 +208,8 @@ export function CollectionsPage() {
     navigate(detailsPath(collection.id))
   }
 
+  // Which columns the table shows (the Columns menu), remembered on this browser.
+  const columnChoice = useCollectionColumns()
   const addButton = canManage ? (
     <button
       type="button"
@@ -332,7 +337,21 @@ export function CollectionsPage() {
           hasFilters={collections.hasFilters}
           onChange={collections.setFilters}
           onReset={collections.resetFilters}
-          actions={addButton}
+          actions={
+            <>
+              {addButton}
+              {/* Only the table has columns; the cards of a narrow screen do not. */}
+              <div className="hidden md:block">
+                <ColumnsMenu
+                  config={columnChoice.config}
+                  labelOf={(id) => COLLECTION_COLUMNS[id].label}
+                  onToggle={columnChoice.toggle}
+                  onMove={columnChoice.move}
+                  onReset={columnChoice.reset}
+                />
+              </div>
+            </>
+          }
         />
 
         <section
@@ -355,7 +374,7 @@ export function CollectionsPage() {
               error={collections.error}
               hasFilters={collections.hasFilters}
               isStale={collections.isShowingPrevious}
-              showStore={listShop === ''}
+              columns={shownCollectionColumns(columnChoice.config, listShop === '')}
               sort={collections.filters.sort}
               order={collections.filters.order}
               // A new column starts ascending; the same column flips the direction.

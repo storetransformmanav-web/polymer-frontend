@@ -7,7 +7,7 @@ import {
 } from '../utils/columns.ts'
 
 // v2: the default columns changed, so a choice saved before is not kept.
-const STORAGE_KEY = 'polymer-crm:customer-columns:v3'
+const STORAGE_KEY = 'polymer-crm:customer-columns:v4'
 
 /**
  * Which columns the customers table shows, and in what order — chosen in the Columns menu and
