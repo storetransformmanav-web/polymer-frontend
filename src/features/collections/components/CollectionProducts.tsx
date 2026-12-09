@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { DETAIL_CARD } from '../../../components/ui/DetailSection.tsx'
@@ -145,17 +145,19 @@ export function CollectionProducts({
   collection,
   details,
   canManage,
+  onMoveNotice,
   productOrder,
-  onNotice,
+
   onSave,
 }: {
   collection: CollectionDetail
   details: Details
   canManage: boolean
+  /** Where a drag's result is shown (the page's tab header); null clears it. */
+  onMoveNotice?: (notice: PageNotice | null) => void
   /** The collection's saved product order (its dropdown), shown after Sort by and Order. */
   productOrder?: ReactNode
-  /** What a move ended with, for the page to show (null clears it). */
-  onNotice?: (notice: PageNotice | null) => void
+
   /** Sends `products_add` / `products_remove`; resolves with the backend's message. */
   onSave: (change: {
     products_add?: string[]
@@ -183,30 +185,44 @@ export function CollectionProducts({
   const [view, setView] = useProductsView()
   const dragging = canManage && Boolean(details.canDrag)
   const drag = useDragOrder(dragging, (from, to) => {
-    onNotice?.(null)
     void save(details.moveProduct(from, to))
   })
 
-  /** Shows what a move ended with (the backend's own message). */
+  // The move shows at once ("Order updated." for two seconds, no waiting for the store); only a
+  // refusal is shown afterwards — the backend's own message, which stays until the next move.
+  const clearNotice = useRef<number | undefined>(undefined)
+  useEffect(
+    () => () => {
+      window.clearTimeout(clearNotice.current)
+      onMoveNotice?.(null)
+    },
+    [onMoveNotice],
+  )
+
   async function save(move: Promise<string | null>) {
+    window.clearTimeout(clearNotice.current)
+    onMoveNotice?.({ tone: 'success', text: 'Order updated.' })
+    clearNotice.current = window.setTimeout(() => onMoveNotice?.(null), 1000)
     try {
-      const message = await move
-      if (message) onNotice?.({ tone: 'success', text: message })
+      // Nothing was sent (a move already saving, or no such place): there is nothing to confirm.
+      if ((await move) === null) {
+        window.clearTimeout(clearNotice.current)
+        onMoveNotice?.(null)
+      }
     } catch (error) {
-      onNotice?.({ tone: 'error', text: toUserMessage(error) })
+      window.clearTimeout(clearNotice.current)
+      onMoveNotice?.({ tone: 'error', text: toUserMessage(error) })
     }
   }
 
   // Why dragging is off, or that a move is being saved (null: nothing to say).
   const note = !canManage
     ? null
-    : details.isMoving
-      ? 'Saving the new order…'
-      : collection.sort_order?.toUpperCase() !== 'MANUAL'
-        ? 'To drag and drop, set Product order to Manually.'
-        : !details.inCollectionOrder
-          ? 'Dragging is off here: the products on this page have no place in the collection to move to. Sort by Collection order to drag.'
-          : null
+    : collection.sort_order?.toUpperCase() !== 'MANUAL'
+      ? 'To drag and drop, set Product order to Manually.'
+      : !details.inCollectionOrder
+        ? 'Dragging is off here: the products on this page have no place in the collection to move to. Sort by Collection order to drag.'
+        : null
 
   return (
     <section

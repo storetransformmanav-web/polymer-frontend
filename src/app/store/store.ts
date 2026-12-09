@@ -165,6 +165,12 @@ export function createAppStore() {
           // Left by an older version, which kept an idle clock (there is no idle sign-out now).
           window.localStorage.removeItem(SESSION_ACTIVITY_KEY)
         }
+        // The order a person dragged collection products into is theirs (it names product ids):
+        // it does not stay for the next person on this browser. Theme, sidebar and column choices
+        // are plain preferences and stay.
+        if (!auth.session || otherUser) {
+          window.localStorage.removeItem('polymer-crm:collection-arrangements')
+        }
       } catch {
         // localStorage unavailable — the session just won't survive a reload.
       }

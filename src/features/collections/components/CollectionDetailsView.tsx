@@ -111,6 +111,8 @@ export function CollectionDetailsView({
   const { canManage } = useAccess('products')
   const [tab, setTab] = useState<TabId>('overview')
   const [notice, setNotice] = useState<PageNotice | null>(null)
+  // A drag's result ("Order updated."): shown at the right of the tab strip, not in the page.
+  const [moveNotice, setMoveNotice] = useState<PageNotice | null>(null)
   const [deleting, setDeleting] = useState(false)
   const ref = collection?.id ?? id
   const writeShop = collection?.shop?.key ?? shop
@@ -295,38 +297,50 @@ export function CollectionDetailsView({
         onBack={onBack}
       />
 
-      <div
-        role="tablist"
-        aria-label="Collection sections"
-        className="border-border mx-4 flex shrink-0 [scrollbar-width:none] gap-1 overflow-x-auto border-b sm:mx-5 [&::-webkit-scrollbar]:hidden"
-      >
-        {TABS.map((item) => {
-          const selected = item.id === tab
-          return (
-            <button
-              key={item.id}
-              id={`collection-tab-${item.id}`}
-              role="tab"
-              type="button"
-              aria-selected={selected}
-              aria-controls="collection-tabpanel"
-              onClick={() => setTab(item.id)}
-              className={`-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-0 border-b-2 bg-transparent px-4 py-2.5 text-[0.88rem] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                selected
-                  ? 'border-accent text-accent'
-                  : 'text-text-muted hover:text-text border-transparent'
-              }`}
-            >
-              <item.icon width={17} height={17} />
-              {item.label}
-              {item.id === 'products' && (
-                <span className="bg-surface text-text-muted border-border rounded-full border px-1.5 py-0.5 text-[0.68rem] font-bold">
-                  {count(collection.products_count)}
-                </span>
-              )}
-            </button>
-          )
-        })}
+      <div className="relative">
+        <div
+          role="tablist"
+          aria-label="Collection sections"
+          className="border-border mx-4 flex shrink-0 [scrollbar-width:none] gap-1 overflow-x-auto border-b sm:mx-5 [&::-webkit-scrollbar]:hidden"
+        >
+          {TABS.map((item) => {
+            const selected = item.id === tab
+            return (
+              <button
+                key={item.id}
+                id={`collection-tab-${item.id}`}
+                role="tab"
+                type="button"
+                aria-selected={selected}
+                aria-controls="collection-tabpanel"
+                onClick={() => setTab(item.id)}
+                className={`-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-0 border-b-2 bg-transparent px-4 py-2.5 text-[0.88rem] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  selected
+                    ? 'border-accent text-accent'
+                    : 'text-text-muted hover:text-text border-transparent'
+                }`}
+              >
+                <item.icon width={17} height={17} />
+                {item.label}
+                {item.id === 'products' && (
+                  <span className="bg-surface text-text-muted border-border rounded-full border px-1.5 py-0.5 text-[0.68rem] font-bold">
+                    {count(collection.products_count)}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+        {moveNotice && (
+          <span
+            role={moveNotice.tone === 'error' ? 'alert' : 'status'}
+            className={`pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 bg-transparent text-[0.78rem] font-semibold sm:right-5 ${
+              moveNotice.tone === 'error' ? 'text-danger' : 'text-accent'
+            }`}
+          >
+            {moveNotice.text}
+          </span>
+        )}
       </div>
 
       <div
@@ -349,8 +363,8 @@ export function CollectionDetailsView({
             collection={collection}
             details={details}
             canManage={canManage}
+            onMoveNotice={setMoveNotice}
             onSave={send}
-            onNotice={setNotice}
             // The order the collection's products are listed in belongs with the products.
             productOrder={
               <SortOrderValue
