@@ -5,6 +5,7 @@ import { Highlight } from '../../../components/ui/Highlight.tsx'
 import {
   AlertTriangleIcon,
   ChevronRightIcon,
+  ExternalLinkIcon,
   EyeIcon,
   SearchIcon,
 } from '../../../components/ui/icons.tsx'
@@ -14,10 +15,13 @@ import {
   ROW_ACTION_ICON,
 } from '../../../components/ui/rowActions.ts'
 import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
+import { useAppSelector } from '../../../app/store/hooks.ts'
+import { shopValue } from '../../../app/store/shopSlice.ts'
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
 import type { InventoryItem, InventorySort } from '../../../lib/api/endpoints.ts'
 import { formatQuantity, stockLevel } from '../../../lib/inventoryStock.ts'
 import { formatDateTimeAmPm } from '../../../lib/format.ts'
+import { shopifyAdminInventoryProductUrl } from '../utils/shopifyUrl.ts'
 import { statusLabel, statusTone, stockUpdatedAt, variantName } from '../utils/format.ts'
 import { StockQuickEdit } from './StockQuickEdit.tsx'
 import { StockTable } from './StockTable.tsx'
@@ -112,6 +116,15 @@ export function InventoryList({
   onClearFilters,
 }: InventoryListProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)')
+  // A row's store: its own, else the store chosen in the top bar (nothing with "All shops").
+  const chosenShop = useAppSelector((state) =>
+    state.shop.items.find((shop) => shopValue(shop) === state.shop.selected),
+  )
+  const shopifyUrlOf = (item: InventoryItem) =>
+    shopifyAdminInventoryProductUrl(
+      item.shop ?? chosenShop,
+      item.product_shopify_id ?? item.shopify_product_id,
+    )
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = (id: string) =>
     setExpanded((current) => {
@@ -288,23 +301,37 @@ export function InventoryList({
                         </button>
                       </td>
                       <td className={TD}>
-                        <button
-                          type="button"
-                          onClick={() => onOpen(item)}
-                          className="flex max-w-96 cursor-pointer items-center gap-2.5 border-none bg-transparent p-0 text-left"
-                        >
-                          <VariantImage src={item.image_url} />
-                          <span className="flex min-w-0 flex-col">
-                            <span className="hover:text-accent truncate font-semibold transition-colors">
-                              <Highlight text={item.title} />
-                            </span>
-                            {name && (
-                              <span className="text-text-muted truncate text-[0.76rem]">
-                                <Highlight text={name} />
+                        <span className="flex max-w-96 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onOpen(item)}
+                            className="flex min-w-0 cursor-pointer items-center gap-2.5 border-none bg-transparent p-0 text-left"
+                          >
+                            <VariantImage src={item.image_url} />
+                            <span className="flex min-w-0 flex-col">
+                              <span className="hover:text-accent truncate font-semibold transition-colors">
+                                <Highlight text={item.title} />
                               </span>
-                            )}
-                          </span>
-                        </button>
+                              {name && (
+                                <span className="text-text-muted truncate text-[0.76rem]">
+                                  <Highlight text={name} />
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                          {shopifyUrlOf(item) && (
+                            <a
+                              href={shopifyUrlOf(item) ?? undefined}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Open ${item.title}${name ? ` ${name}` : ''} in Shopify`}
+                              title="Open the details page in Shopify"
+                              className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
+                            >
+                              <ExternalLinkIcon width={15} height={15} />
+                            </a>
+                          )}
+                        </span>
                       </td>
                       <td className={TD}>
                         {item.sku ? (

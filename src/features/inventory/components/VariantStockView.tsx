@@ -9,6 +9,7 @@ import {
 import {
   AlertTriangleIcon,
   BarcodeIcon,
+  ExternalLinkIcon,
   PlusIcon,
   PoundIcon,
   StoreIcon,
@@ -23,6 +24,7 @@ import type {
 } from '../../../lib/api/endpoints.ts'
 import { useLocationChoices } from '../hooks/useLocationChoices.ts'
 import { useVariantStock } from '../hooks/useVariantStock.ts'
+import { shopifyAdminInventoryProductUrl } from '../utils/shopifyUrl.ts'
 import { statusLabel, statusTone, variantName } from '../utils/format.ts'
 import { StockEditDialog } from './StockEditDialog.tsx'
 import { StockHistory } from './StockHistory.tsx'
@@ -97,6 +99,13 @@ export function VariantStockView({ id, onBack }: { id: string; onBack: () => voi
   const title = source?.title ?? 'Loading variant…'
   const name = source ? variantName(source) : null
   const editable = source?.tracked !== false
+  // The product's page in the Shopify admin (no icon when the store or its Shopify id is unknown).
+  const shopifyUrl = variant
+    ? shopifyAdminInventoryProductUrl(
+        variant.shop,
+        variant.product_shopify_id ?? variant.shopify_product_id,
+      )
+    : null
   const keepsSelling = variant?.inventory_policy?.toUpperCase() === 'CONTINUE'
   const tabs: { id: TabId; label: string }[] = [
     { id: 'stock', label: 'Stock' },
@@ -154,6 +163,18 @@ export function VariantStockView({ id, onBack }: { id: string; onBack: () => voi
               <HeaderChip icon={StoreIcon} label="Store">
                 {variant.shop.name}
               </HeaderChip>
+            )}
+            {shopifyUrl && (
+              <a
+                href={shopifyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open the details page in Shopify"
+                title="Open the details page in Shopify"
+                className="border-border bg-bg text-text-muted hover:border-accent hover:text-accent focus-visible:outline-accent inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2"
+              >
+                <ExternalLinkIcon width={15} height={15} />
+              </a>
             )}
           </>
         }

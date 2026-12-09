@@ -1,10 +1,12 @@
 import { firstPersonName } from '../../../lib/personName.ts'
 import { CopyButton } from '../../../components/ui/CopyButton.tsx'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
+import { shopifyAdminCustomerUrl } from '../utils/shopifyUrl.ts'
 import type { ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import {
   AlertTriangleIcon,
+  ExternalLinkIcon,
   EyeIcon,
   SearchIcon,
   TrashIcon,
@@ -74,6 +76,28 @@ interface CustomersListProps {
   onSort: (sort: CustomerSort) => void
   /** The columns to draw between Customer name and Actions, in order (the Columns menu's choice). */
   columns: CustomerColumnDef[]
+}
+
+/**
+ * Opens the customer's page in the Shopify admin in a new tab — the same link as the details
+ * page's header, drawn as the Products list's store link (20px box, 15px icon). Nothing is drawn
+ * when the store or the Shopify id is unknown.
+ */
+function ShopifyLink({ customer, name }: { customer: CustomerListItem; name: string }) {
+  const href = shopifyAdminCustomerUrl(customer.shop, customer.shopify_id)
+  if (!href) return null
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open ${name} in Shopify`}
+      title="Open the details page in Shopify"
+      className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
+    >
+      <ExternalLinkIcon width={15} height={15} />
+    </a>
+  )
 }
 
 function Avatar({ name }: { name: string }) {
@@ -514,6 +538,7 @@ export function CustomersList({
                         >
                           <Highlight text={name} />
                         </button>
+                        <ShopifyLink customer={customer} name={name} />
                       </span>
                     </td>
                     {columns.map((column) => (

@@ -4,6 +4,7 @@ import { Highlight } from '../../../components/ui/Highlight.tsx'
 import {
   AlertTriangleIcon,
   EyeIcon,
+  ExternalLinkIcon,
   LayersIcon,
   TrashIcon,
 } from '../../../components/ui/icons.tsx'
@@ -27,6 +28,7 @@ import {
   type ConditionLine,
 } from '../utils/conditions.ts'
 import { collectionTableMinWidthRem, type CollectionColumnDef } from '../utils/columns.ts'
+import { shopifyAdminCollectionUrl } from '../utils/shopifyUrl.ts'
 import { count, MESSAGE_BUTTON } from '../utils/ui.ts'
 
 // No alignment in the base classes: each column sets its own, header and cells alike.
@@ -282,6 +284,28 @@ function ViewButton({
 }
 
 /**
+ * A small icon beside a collection's name that opens its page in the Shopify admin in a new tab —
+ * the same link as the details page's header, and the same 20px box and 15px icon as the products
+ * list's store link. Nothing is drawn when the store or the Shopify id is unknown.
+ */
+function ShopifyLink({ collection }: { collection: CollectionListItem }) {
+  const href = shopifyAdminCollectionUrl(collection.shop, collection.shopify_id)
+  if (!href) return null
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open ${collection.title} in Shopify`}
+      title="Open the details page in Shopify"
+      className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
+    >
+      <ExternalLinkIcon width={15} height={15} />
+    </a>
+  )
+}
+
+/**
  * The collections: a sticky-header table from `md` up (picture, title and handle, products,
  * store, last updated, View), stacked cards below it. It draws the loading, error
  * and empty states itself.
@@ -453,7 +477,7 @@ export function CollectionsList({
                     <td className={`${TD} text-left`}>
                       <span className="flex items-center gap-3">
                         <CollectionImage src={collection.image_url} />
-                        <span className="flex min-w-0 flex-col">
+                        <span className="flex min-w-0 items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => onOpen(collection)}
@@ -462,6 +486,7 @@ export function CollectionsList({
                           >
                             <Highlight text={collection.title} />
                           </button>
+                          <ShopifyLink collection={collection} />
                         </span>
                       </span>
                     </td>

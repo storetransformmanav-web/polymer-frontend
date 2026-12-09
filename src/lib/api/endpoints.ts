@@ -2713,6 +2713,15 @@ const inventoryItemBase = z.object({
   variant_id: z.string().nullish(),
   id: z.string().nullish(),
   product_id: z.string().nullish(),
+  /**
+   * The product's Shopify id, for the link to its Shopify admin page. Read leniently (a number or
+   * digits as text, under either name): the stock answer's own name for it is a guess to check in
+   * the Network tab.
+   */
+  /** The store, when the list answer names it on each row (else the chosen store is used). */
+  shop: shopRefSchema.nullish(),
+  product_shopify_id: z.union([z.number(), z.string()]).nullish(),
+  shopify_product_id: z.union([z.number(), z.string()]).nullish(),
   title: z.string().nullish(),
   product_title: z.string().nullish(),
   variant_title: z.string().nullish(),
