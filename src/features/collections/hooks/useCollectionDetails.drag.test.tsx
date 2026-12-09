@@ -102,27 +102,25 @@ describe('dragging a product while the Products tab is sorted by Title', () => {
     })
 
     expect(message).toBe('Order saved.')
-    // Saved in Shopify as a swap: Apple Tray takes Cake Box's place (1), Cake Box Apple Tray's (2).
+    // Saved in Shopify as one move: Apple Tray takes Cake Box's place (3); the products between
+    // shift up by one (Bag 2 → 1, Cake Box 3 → 2).
     expect(api.collections.reorder).toHaveBeenCalledWith(
       'col1',
-      [
-        { product: 'pa', position: 1 },
-        { product: 'pc', position: 2 },
-      ],
+      [{ product: 'pa', position: 3 }],
       expect.objectContaining({ page: 1, page_size: 36 }),
     )
-    // The sort stays on Title and the two products swapped places (Bag stays in the middle), even once the page
-    // has been read again (the backend answers A–Z).
+    // The sort stays on Title and Apple Tray was inserted at row 3 (Bag and Cake Box shifted up),
+    // even once the page has been read again (the backend answers A–Z).
     expect(result.current.table.sort).toBe('title')
     await waitFor(() => expect(result.current.productsFetching).toBe(false))
-    expect(titles()).toEqual(['Cake Box', 'Bag', 'Apple Tray'])
+    expect(titles()).toEqual(['Bag', 'Cake Box', 'Apple Tray'])
 
     // Another sort, then Title again: the dragged order is still there.
     act(() => result.current.setTable({ sort: 'position', order: 'asc' }))
-    await waitFor(() => expect(titles()).not.toEqual(['Cake Box', 'Bag', 'Apple Tray']))
+    await waitFor(() => expect(titles()).not.toEqual(['Bag', 'Cake Box', 'Apple Tray']))
     act(() => result.current.setTable({ sort: 'title', order: 'asc' }))
     await waitFor(() => expect(result.current.productsFetching).toBe(false))
-    expect(titles()).toEqual(['Cake Box', 'Bag', 'Apple Tray'])
+    expect(titles()).toEqual(['Bag', 'Cake Box', 'Apple Tray'])
 
     // A refresh: the page is opened again from nothing (new cache, new store). Under Title the
     // dragged order comes back from this browser's memory.
@@ -134,8 +132,8 @@ describe('dragging a product while the Products tab is sorted by Title', () => {
     act(() => again.result.current.setTable({ sort: 'title', order: 'asc' }))
     await waitFor(() =>
       expect(again.result.current.products.map((item) => item.title)).toEqual([
-        'Cake Box',
         'Bag',
+        'Cake Box',
         'Apple Tray',
       ]),
     )

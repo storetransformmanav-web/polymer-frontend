@@ -107,6 +107,27 @@ describe('no secrets in the browser bundle', () => {
     expect(findings).toEqual([])
   })
 
+  // The backend's address is written in no committed file (it goes in the git-ignored .env and
+  // in Vercel's settings): .env.example only carries a placeholder.
+  it('keeps the real backend address out of .env.example', () => {
+    const example = readFileSync(join(ROOT, '.env.example'), 'utf8')
+    const target = /^\s*API_PROXY_TARGET\s*=\s*(\S*)/m.exec(example)?.[1] ?? ''
+
+    expect(
+      target === '' || /(^|\.)example\.(com|org|net)(\/|$)|localhost/i.test(target),
+    ).toBe(true)
+  })
+
+  it('git-ignores .env files and key material, but not .env.example', () => {
+    const ignore = readFileSync(join(ROOT, '.gitignore'), 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+
+    for (const entry of ['.env', '.env.*', '!.env.example', '*.pem', '*.key', '.npmrc']) {
+      expect(ignore).toContain(entry)
+    }
+  })
+
   it('never logs to the browser console from production code', () => {
     const offenders = productionFiles
       .filter((path) =>

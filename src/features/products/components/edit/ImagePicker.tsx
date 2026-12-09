@@ -25,7 +25,8 @@ export interface FolderTarget {
   shop?: string | null
 }
 
-const IMAGE_ACCEPT = '.jpg,.jpeg,.jfif,.jpe,.png,.webp,.gif,.svg,.heic,.tif,.tiff,.bmp'
+const IMAGE_ACCEPT =
+  '.jpg,.jpeg,.jfif,.jpe,.png,.webp,.gif,.svg,.heic,.heif,.avif,.apng,.ico,.jp2,.jxl,.tif,.tiff,.bmp'
 
 /**
  * **From folder**: an image chosen from the computer is uploaded to the store's file storage at

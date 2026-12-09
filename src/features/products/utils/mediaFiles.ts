@@ -22,6 +22,12 @@ const KINDS: {
       'gif',
       'svg',
       'heic',
+      'heif',
+      'avif',
+      'apng',
+      'ico',
+      'jp2',
+      'jxl',
       'tif',
       'tiff',
       'bmp',
@@ -49,7 +55,7 @@ export const FILE_ACCEPT = KINDS.flatMap((kind) =>
 
 /** The types in words, for the hint under the chooser. */
 export const FILE_HINT =
-  'Images (JPG/JPEG/JFIF, PNG, WebP, GIF, SVG, HEIC, TIFF, BMP) up to 20 MB · videos (MP4, MOV, WebM) up to 1 GB · 3D models (GLB, USDZ) up to 500 MB'
+  'Images (JPG/JPEG/JFIF, PNG, WebP, GIF, SVG, HEIC/HEIF, AVIF, APNG, ICO, JP2, JXL, TIFF, BMP) up to 20 MB · videos (MP4, MOV, WebM) up to 1 GB · 3D models (GLB, USDZ) up to 500 MB'
 
 /** A file the user chose from their computer, checked and ready to upload. */
 export interface PickedFile {
@@ -177,6 +183,12 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   gif: 'image/gif',
   svg: 'image/svg+xml',
   heic: 'image/heic',
+  heif: 'image/heif',
+  avif: 'image/avif',
+  apng: 'image/apng',
+  ico: 'image/x-icon',
+  jp2: 'image/jp2',
+  jxl: 'image/jxl',
   tif: 'image/tiff',
   tiff: 'image/tiff',
   bmp: 'image/bmp',

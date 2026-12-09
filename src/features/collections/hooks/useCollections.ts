@@ -156,19 +156,29 @@ export const DEFAULT_PRODUCTS_STATE: CollectionProductsState = {
 const detailKey = (id: string) => [ROOT, 'detail', id] as const
 
 /**
- * A page with the products of rows `from` and `to` swapped, each taking the other's place in the
- * whole collection (`fromPlace` / `toPlace`); every other row stays as it is.
+ * A page with the product of row `from` moved to row `to` and the rows in between shifted by one
+ * place (sequential reordering, not a swap): product 8 dropped on place 2 takes place 2 and the
+ * products from places 2–7 move down to 3–8. The moved product takes `toPlace` in the whole
+ * collection; each shifted row's own place moves by one the same way (rows between two places of
+ * the collection are only ever shifted by one, in a filtered view too).
  */
-function withSwapped<Item extends { position?: number | null }>(
+function withMovedTo<Item extends { position?: number | null }>(
   items: readonly Item[],
   from: number,
   to: number,
-  fromPlace: number,
   toPlace: number,
 ): Item[] {
   const next = [...items]
-  next[from] = { ...items[to], position: fromPlace }
-  next[to] = { ...items[from], position: toPlace }
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, { ...moved, position: toPlace })
+  // Dragged up: the rows from `to` to `from - 1` each go one place down; dragged down: the rows
+  // from `from + 1` to `to` each go one place up.
+  const step = from > to ? 1 : -1
+  const [low, high] = from > to ? [to + 1, from] : [from, to - 1]
+  for (let row = low; row <= high; row += 1) {
+    const place = next[row].position
+    if (typeof place === 'number') next[row] = { ...next[row], position: place + step }
+  }
   return next
 }
 
@@ -388,34 +398,29 @@ export function useCollectionDetails(id: string, shop: string) {
     const detailsKey = [...detailKey(id), shop]
     const productsKey = [...detailKey(id), 'products', params]
     const shownKey = isFirstPage ? detailsKey : productsKey
-    // A drop **swaps** the two products: the dragged one takes the place in the whole collection
-    // of the one it is dropped on, and that one takes the dragged one's place; every other
-    // product keeps its place. (In the collection's own view a place comes from the page and the
-    // row; in any other view from each product's own `position`.)
+    // A drop **inserts** the dragged product at the place of the one it is dropped on, and the
+    // products in between shift by one (sequential reordering — product 8 dropped on place 2 takes
+    // it, and the products from places 2–7 move down to 3–8). (In the collection's own view a
+    // place comes from the page and the row; in any other view from each product's own `position`.)
     const placeOf = (row: number) =>
       collectionView ? placeInCollection(shown, size, row) : items[row].position
-    const fromPlace = placeOf(from)
     const toPlace = placeOf(to)
-    if (typeof fromPlace !== 'number' || typeof toPlace !== 'number') return null
+    if (typeof toPlace !== 'number') return null
     moving.current = true
     try {
       await queryClient.cancelQueries({ queryKey: detailKey(id) })
       const before = queryClient.getQueryData(shownKey)
-      const reordered = withSwapped(items, from, to, fromPlace, toPlace)
+      const reordered = withMovedTo(items, from, to, toPlace)
       queryClient.setQueryData(shownKey, (current: object | undefined) =>
         current
           ? { ...current, [isFirstPage ? 'products' : 'items']: reordered }
           : current,
       )
       try {
-        // Applied in order: the dragged product to the other's place (the products between shift
-        // by one), then the other one to the dragged one's old place (they shift back) — so
-        // only the two change places.
+        // One move: the dragged product to the other's place; the store shifts the products
+        // in between by one.
         const result = await move.mutateAsync({
-          moves: [
-            { product: items[from].id, position: toPlace },
-            { product: items[to].id, position: fromPlace },
-          ],
+          moves: [{ product: items[from].id, position: toPlace }],
           page: shown,
           pageSize: size,
           shop: collection?.shop?.key ?? shop,
