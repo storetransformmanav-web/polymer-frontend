@@ -4,7 +4,12 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useLinkedState } from '../../../hooks/useLinkedState.ts'
 import { Badge } from '../../../components/ui/Badge.tsx'
-import { AlertTriangleIcon, EyeIcon, SearchIcon } from '../../../components/ui/icons.tsx'
+import {
+  AlertTriangleIcon,
+  EyeIcon,
+  ExternalLinkIcon,
+  SearchIcon,
+} from '../../../components/ui/icons.tsx'
 import { ROW_ACTION, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
 import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
@@ -26,6 +31,7 @@ import {
   isCancelled,
   orderCustomer,
   orderLabel,
+  shopifyAdminOrderUrl,
 } from '../utils/format.ts'
 
 const TH_BASE =
@@ -125,7 +131,7 @@ function ColumnCell({
       return name ? (
         // The name, with a small copy icon always visible beside it — the same button and 20px box
         // as the product name's on the Products page.
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-1">
           {customerPath(order) ? (
             // A customer in the CRM: their name opens their details in this page.
             <Link
@@ -445,17 +451,40 @@ export function OrdersList({
                     {isCancelled(order) && (
                       <span className="sr-only">Cancelled order</span>
                     )}
-                    {/* The order number opens the order, like the eye button does. */}
-                    <button
-                      type="button"
-                      title={`Open order ${orderLabel(order)}`}
-                      onClick={() => onOpen(order)}
-                      className={`hover:text-accent block max-w-full cursor-pointer truncate border-none bg-transparent p-0 text-left font-semibold hover:underline ${
-                        isCancelled(order) ? 'text-text-muted line-through' : 'text-text'
-                      }`}
-                    >
-                      <Highlight text={orderLabel(order)} />
-                    </button>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {/* The order number opens the order, like the eye button does. */}
+                      <button
+                        type="button"
+                        title={`Open order ${orderLabel(order)}`}
+                        onClick={() => onOpen(order)}
+                        className={`hover:text-accent block min-w-0 cursor-pointer truncate border-none bg-transparent p-0 text-left font-semibold hover:underline ${
+                          isCancelled(order)
+                            ? 'text-text-muted line-through'
+                            : 'text-text'
+                        }`}
+                      >
+                        <Highlight text={orderLabel(order)} />
+                      </button>
+                      {/* Opens the order in the Shopify admin, in a new tab (not in the CRM). */}
+                      {(() => {
+                        const shopifyUrl = shopifyAdminOrderUrl(
+                          order.shop,
+                          order.shopify_id,
+                        )
+                        return shopifyUrl ? (
+                          <a
+                            href={shopifyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Open order ${orderLabel(order)} in Shopify`}
+                            title="Open in Shopify"
+                            className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
+                          >
+                            <ExternalLinkIcon width={15} height={15} />
+                          </a>
+                        ) : null
+                      })()}
+                    </div>
                   </td>
                   {columns.map((column) => (
                     <td

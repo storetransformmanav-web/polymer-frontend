@@ -33,6 +33,8 @@ import {
   formatPriceRange,
   productCreatedAt,
   productCreatedBy,
+  productLastUpdatedAt,
+  productLastUpdatedBy,
   productSkus,
   storefrontProductUrl,
   statusLabel,
@@ -174,6 +176,12 @@ function ColumnCell({
       return <CreatedDateCell product={product} />
     case 'created_by':
       return <TextCell value={productCreatedBy(product)} />
+    case 'last_updated': {
+      const updated = productLastUpdatedAt(product)
+      return updated ? <>{formatDateTimeAmPm(updated)}</> : DASH
+    }
+    case 'last_updated_by':
+      return <TextCell value={productLastUpdatedBy(product)} />
     case 'updated':
       return <>{dateOrDash(product.shopify_updated_at)}</>
     case 'synced':

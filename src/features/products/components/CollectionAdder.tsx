@@ -14,6 +14,10 @@ import { TAG_CHIP } from './edit/TagsSection.tsx'
 
 /** Room the dropdown wants below the box before it opens above it instead (px). */
 const LIST_ROOM = 340
+/** The list never gets taller than this, nor taller than the room on its side of the box (px). */
+const LIST_MAX = 320
+const LIST_MIN = 140
+const LIST_GAP = 12
 
 function collectionTypeLabel(type: string): string {
   return type.toLowerCase() === 'custom' ? 'Manual' : statusLabel(type)
@@ -91,6 +95,7 @@ export function CollectionAdder({
     width: number
     top?: number
     bottom?: number
+    maxHeight: number
     visible: boolean
   } | null>(null)
 
@@ -101,9 +106,11 @@ export function CollectionAdder({
       if (!rect) return
       const below = window.innerHeight - rect.bottom
       const upward = below < LIST_ROOM && rect.top > below
+      const room = (upward ? rect.top : below) - LIST_GAP - 4
       setPlace({
         left: rect.left,
         width: rect.width,
+        maxHeight: Math.max(LIST_MIN, Math.min(LIST_MAX, room)),
         visible:
           (rect.width === 0 && rect.height === 0) ||
           (rect.bottom > 0 && rect.top < window.innerHeight),
@@ -124,6 +131,12 @@ export function CollectionAdder({
       window.removeEventListener('resize', measure)
     }
   }, [panelOpen, input, shown.length])
+
+  // Keep the row picked with the arrow keys in view inside the scrolling list.
+  useEffect(() => {
+    if (active < 0) return
+    document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' })
+  }, [active, listId])
 
   function select(collection: { title: string; collection_type?: string | null }) {
     const name = collection.title.trim()
@@ -290,9 +303,15 @@ export function CollectionAdder({
               bottom: place.bottom,
               width: place.width,
             }}
-            className="border-border bg-bg fixed z-50 overflow-hidden rounded-xl border shadow-lg"
+            className="border-border bg-bg fixed z-50 flex flex-col overflow-hidden rounded-xl border shadow-lg"
           >
-            <ul id={listId} role="listbox" aria-label="Collections to add">
+            <ul
+              id={listId}
+              role="listbox"
+              aria-label="Collections to add"
+              style={{ maxHeight: place.maxHeight }}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            >
               {shown.map((collection, index) => (
                 <li
                   key={collection.id}
@@ -305,7 +324,7 @@ export function CollectionAdder({
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => select(collection)}
-                  className={`flex items-center gap-3 px-3.5 py-2 ${
+                  className={`border-border/60 flex items-center gap-3 border-b px-3.5 py-1.5 last:border-b-0 ${
                     isSmart(collection) || alreadyIn(collection)
                       ? 'cursor-not-allowed'
                       : 'cursor-pointer'
@@ -319,20 +338,23 @@ export function CollectionAdder({
                     <p className="truncate text-[0.88rem] font-semibold">
                       {collection.title}
                     </p>
-                    <p className="text-text-muted truncate font-mono text-[0.74rem]">
-                      {collection.handle}
+                    <p
+                      className="text-text-muted truncate text-[0.72rem]"
+                      title={
+                        alreadyIn(collection)
+                          ? 'The product is already in this collection'
+                          : isSmart(collection)
+                            ? SMART_NOTE
+                            : collection.handle
+                      }
+                    >
+                      <span className="font-mono">{collection.handle}</span>
+                      {alreadyIn(collection) ? (
+                        <> · The product is already in this collection</>
+                      ) : (
+                        isSmart(collection) && <> · {SMART_NOTE}</>
+                      )}
                     </p>
-                    {alreadyIn(collection) ? (
-                      <p className="text-text-muted truncate text-[0.72rem]">
-                        The product is already in this collection
-                      </p>
-                    ) : (
-                      isSmart(collection) && (
-                        <p className="text-text-muted truncate text-[0.72rem]">
-                          {SMART_NOTE}
-                        </p>
-                      )
-                    )}
                   </div>
                   {collection.collection_type && (
                     <Badge
@@ -361,7 +383,7 @@ export function CollectionAdder({
               </p>
             )}
             {shown.length > 0 && (total > COLLECTION_LIST_LIMIT || loading) && (
-              <p className="border-border text-text-muted border-t px-3.5 py-2 text-[0.76rem]">
+              <p className="border-border text-text-muted shrink-0 border-t px-3.5 py-2 text-[0.76rem]">
                 {loading
                   ? 'Searching…'
                   : `Showing ${COLLECTION_LIST_LIMIT} of ${total} — keep typing to narrow the list.`}

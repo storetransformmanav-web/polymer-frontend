@@ -15,6 +15,8 @@ export const PRODUCT_COLUMN_IDS = [
   'price',
   'created',
   'created_by',
+  'last_updated',
+  'last_updated_by',
   'sku',
   'category',
   'product_type',
@@ -57,6 +59,9 @@ export const PRODUCT_COLUMNS: Record<ProductColumnId, ProductColumnDef> =
     // The date and time it was created (12-hour, AM / PM), then who created it: two columns.
     column('created', 'Created date', 11, 'center', 'created_at'),
     column('created_by', 'Created by', 11),
+    // The latest change: when (12-hour, AM / PM) and who or which app made it.
+    column('last_updated', 'Last updated', 11, 'center'),
+    column('last_updated_by', 'Last updated by', 14),
     // Hidden to begin with (not in the defaults below); not sortable, the API has no SKU sort.
     column('sku', 'SKU', 11),
     column('category', 'Category', 12),
@@ -76,8 +81,8 @@ export const DEFAULT_VISIBLE_PRODUCT_COLUMNS: ProductColumnId[] = [
   'status',
   'inventory',
   'price',
-  'created',
-  'created_by',
+  'last_updated',
+  'last_updated_by',
 ]
 
 /** Width of the fixed columns, in rem: the tick box, Image, the least the Product name gets, Actions. */

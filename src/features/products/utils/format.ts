@@ -97,9 +97,10 @@ export function lockPagePath(handle: string | null | undefined): string | null {
  * When a list row was created: the answer's `created_at` when it is a date, else
  * `shopify_created_at`; null when neither is.
  */
-export function productCreatedAt(
-  product: Pick<ProductListItem, 'created_at' | 'shopify_created_at'>,
-): string | null {
+export function productCreatedAt(product: {
+  created_at?: unknown
+  shopify_created_at?: string | null
+}): string | null {
   for (const value of [product.created_at, product.shopify_created_at]) {
     if (typeof value === 'string' && value.trim() && !Number.isNaN(Date.parse(value))) {
       return value
@@ -112,8 +113,26 @@ export function productCreatedAt(
  * Who created a list row, as the answer names them: `created_by` as text, or a user object's
  * `full_name`, `name`, first + last name or `email`; '' when it says nothing usable.
  */
-export function productCreatedBy(product: Pick<ProductListItem, 'created_by'>): string {
-  const value = product.created_by
+export function productCreatedBy(product: { created_by?: unknown }): string {
+  return personName(product.created_by)
+}
+
+/** When a list row was last updated: `last_updated_at` when it is a date; null otherwise. */
+export function productLastUpdatedAt(product: {
+  last_updated_at?: unknown
+}): string | null {
+  const value = product.last_updated_at
+  return typeof value === 'string' && value.trim() && !Number.isNaN(Date.parse(value))
+    ? value
+    : null
+}
+
+/** Who (or which app) last updated a list row — `last_updated_by` as the answer names it. */
+export function productLastUpdatedBy(product: { last_updated_by?: unknown }): string {
+  return personName(product.last_updated_by)
+}
+
+function personName(value: unknown): string {
   if (typeof value === 'string') return value.trim()
   if (!value || typeof value !== 'object' || Array.isArray(value)) return ''
   const user = value as Record<string, unknown>

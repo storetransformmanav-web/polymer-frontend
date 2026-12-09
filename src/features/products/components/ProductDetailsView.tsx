@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
+import { DetailsHeader, HeaderChip } from '../../../components/ui/DetailsHeader.tsx'
 import {
   AlertTriangleIcon,
-  ArrowLeftIcon,
+  CalendarIcon,
   CheckCircleIcon,
+  ClockIcon,
+  StoreIcon,
   TagIcon,
+  UsersIcon,
   XCircleIcon,
 } from '../../../components/ui/icons.tsx'
 import type { ProductDetail, ProductEditStatus } from '../../../lib/api/endpoints.ts'
@@ -32,6 +36,12 @@ import {
   VariantsPanel,
 } from './ProductDetailPanels.tsx'
 import { productStock } from '../utils/stock.ts'
+import {
+  productCreatedAt,
+  productCreatedBy,
+  productLastUpdatedAt,
+} from '../utils/format.ts'
+import { formatDateTimeAmPm } from '../../../lib/format.ts'
 import { ProductImage } from './ProductImage.tsx'
 import { LockAccessPanel } from './LockAccessPanel.tsx'
 import { ProductActivityPanel } from './ProductActivityPanel.tsx'
@@ -101,6 +111,12 @@ export function ProductDetailsView({
   const title = product?.title ?? preview?.title ?? 'Loading product…'
   const status = product?.status ?? preview?.status
   const vendor = product?.vendor ?? preview?.vendor
+  // When it was created and last changed (12-hour, AM / PM) and by whom — the full record's,
+  // else the list row's. Each shows only when the backend sent it.
+  const stamps = product ?? preview
+  const createdAt = stamps ? productCreatedAt(stamps) : null
+  const createdBy = stamps ? productCreatedBy(stamps) : ''
+  const updatedAt = stamps ? productLastUpdatedAt(stamps) : null
   const imageUrl =
     product?.images[0]?.url ?? product?.featured_image_url ?? preview?.image_url ?? null
 
@@ -173,124 +189,111 @@ export function ProductDetailsView({
         tab === 'activity' ? 'lg:flex lg:h-full lg:flex-col' : ''
       }`}
     >
-      <header className="flex flex-col gap-4 p-4 sm:p-6">
-        <div className="flex items-start gap-4">
-          <ProductImage src={imageUrl} alt="" productId={id} />
-          <div className="min-w-0 flex-1">
-            {/* Name, then stock and price right beside it (they wrap below on narrow screens). */}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <h1 className="text-lg leading-snug font-bold break-words sm:text-2xl">
-                {/* Double-click the loaded product's title to rename it (no pencil). */}
-                {product ? (
-                  <ProductTitleEdit product={product} onSaved={onSaved} />
-                ) : (
-                  title
-                )}
-              </h1>
-
-              <dl className="flex flex-col gap-y-2 lg:flex-row lg:flex-wrap lg:items-center">
-                <div className="border-border flex items-center gap-2 lg:border-l lg:pl-5">
-                  <dt className="sr-only">Total stock</dt>
-                  <dd className="flex items-center gap-2 whitespace-nowrap">
-                    {stock === null ? (
-                      <span className="text-text-muted">—</span>
-                    ) : stock <= 0 ? (
-                      <>
-                        <XCircleIcon
-                          width={20}
-                          height={20}
-                          className="text-danger shrink-0"
-                        />
-                        <span className="text-danger font-semibold">Out of stock</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircleIcon
-                          width={20}
-                          height={20}
-                          className="text-accent shrink-0"
-                        />
-                        <span className="font-semibold">
-                          {stock.toLocaleString('en-GB')}
-                        </span>
-                        <span className="text-text-muted text-[0.85rem]">in stock</span>
-                      </>
-                    )}
-                  </dd>
-                </div>
-
-                <div className="border-border flex flex-wrap items-center gap-x-2 lg:ml-5 lg:border-l lg:pl-5">
-                  <dt className="sr-only">Price</dt>
-                  <dd className="flex items-center gap-2 whitespace-nowrap">
-                    <TagIcon
-                      width={20}
-                      height={20}
-                      className="text-text-muted shrink-0"
-                    />
-                    <span className="text-lg font-bold tracking-tight">{price}</span>
-                  </dd>
-                  {compareAt?.min && (
-                    <dd className="text-text-muted text-[0.8rem] whitespace-nowrap">
-                      <span className="sr-only">Compare at </span>
-                      <span className="line-through">
-                        {formatRange(compareAt.min, compareAt.max, currency)}
-                      </span>
-                    </dd>
-                  )}
-                </div>
-              </dl>
-            </div>
-
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.85rem]">
-              {status &&
-                (product ? (
-                  <ProductStatusSelect
-                    title={product.title}
-                    value={statusChange.pending[id] ?? status}
-                    saving={id in statusChange.pending}
-                    error={statusChange.errors[id]}
-                    onChange={(next) => {
-                      if (next !== status.toUpperCase()) setAskedStatus(next)
-                    }}
+      <DetailsHeader
+        visual={<ProductImage src={imageUrl} alt="" productId={id} />}
+        title={
+          /* Double-click the loaded product's title to rename it (no pencil). */
+          product ? <ProductTitleEdit product={product} onSaved={onSaved} /> : title
+        }
+        status={
+          <>
+            {status &&
+              (product ? (
+                <ProductStatusSelect
+                  title={product.title}
+                  value={statusChange.pending[id] ?? status}
+                  saving={id in statusChange.pending}
+                  error={statusChange.errors[id]}
+                  onChange={(next) => {
+                    if (next !== status.toUpperCase()) setAskedStatus(next)
+                  }}
+                />
+              ) : (
+                <Badge tone={statusTone(status)}>
+                  <span
+                    aria-hidden="true"
+                    className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current"
                   />
-                ) : (
-                  <Badge tone={statusTone(status)}>
-                    <span
-                      aria-hidden="true"
-                      className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current"
-                    />
-                    {statusLabel(status)}
-                  </Badge>
-                ))}
-              {vendor && (
-                <span>
-                  <span className="text-text-muted">Vendor </span>
-                  <span className="font-semibold">{vendor}</span>
+                  {statusLabel(status)}
+                </Badge>
+              ))}
+            {details.isRefreshing && (
+              <span className="text-text-muted text-[0.72rem]" role="status">
+                Updating…
+              </span>
+            )}
+            {savedStatus !== null && (
+              <ProductSyncStatus id={id} shop={shop} initialStatus={savedStatus} />
+            )}
+          </>
+        }
+        chips={
+          <>
+            <HeaderChip
+              icon={
+                status && stock !== null && stock <= 0 ? XCircleIcon : CheckCircleIcon
+              }
+              label="Total stock"
+            >
+              {stock === null ? (
+                <span className="text-text-muted">—</span>
+              ) : stock <= 0 ? (
+                <span className="text-danger font-semibold">Out of stock</span>
+              ) : (
+                <>
+                  <span className="font-semibold">{stock.toLocaleString('en-GB')}</span>{' '}
+                  <span className="text-text-muted">in stock</span>
+                </>
+              )}
+            </HeaderChip>
+            <HeaderChip icon={TagIcon} label="Price">
+              <span className="font-semibold">{price}</span>
+              {compareAt?.min && (
+                <span className="text-text-muted ml-2 text-[0.78rem] whitespace-nowrap">
+                  <span className="sr-only">Compare at </span>
+                  <span className="line-through">
+                    {formatRange(compareAt.min, compareAt.max, currency)}
+                  </span>
                 </span>
               )}
-              {details.isRefreshing && (
-                <span className="text-text-muted text-[0.75rem]" role="status">
-                  Updating…
-                </span>
-              )}
-              {savedStatus !== null && (
-                <ProductSyncStatus id={id} shop={shop} initialStatus={savedStatus} />
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={backLabel}
-            className="border-border bg-bg text-text hover:border-accent flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[0.82rem] font-semibold transition-colors"
-          >
-            <ArrowLeftIcon width={16} height={16} />
-            <span className="hidden sm:inline" aria-hidden="true">
-              {backLabel}
-            </span>
-          </button>
-        </div>
-      </header>
+            </HeaderChip>
+            {vendor && (
+              <HeaderChip icon={StoreIcon} label="Vendor">
+                <span aria-hidden="true" className="text-text-muted">
+                  Vendor:
+                </span>{' '}
+                {vendor}
+              </HeaderChip>
+            )}
+            {createdAt && (
+              <HeaderChip icon={CalendarIcon} label="Created at">
+                <span aria-hidden="true" className="text-text-muted">
+                  Created at:
+                </span>{' '}
+                {formatDateTimeAmPm(createdAt)}
+              </HeaderChip>
+            )}
+            {createdBy && (
+              <HeaderChip icon={UsersIcon} label="Created by">
+                <span aria-hidden="true" className="text-text-muted">
+                  Created by:
+                </span>{' '}
+                {createdBy}
+              </HeaderChip>
+            )}
+            {updatedAt && (
+              <HeaderChip icon={ClockIcon} label="Last updated at">
+                <span aria-hidden="true" className="text-text-muted">
+                  Last updated at:
+                </span>{' '}
+                {formatDateTimeAmPm(updatedAt)}
+              </HeaderChip>
+            )}
+          </>
+        }
+        onBack={onBack}
+        backLabel={backLabel}
+      />
 
       {!editingVariants && (
         <div

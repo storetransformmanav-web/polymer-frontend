@@ -281,7 +281,8 @@ describe('OrdersPage', () => {
     )
     // #1 is a guest checkout (no customer in the CRM): nothing to open.
     const guest = within(screen.getByText('17001').closest('tr')!)
-    expect(guest.queryByRole('link')).toBeNull()
+    // (The row's Open in Shopify link is not a customer link.)
+    expect(guest.queryByRole('link', { name: /^Customer/ })).toBeNull()
   })
 
   it('shows the customer object’s name and email, and dashes for a guest checkout — not the order’s own email', async () => {

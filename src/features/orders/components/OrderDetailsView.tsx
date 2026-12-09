@@ -112,8 +112,13 @@ export function OrderDetailsView({
   const linkedState = useLinkedState()
   const customerName = known ? orderCustomer(known)?.name : null
   const customerLink = known ? customerPath(known) : null
-  const company =
+  const rawCompany =
     order?.shipping_address?.company?.trim() || order?.billing_address?.company?.trim()
+  // A company that is just the customer's name again is not shown a second time.
+  const company =
+    rawCompany && rawCompany.toLowerCase() !== (customerName ?? '').trim().toLowerCase()
+      ? rawCompany
+      : undefined
 
   // The summary's figures: the quantities on the order's lines (the list row's count until the
   // lines arrive), the number of fulfillments, and what shipping cost.
@@ -236,6 +241,9 @@ export function OrderDetailsView({
               )}
               {(customerName || company) && (
                 <HeaderChip icon={UsersIcon} label="Customer">
+                  <span aria-hidden="true" className="text-text-muted">
+                    Customer:
+                  </span>{' '}
                   {customerName &&
                     (customerLink ? (
                       <Link
@@ -269,6 +277,9 @@ export function OrderDetailsView({
               {shopifyId && (
                 <HeaderChip icon={BarcodeIcon} label="Shopify ID">
                   <span className="flex items-center gap-1.5">
+                    <span aria-hidden="true" className="text-text-muted">
+                      Shopify ID:
+                    </span>
                     {shopifyId}
                     <CopyButton value={shopifyId} label="Copy Shopify ID" />
                     {shopifyAdminUrl && (

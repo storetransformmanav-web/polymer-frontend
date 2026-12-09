@@ -1415,6 +1415,10 @@ const productListItemSchema = z.object({
   // (`full_name` / `name` / `email`) — see `productCreatedBy`. A dash until the backend sends them.
   created_at: z.unknown().optional(),
   created_by: z.unknown().optional(),
+  // The "Last updated" / "Last updated by" columns: `last_updated_at` (an ISO date-time) and
+  // `last_updated_by` (text such as "Packaging By Polymer: WebDataLink (app)"), read leniently.
+  last_updated_at: z.unknown().optional(),
+  last_updated_by: z.unknown().optional(),
 })
 
 // How many variants-by-stock: in stock, low (at or under the threshold) and out of stock.
@@ -2434,6 +2438,13 @@ const productDetailSchema = z.object({
   shopify_created_at: z.string().nullish(),
   shopify_updated_at: z.string().nullish(),
   synced_at: z.string(),
+  // The header's "Created" / "Created by" / "Last updated" / "Last updated by", read leniently
+  // like the list's (see `productCreatedAt`, `productLastUpdatedAt`); a header shows nothing for
+  // one the backend doesn't send.
+  created_at: z.unknown().optional(),
+  created_by: z.unknown().optional(),
+  last_updated_at: z.unknown().optional(),
+  last_updated_by: z.unknown().optional(),
   options: z
     .array(
       z.object({ name: z.string(), position: z.number(), values: z.array(z.string()) }),
