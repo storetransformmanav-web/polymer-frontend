@@ -59,7 +59,8 @@ export function buildUserEmployeeBody(
     UserItem,
     'first_name' | 'last_name' | 'email' | 'role' | 'phone' | 'is_active' | 'shop_keys'
   >,
-  employee: UserCreateEmployee,
+  // `security_pin` is refused by the update calls (422): a PIN is changed from its own window.
+  employee: Omit<UserCreateEmployee, 'security_pin'>,
 ): UserUpdateBody {
   return { ...buildUserUpdateBody(user, {}), employee }
 }

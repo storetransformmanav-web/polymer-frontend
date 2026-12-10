@@ -267,7 +267,7 @@ export function UserSecurityAccessPanel({
             </h4>
             <dl className="m-0">
               <Row label="PIN">
-                <UserPinCell user={user} onAsk={onAsk} />
+                <UserPinCell user={user} />
               </Row>
               <Row label="Last set">{dateTimeOrNull(pin?.set_at) ?? '—'}</Row>
               <Row label="Set by">{pin?.set_by ?? '—'}</Row>

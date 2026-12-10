@@ -318,6 +318,15 @@ export interface LeaveTypeBody {
   color?: string
 }
 
+/** The body of `PUT /hr/settings/leave-types/{code}`: only what changed (the code is in the path). */
+export interface LeaveTypeUpdateBody {
+  name?: string
+  paid?: boolean
+  days_per_year?: number
+  color?: string
+  active?: boolean
+}
+
 function readTypeSetting(raw: unknown): LeaveTypeSetting | null {
   if (!isRaw(raw)) return null
   const code = text(raw.code ?? raw.leave_type ?? raw.id)

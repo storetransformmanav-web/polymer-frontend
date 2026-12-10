@@ -1,18 +1,9 @@
 import { useState } from 'react'
 import { ChoiceEdit } from '../../../components/ui/ChoiceEdit.tsx'
-import { RevealedPin, SecurityPinDialog, type ViewedPin } from '../../profile/index.ts'
-import { useAuth } from '../../../hooks/useAuth.ts'
-import { useCanManagePin } from '../../../hooks/useAccess.ts'
-import { PinFields } from '../../../components/ui/PinFields.tsx'
-import { IconAction } from '../../../components/ui/IconAction.tsx'
+import { RevealedPin, type ViewedPin } from '../../profile/index.ts'
+import { UserPinDialog } from './UserPinDialog.tsx'
 import { DoubleClickEdit } from '../../../components/ui/DoubleClickEdit.tsx'
-import {
-  CheckIcon,
-  EyeIcon,
-  EyeOffIcon,
-  PencilIcon,
-  XIcon,
-} from '../../../components/ui/icons.tsx'
+import { EyeIcon, EyeOffIcon, PencilIcon } from '../../../components/ui/icons.tsx'
 import type { UserCreateEmployee, UserDetail } from '../../../lib/api/endpoints.ts'
 import { formatDate } from '../../../lib/format.ts'
 import { useManagerOptions } from '../hooks/useManagerOptions.ts'
@@ -24,7 +15,6 @@ import {
   UK_PLACEHOLDERS,
   filterUkInput,
   normalizeUkField,
-  validateSecurityPin,
   validateUkField,
 } from '../../../lib/ukValidation.ts'
 import type { AskUserUpdate } from './UserEditCells.tsx'
@@ -152,151 +142,98 @@ export function UserManagerCell({
 const PIN_BUTTON =
   'text-text-muted hover:text-accent inline-flex shrink-0 cursor-pointer border-none bg-transparent p-0.5 opacity-70 transition-colors hover:opacity-100'
 
-/** A PIN is always four digits. */
-const PIN_LENGTH = 4
-
 /**
- * The security PIN, laid out like My profile's: the current PIN is never shown (`****` when one
- * is set) and its small pencil turns the line into four boxes for a new one. ✓ (or Enter) asks
- * "Are you sure?" and shows dots; ✕ (or Escape) sends nothing. The backend checks the PIN and
- * says why if it refuses it.
+ * The security PIN of another person. It is never shown (`******` when one is set). What may be done
+ * is the backend's `employee.security_pin.access`: **null or missing hides the eye and Change PIN**;
+ * `can_view` shows the eye and `can_change` the pencil, and each opens `UserPinDialog`, which asks
+ * for a reason (and, for HR, the emailed code) before the backend answers the PIN or sets the new one.
+ * A viewed PIN is shown for the backend's `show_seconds` and then hidden; it is never stored.
  */
-export function UserPinCell({ user, onAsk }: { user: UserDetail; onAsk: AskUserUpdate }) {
-  const canManage = useCanManagePin()
-  const [editing, setEditing] = useState(false)
-  const [viewing, setViewing] = useState(false)
+export function UserPinCell({ user }: { user: UserDetail }) {
+  const pin = user.employee?.security_pin
+  const access = pin?.access
+  const [dialog, setDialog] = useState<'view' | 'change' | null>(null)
   const [viewed, setViewed] = useState<ViewedPin | null>(null)
-  const [draft, setDraft] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const isSet = user.employee?.security_pin?.is_set
-  const signedInEmail = useAuth().user?.email ?? ''
-
-  function close() {
-    setDraft('')
-    setError(null)
-    setEditing(false)
-  }
-
-  function commit() {
-    const problem = validateSecurityPin(draft)
-    if (problem) {
-      setError(problem)
-      return
-    }
-    const next = draft.trim()
-    close()
-    onAsk({
-      change: { label: 'Security PIN', from: isSet ? 'Set' : 'Not set', to: '••••' },
-      body: buildUserEmployeeBody(user, { security_pin: next }),
-    })
-  }
-
-  if (!editing) {
-    return (
-      <span className="flex min-w-0 items-center gap-1.5">
-        {viewed ? (
-          <RevealedPin viewed={viewed} onExpire={() => setViewed(null)} />
-        ) : isSet == null ? (
-          <span className="text-text-muted font-normal">—</span>
-        ) : isSet ? (
-          <span className="tracking-widest">******</span>
-        ) : (
-          'Not set'
-        )}
-        {canManage && viewed && (
-          <button
-            type="button"
-            aria-label="Hide security PIN"
-            title="Hide PIN"
-            onClick={() => setViewed(null)}
-            className={PIN_BUTTON}
-          >
-            <EyeOffIcon width={13} height={13} />
-          </button>
-        )}
-        {canManage && !viewed && isSet !== false && (
-          <button
-            type="button"
-            aria-label="View security PIN"
-            title="View PIN"
-            onClick={() => setViewing(true)}
-            className={PIN_BUTTON}
-          >
-            <EyeIcon width={13} height={13} />
-          </button>
-        )}
-        {canManage && (
-          <button
-            type="button"
-            aria-label="Edit security PIN"
-            title="Change PIN"
-            onClick={() => {
-              setViewed(null)
-              setEditing(true)
-            }}
-            className={PIN_BUTTON}
-          >
-            <PencilIcon width={13} height={13} />
-          </button>
-        )}
-        {viewing && (
-          <SecurityPinDialog
-            action="view"
-            userId={user.id}
-            email={signedInEmail}
-            onClose={() => setViewing(false)}
-            onViewed={(result) => {
-              setViewing(false)
-              setViewed(result)
-            }}
-            onChanged={() => setViewing(false)}
-          />
-        )}
-      </span>
-    )
-  }
+  const [notice, setNotice] = useState<string | null>(null)
+  const isSet = pin?.is_set
+  const name = `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || user.email
 
   return (
-    <span
-      className="flex min-w-0 flex-col gap-2"
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          commit()
-        } else if (event.key === 'Escape') {
-          event.preventDefault()
-          event.stopPropagation()
-          close()
-        }
-      }}
-    >
-      <PinFields
-        id="user-security-pin"
-        length={PIN_LENGTH}
-        fixedLength
-        pin={draft}
-        onPinChange={(value) => {
-          setDraft(value.replace(/\D/g, '').slice(0, PIN_LENGTH))
-          setError(null)
-        }}
-        onLengthChange={() => {}}
-        error={error ?? undefined}
-      />
-      <span className="flex items-center gap-1.5">
-        <IconAction
-          label="Save"
-          accessibleLabel="Save new security PIN"
-          icon={CheckIcon}
-          tone="primary"
-          onClick={commit}
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {viewed ? (
+        <RevealedPin viewed={viewed} onExpire={() => setViewed(null)} />
+      ) : isSet == null ? (
+        <span className="text-text-muted font-normal">—</span>
+      ) : isSet ? (
+        <span className="tracking-widest">******</span>
+      ) : (
+        'Not set'
+      )}
+      {viewed && (
+        <button
+          type="button"
+          aria-label="Hide security PIN"
+          title="Hide PIN"
+          onClick={() => setViewed(null)}
+          className={PIN_BUTTON}
+        >
+          <EyeOffIcon width={13} height={13} />
+        </button>
+      )}
+      {access?.can_view && !viewed && isSet !== false && (
+        <button
+          type="button"
+          aria-label="View security PIN"
+          title="View PIN"
+          onClick={() => {
+            setNotice(null)
+            setDialog('view')
+          }}
+          className={PIN_BUTTON}
+        >
+          <EyeIcon width={13} height={13} />
+        </button>
+      )}
+      {access?.can_change && (
+        <button
+          type="button"
+          aria-label="Change security PIN"
+          title="Change PIN"
+          onClick={() => {
+            setViewed(null)
+            setNotice(null)
+            setDialog('change')
+          }}
+          className={PIN_BUTTON}
+        >
+          <PencilIcon width={13} height={13} />
+        </button>
+      )}
+      {notice && (
+        <span role="status" className="text-accent text-[0.78rem] font-normal">
+          {notice}
+        </span>
+      )}
+      {dialog && access && (
+        <UserPinDialog
+          action={dialog}
+          userId={user.id}
+          userName={name}
+          access={{
+            codeRequired: access.code_required === true,
+            reasonRequired: access.reason_required === true,
+          }}
+          onClose={() => setDialog(null)}
+          onViewed={(result) => {
+            setDialog(null)
+            setViewed(result)
+          }}
+          onChanged={(message) => {
+            setDialog(null)
+            setNotice(message || 'PIN changed.')
+          }}
         />
-        <IconAction
-          label="Discard"
-          accessibleLabel="Discard new security PIN"
-          icon={XIcon}
-          onClick={close}
-        />
-      </span>
+      )}
     </span>
   )
 }

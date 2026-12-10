@@ -41,3 +41,35 @@ export function appliedText(value: string, format: (iso: string) => string): str
 export function yearOptions(current = new Date().getFullYear()): string[] {
   return [current + 1, current, current - 1, current - 2].map(String)
 }
+
+/**
+ * A `YYYY-MM-DD` day as "Fri 11 Dec 2026". It is the calendar day itself, so it is formatted as UTC
+ * and never shifts with a time zone; anything that is not a day is shown as the backend sent it.
+ */
+export function dayText(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+  if (!match) return value || '—'
+  const date = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  )
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date)
+}
+
+/** The last day of a request; a one-day request ends on its start day. */
+export const endDayText = (item: LeaveItem): string =>
+  dayText(item.endDate || item.startDate)
+
+/** "Whole day", "Morning" or "Afternoon" from the backend's `half_day` (`am` / `pm`). */
+export function partOfDayText(item: LeaveItem): string {
+  const half = item.halfDay.trim().toLowerCase()
+  if (half === 'am') return 'Morning'
+  if (half === 'pm') return 'Afternoon'
+  return 'Whole day'
+}

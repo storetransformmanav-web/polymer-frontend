@@ -106,10 +106,15 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
     ? (cell.worked ?? formatMinutes(cell.worked_minutes))
     : kind === WEEK_OFF
       ? weekOffLabel(cell)
-      : humanize(kind === 'live' ? 'working' : kind)
-  const under = cell.check_in_time
-    ? `${cell.is_late ? 'Late' : 'In'} ${formatClock(null, cell.check_in_time, true)}`
-    : null
+      : kind === 'on_break'
+        ? 'On break'
+        : humanize(kind === 'live' ? 'working' : kind)
+  const under =
+    kind === 'on_break' && hasHours
+      ? 'On break'
+      : cell.check_in_time
+        ? `${cell.is_late ? 'Late' : 'In'} ${formatClock(null, cell.check_in_time, true)}`
+        : null
   return (
     <span
       title={summary}
@@ -119,6 +124,12 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
         aria-hidden="true"
         className={`max-w-full truncate font-bold ${hasHours ? 'text-[0.78rem]' : 'text-[0.68rem]'}`}
       >
+        {kind === 'on_break' && (
+          <span
+            aria-hidden="true"
+            className="bg-warning mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full align-middle"
+          />
+        )}
         {value}
       </span>
       {under && (

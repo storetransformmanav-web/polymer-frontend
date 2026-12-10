@@ -1,16 +1,30 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   AlertTriangleIcon,
   CheckIcon,
+  EyeIcon,
   SearchIcon,
   XCircleIcon,
   XIcon,
 } from '../../../components/ui/icons.tsx'
+import {
+  ROW_ACTION,
+  ROW_ACTION_DANGER,
+  ROW_ACTION_ICON,
+  ROW_ACTIONS,
+} from '../../../components/ui/rowActions.ts'
 import type { LeaveItem } from '../../../lib/api/leave.ts'
 import { formatDate, formatDateTime, formatDateTimeAmPm } from '../../../lib/format.ts'
 
 import type { LeaveAction } from '../hooks/useLeaveWrites.ts'
-import { appliedText, daysText, datesText, leaveTypeName } from '../utils/format.ts'
+import {
+  appliedText,
+  dayText,
+  endDayText,
+  leaveTypeName,
+  partOfDayText,
+} from '../utils/format.ts'
+import { LeaveDetailsDialog } from './LeaveDetailsDialog.tsx'
 import { LeaveStatusBadge } from './LeaveStatusBadge.tsx'
 
 /** The time of day on the store's clock, 12-hour with AM / PM ("06:20 AM"). */
@@ -58,74 +72,73 @@ function TypeCell({ item }: { item: LeaveItem }) {
         />
       )}
       {leaveTypeName(item)}
-      {item.halfDay && (
-        <span className="text-text-muted text-[0.75rem] uppercase">{item.halfDay}</span>
-      )}
     </span>
   )
 }
 
-const TEXT_BUTTON =
-  'inline-flex h-6 cursor-pointer items-center justify-center gap-1 rounded-md border px-2 text-[0.64rem] font-semibold transition-colors'
-/** The status pill and the Cancel leave button share one size, so they line up in every row. */
-const SAME_SIZE = 'h-6 w-36 justify-center'
-/** Approve and Reject are the same size as each other. */
-const PAIR_SIZE = 'w-[4.5rem]'
+/** The status pill: one size, so the column lines up. */
+const PILL_SIZE = 'h-6 w-36 justify-center'
 
 /**
- * The Action cell — it replaces a separate Status column. HR / administrators (`decideOnly`) get
- * **Approve** and **Reject** buttons while the backend allows a decision (`can_decide`); once decided
- * (or when they may not decide) the cell shows the result as a pill. An employee sees the status as a
- * pill ("Waiting for approval", "Approved", "Rejected") and, while the backend allows it
- * (`can_cancel`), a **Cancel leave** button beside it.
+ * The Action cell: **View** (opens the details window) always, then — only when the backend allows
+ * it — **Cancel** for an employee's own request, or **Approve** and **Reject** for HR / administrators
+ * (`decideOnly`). Every change still asks first.
  */
 function ActionCell({
   item,
   decideOnly,
+  onView,
   onAction,
 }: {
   item: LeaveItem
   decideOnly: boolean
+  onView: (item: LeaveItem) => void
   onAction: (item: LeaveItem, action: LeaveAction) => void
 }) {
   const who = item.employeeName || 'employee'
-  if (decideOnly && item.canDecide) {
-    return (
-      <span className="inline-flex items-center gap-2">
-        <button
-          type="button"
-          aria-label={`Approve leave of ${who}`}
-          onClick={() => onAction(item, 'approve')}
-          className={`${TEXT_BUTTON} ${PAIR_SIZE} border-accent bg-accent-tint text-accent hover:bg-accent hover:text-accent-contrast`}
-        >
-          <CheckIcon width={11} height={11} />
-          Approve
-        </button>
-        <button
-          type="button"
-          aria-label={`Reject leave of ${who}`}
-          onClick={() => onAction(item, 'reject')}
-          className={`${TEXT_BUTTON} ${PAIR_SIZE} border-danger text-danger hover:bg-danger-bg`}
-        >
-          <XIcon width={11} height={11} />
-          Reject
-        </button>
-      </span>
-    )
-  }
   const canCancel = item.canCancel && !decideOnly
   return (
-    <span className="inline-flex items-center gap-2">
-      <LeaveStatusBadge item={item} className={SAME_SIZE} />
+    <span className={ROW_ACTIONS}>
+      <button
+        type="button"
+        aria-label={`View leave of ${who}`}
+        title="View"
+        onClick={() => onView(item)}
+        className={ROW_ACTION}
+      >
+        <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+      </button>
+      {decideOnly && item.canDecide && (
+        <>
+          <button
+            type="button"
+            aria-label={`Approve leave of ${who}`}
+            title="Approve"
+            onClick={() => onAction(item, 'approve')}
+            className={ROW_ACTION}
+          >
+            <CheckIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+          </button>
+          <button
+            type="button"
+            aria-label={`Reject leave of ${who}`}
+            title="Reject"
+            onClick={() => onAction(item, 'reject')}
+            className={ROW_ACTION_DANGER}
+          >
+            <XIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+          </button>
+        </>
+      )}
       {canCancel && (
         <button
           type="button"
-          aria-label={`Cancel leave ${datesText(item)}`}
+          aria-label={`Cancel leave of ${who}`}
+          title="Cancel leave"
           onClick={() => onAction(item, 'cancel')}
-          className={`${TEXT_BUTTON} ${SAME_SIZE} border-danger text-danger hover:bg-danger-bg`}
+          className={ROW_ACTION_DANGER}
         >
-          <XCircleIcon width={11} height={11} />
-          Cancel leave
+          <XCircleIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
         </button>
       )}
     </span>
@@ -149,7 +162,8 @@ export function LeaveList({
   onClearFilters,
 }: LeaveListProps) {
   const requests = mode === 'requests'
-  const columns = requests ? 7 : 6
+  const columns = requests ? 8 : 7
+  const [viewing, setViewing] = useState<LeaveItem | null>(null)
 
   if (error) {
     return (
@@ -190,103 +204,108 @@ export function LeaveList({
   }
 
   return (
-    <div
-      aria-busy={isPending || isStale}
-      className="relative max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
-    >
-      <table
-        className={`w-full ${requests ? 'min-w-[1040px]' : 'min-w-[900px]'} border-collapse text-[0.85rem] transition-opacity duration-150 ${
-          isStale ? 'opacity-60' : ''
-        }`}
+    <>
+      <div
+        aria-busy={isPending || isStale}
+        className="relative max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
       >
-        <thead>
-          <tr>
-            {requests && <th className={`${TH_BASE} text-left`}>Employee</th>}
-            <th className={requests ? TH : `${TH_BASE} text-left`}>Leave Type</th>
-            <th className={TH}>Dates</th>
-            <th className={TH}>Days</th>
-            <th className={`${TH_BASE} text-left`}>Reason</th>
-            <th className={TH}>Applied At</th>
-            <th className={TH}>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {isPending && (
-            <tr className="sr-only">
-              <td role="status">Loading leave…</td>
+        <table
+          className={`w-full ${requests ? 'min-w-[1180px]' : 'min-w-[1000px]'} border-collapse text-[0.85rem] transition-opacity duration-150 ${
+            isStale ? 'opacity-60' : ''
+          }`}
+        >
+          <thead>
+            <tr>
+              {requests && <th className={`${TH_BASE} text-left`}>Employee</th>}
+              <th className={requests ? TH : `${TH_BASE} text-left`}>Leave Type</th>
+              <th className={TH}>Start Date</th>
+              <th className={TH}>End Date</th>
+              <th className={TH}>Part of the Day</th>
+              <th className={TH}>Applied At</th>
+              <th className={TH}>Status</th>
+              <th className={TH}>Action</th>
             </tr>
-          )}
-          {isPending
-            ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
-                <tr key={row} aria-hidden="true" className="border-border border-b">
-                  {Array.from({ length: columns }, (_, cell) => (
-                    <td key={cell} className={TD}>
-                      <div className="bg-border/70 mx-auto h-4 w-full max-w-24 animate-pulse rounded" />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            : items.map((item) => (
-                <tr
-                  key={item.id}
-                  className="border-border even:bg-surface hover:bg-accent-tint/60 border-b transition-colors"
-                >
-                  {requests && (
-                    <td className={`${TD_BASE} text-left`}>
-                      <span className="flex flex-col">
-                        <span
-                          className="max-w-52 truncate font-semibold"
-                          title={item.employeeName}
-                        >
-                          {item.employeeName || '—'}
+          </thead>
+          <tbody>
+            {isPending && (
+              <tr className="sr-only">
+                <td role="status">Loading leave…</td>
+              </tr>
+            )}
+            {isPending
+              ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
+                  <tr key={row} aria-hidden="true" className="border-border border-b">
+                    {Array.from({ length: columns }, (_, cell) => (
+                      <td key={cell} className={TD}>
+                        <div className="bg-border/70 mx-auto h-4 w-full max-w-24 animate-pulse rounded" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : items.map((item) => (
+                  <tr
+                    key={item.id}
+                    className="border-border even:bg-surface hover:bg-accent-tint/60 border-b transition-colors"
+                  >
+                    {requests && (
+                      <td className={`${TD_BASE} text-left`}>
+                        <span className="flex flex-col">
+                          <span
+                            className="max-w-52 truncate font-semibold"
+                            title={item.employeeName}
+                          >
+                            {item.employeeName || '—'}
+                          </span>
+                          {item.employeeCode && (
+                            <span className="text-text-muted text-[0.78rem]">
+                              {item.employeeCode}
+                            </span>
+                          )}
                         </span>
-                        {item.employeeCode && (
-                          <span className="text-text-muted text-[0.78rem]">
-                            {item.employeeCode}
+                      </td>
+                    )}
+                    <td className={requests ? TD : `${TD_BASE} text-left`}>
+                      <TypeCell item={item} />
+                    </td>
+                    <td className={TD}>{dayText(item.startDate)}</td>
+                    <td className={TD}>{endDayText(item)}</td>
+                    <td className={TD}>{partOfDayText(item)}</td>
+                    <td
+                      className={TD}
+                      title={appliedText(item.createdAt, formatDateTime)}
+                    >
+                      {appliedText(item.createdAt, formatDate)}
+                      {item.createdAt.includes('T') &&
+                        appliedText(item.createdAt, formatDate) !== '—' && (
+                          <span className="text-text-muted block text-[0.75rem]">
+                            {appliedText(item.createdAt, formatTime)}
                           </span>
                         )}
-                      </span>
                     </td>
-                  )}
-                  <td className={requests ? TD : `${TD_BASE} text-left`}>
-                    <TypeCell item={item} />
-                  </td>
-                  <td className={TD}>{datesText(item)}</td>
-                  <td className={`${TD} tabular-nums`}>{daysText(item.days)}</td>
-                  <td className={`${TD_BASE} text-left`}>
-                    <span
-                      className="block max-w-64 truncate"
-                      title={[
-                        item.reason,
-                        item.decisionNote && `Note: ${item.decisionNote}`,
-                      ]
-                        .filter(Boolean)
-                        .join('\n')}
-                    >
-                      {item.reason || <span className="text-text-muted">—</span>}
-                    </span>
-                    {item.decisionNote && (
-                      <span className="text-text-muted block max-w-64 truncate text-[0.75rem]">
-                        Note: {item.decisionNote}
-                      </span>
-                    )}
-                  </td>
-                  <td className={TD} title={appliedText(item.createdAt, formatDateTime)}>
-                    {appliedText(item.createdAt, formatDate)}
-                    {item.createdAt.includes('T') &&
-                      appliedText(item.createdAt, formatDate) !== '—' && (
-                        <span className="text-text-muted block text-[0.75rem]">
-                          {appliedText(item.createdAt, formatTime)}
-                        </span>
-                      )}
-                  </td>
-                  <td className={TD}>
-                    <ActionCell item={item} decideOnly={requests} onAction={onAction} />
-                  </td>
-                </tr>
-              ))}
-        </tbody>
-      </table>
-    </div>
+                    <td className={TD}>
+                      <LeaveStatusBadge item={item} className={PILL_SIZE} />
+                    </td>
+                    <td className={TD}>
+                      <ActionCell
+                        item={item}
+                        decideOnly={requests}
+                        onView={setViewing}
+                        onAction={onAction}
+                      />
+                    </td>
+                  </tr>
+                ))}
+          </tbody>
+        </table>
+      </div>
+      {viewing && (
+        <LeaveDetailsDialog
+          item={viewing}
+          decideOnly={requests}
+          onClose={() => setViewing(null)}
+          onAction={onAction}
+        />
+      )}
+    </>
   )
 }

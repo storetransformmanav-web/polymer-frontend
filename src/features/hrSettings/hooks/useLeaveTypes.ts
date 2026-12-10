@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api } from '../../../lib/api/endpoints.ts'
-import type { LeaveTypeBody } from '../../../lib/api/leave.ts'
+import type { LeaveTypeBody, LeaveTypeUpdateBody } from '../../../lib/api/leave.ts'
 
-const KEY = ['hr-settings', 'leave-types']
+// Not under ['hr-settings']: the settings saves patch every query under that key as a settings object.
+const KEY = ['hr-leave-types']
 
 /** The leave types and allowances (`GET /hr/leave/me`), asked when the Settings page opens. */
 export function useLeaveTypes() {
@@ -18,6 +19,20 @@ export function useLeaveTypes() {
     error: query.isError ? toUserMessage(query.error) : null,
     retry: () => void query.refetch(),
   }
+}
+
+/** Edits a leave type (`PUT /hr/settings/leave-types/{code}`). Never retried; refreshes the lists after. */
+export function useUpdateLeaveType() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ code, body }: { code: string; body: LeaveTypeUpdateBody }) =>
+      api.hr.updateLeaveType(code, body),
+    retry: false,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: KEY })
+      void client.invalidateQueries({ queryKey: ['leave'] })
+    },
+  })
 }
 
 /**

@@ -25,6 +25,7 @@ import {
   type LeaveListParams,
   type LeavePreview,
   type LeaveTypeBody,
+  type LeaveTypeUpdateBody,
   type LeaveTypeSetting,
   type MyLeave,
 } from './leave.ts'
@@ -174,6 +175,8 @@ export const ENDPOINTS = {
     leaveMe: '/hr/leave/me',
     /** `POST` (or `PUT`) adds a leave type in HRMS settings; it answers 405 to a `GET`. */
     leaveTypes: '/hr/settings/leave-types',
+    /** `PUT` — edits one leave type; only the fields sent change, the code never does. */
+    leaveType: (code: string) => `/hr/settings/leave-types/${encodeURIComponent(code)}`,
     /** `POST` — counts the days of a request before it is sent. */
     leavePreview: '/hr/leave/preview',
     /** `POST` — `action` is `approve`, `reject` or `cancel` (body `{ note? }`). */
@@ -607,6 +610,20 @@ const userEmployeeSchema = z.object({
       set_by: profileText,
       failed_attempts: z.number().nullish().catch(undefined),
       locked_until: profileText,
+      /**
+       * What the signed-in person may do with this PIN (`GET /users/{id}`, `GET /hr/employees/{ref}`):
+       * `null` or missing hides the eye and Change PIN; `code_required` asks for the emailed code too
+       * (HR); `reason_required` asks for a reason (5–300 characters). All of it is the backend's.
+       */
+      access: z
+        .object({
+          can_view: z.boolean().nullish().catch(undefined),
+          can_change: z.boolean().nullish().catch(undefined),
+          reason_required: z.boolean().nullish().catch(undefined),
+          code_required: z.boolean().nullish().catch(undefined),
+        })
+        .nullish()
+        .catch(undefined),
     })
     .nullish()
     .catch(undefined),
@@ -704,9 +721,14 @@ export interface PinRequestBody {
  */
 export interface PinVerifyBody {
   action: PinAction | 'check'
-  code: string
+  /** The emailed code; left out when the backend says none is needed (administrators). */
+  code?: string
   user_id: string
   new_pin?: string
+  /** `change` for another person's PIN: the same PIN again. */
+  confirm_pin?: string
+  /** Why the PIN is viewed or changed (5–300 characters) when the backend asks for one. */
+  reason?: string
 }
 
 const optionalNumber = z.number().nullish().catch(undefined)
@@ -896,6 +918,7 @@ export interface UserCreateEmployee {
   /** `HH:mm`; `null` takes the time away. */
   shift_start?: string | null
   late_grace_minutes?: number
+  /** Only for a new user (`POST /users`): the update calls refuse it (422) — use the PIN window. */
   security_pin?: string
   unlock_security_pin?: boolean
 }
@@ -1125,6 +1148,9 @@ const monthCellSchema = z.object({
   status_label: z.string().nullish(),
   /** How the backend wants the cell coloured: off, absent, short, incomplete, live, none… */
   tone: z.string().nullish(),
+  /** The member's live state today (`on_break`, `working`…), when the backend sends one. */
+  state: z.string().nullish(),
+  state_label: z.string().nullish(),
   worked_minutes: z.number().nullish(),
   worked: z.string().nullish(),
   expected_minutes: z.number().nullish(),
@@ -5959,6 +5985,18 @@ export const api = {
         const data = await apiClient.put<unknown>(ENDPOINTS.hr.leaveTypes, body)
         return readLeaveTypeWrite(data)
       }
+    },
+
+    /**
+     * Edits a leave type (`PUT /hr/settings/leave-types/{code}`): only the fields in `body` change.
+     * Never retried. The answer is `{ message, leave_type }`.
+     */
+    async updateLeaveType(
+      code: string,
+      body: LeaveTypeUpdateBody,
+    ): Promise<{ leaveType: LeaveTypeSetting | null; message: string }> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.hr.leaveType(code), body)
+      return readLeaveTypeWrite(data)
     },
 
     /** The signed-in person's balances and requests (`GET /hr/leave/me`). */

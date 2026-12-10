@@ -1,8 +1,15 @@
 import { useState } from 'react'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { CalendarCheckIcon, PlusIcon } from '../../../components/ui/icons.tsx'
+import { CalendarCheckIcon, PencilIcon, PlusIcon } from '../../../components/ui/icons.tsx'
+import {
+  ROW_ACTION,
+  ROW_ACTION_ICON,
+  ROW_ACTIONS,
+} from '../../../components/ui/rowActions.ts'
+import type { LeaveTypeSetting } from '../../../lib/api/leave.ts'
 import { useLeaveTypes } from '../hooks/useLeaveTypes.ts'
 import { AddLeaveTypeDialog } from './AddLeaveTypeDialog.tsx'
+import { EditLeaveTypeDialog } from './EditLeaveTypeDialog.tsx'
 import { ADD_BUTTON, CARD, CARD_TITLE, HeadingTile, MUTED } from './SettingsCard.tsx'
 
 const TH = 'bg-table-head px-4 py-[9px] text-left'
@@ -13,6 +20,7 @@ export function LeaveTypesCard() {
   const leaveTypes = useLeaveTypes()
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState<string | null>(null)
+  const [editing, setEditing] = useState<LeaveTypeSetting | null>(null)
   const { types } = leaveTypes
 
   return (
@@ -85,6 +93,9 @@ export function LeaveTypesCard() {
                 <th scope="col" className={TH}>
                   Pay
                 </th>
+                <th scope="col" className={`${TH} text-center`}>
+                  Action
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -109,11 +120,38 @@ export function LeaveTypesCard() {
                   <td className={TD}>
                     {type.paid === null ? '—' : type.paid ? 'Paid' : 'Unpaid'}
                   </td>
+                  <td className={`${TD} text-center`}>
+                    <span className={ROW_ACTIONS}>
+                      <button
+                        type="button"
+                        aria-label={`Edit leave type ${type.code}`}
+                        title="Edit"
+                        onClick={() => {
+                          setAdded(null)
+                          setEditing(type)
+                        }}
+                        className={ROW_ACTION}
+                      >
+                        <PencilIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+                      </button>
+                    </span>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+
+      {editing && (
+        <EditLeaveTypeDialog
+          type={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(message) => {
+            setEditing(null)
+            setAdded(message || 'Leave type saved.')
+          }}
+        />
       )}
 
       {adding && (

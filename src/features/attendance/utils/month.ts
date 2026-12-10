@@ -52,7 +52,15 @@ export function monthRange(month: string): { from: string; to: string } {
 
 /** How a day's cell is drawn. */
 export type CellKind =
-  'full' | 'short' | 'incomplete' | 'live' | 'absent' | 'holiday' | 'week_off' | 'blank'
+  | 'full'
+  | 'short'
+  | 'incomplete'
+  | 'live'
+  | 'on_break'
+  | 'absent'
+  | 'holiday'
+  | 'week_off'
+  | 'blank'
 
 /** The backend's word for a day the member's role does not work (set in HRMS → Settings). */
 export const WEEK_OFF = 'week_off'
@@ -81,8 +89,15 @@ export function visibleDays(days: MonthDay[], rows: MonthRow[]): MonthDay[] {
  * The backend's `tone` decides the colour. A tone it adds later, or hours worked on a day off, falls
  * back to the hours themselves: at least the expected time is "full", less is "short".
  */
+/** The member is on a break right now: the backend says so in the cell's status, state or tone. */
+export const isOnBreak = (cell: MonthCell) =>
+  [cell.status, cell.state, cell.tone].some(
+    (word) => word === 'on_break' || word === 'break',
+  )
+
 export function cellKind(cell: MonthCell): CellKind {
   const worked = cell.worked_minutes ?? 0
+  if (isOnBreak(cell)) return 'on_break'
   switch (cell.tone) {
     case 'short':
     case 'incomplete':
@@ -102,6 +117,7 @@ export const CELL_STYLES: Record<Exclude<CellKind, 'blank'>, string> = {
   short: 'border-danger/30 bg-danger-bg/60 text-danger',
   incomplete: 'border-warning/40 bg-warning-bg text-warning',
   live: 'border-info/40 bg-info-bg text-info',
+  on_break: 'border-warning/60 bg-warning-bg text-warning ring-2 ring-warning/40',
   absent: 'border-danger/40 border-dashed bg-transparent text-danger',
   // Days off share the design of an absence (a dashed, unfilled box), in grey.
   holiday: 'border-day-off/40 border-dashed bg-transparent text-day-off',
@@ -114,6 +130,7 @@ export const CELL_LEGEND: { kind: Exclude<CellKind, 'blank'>; label: string }[] 
   { kind: 'short', label: 'Short hours' },
   { kind: 'incomplete', label: 'Incomplete' },
   { kind: 'live', label: 'Working now' },
+  { kind: 'on_break', label: 'On break' },
   { kind: 'absent', label: 'Absent' },
   { kind: 'holiday', label: 'Holiday / Week off' },
 ]
