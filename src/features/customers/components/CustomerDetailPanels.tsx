@@ -440,14 +440,14 @@ export function CustomerOverviewPanel({
         <div className="border-border bg-surface grid grid-cols-2 gap-x-4 gap-y-4 rounded-xl border p-4">
           <div className="min-w-0">
             <p className={MINI_LABEL}>Orders</p>
-            <p className="mt-1 text-base leading-snug font-bold tracking-tight break-words sm:text-2xl">
+            <p className="mt-1 text-base leading-snug font-bold tracking-tight break-words sm:text-lg">
               {orders.toLocaleString('en-GB')}
             </p>
           </div>
           <div className="min-w-0 text-right">
             <p className={MINI_LABEL}>Total spent</p>
             {/* Smaller on a phone, and a long amount wraps instead of running out of the card. */}
-            <p className="mt-1 text-base leading-snug font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
+            <p className="mt-1 text-base leading-snug font-bold tracking-tight [overflow-wrap:anywhere] sm:text-lg">
               {formatPrice(source?.total_spent ?? '0', source?.currency)}
             </p>
           </div>

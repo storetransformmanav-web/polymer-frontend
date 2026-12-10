@@ -25,10 +25,11 @@ import { UserActivityPanel } from './UserActivityPanel.tsx'
 import { UserOverviewPanel, UserSecurityAccessPanel } from './UserDetailPanels.tsx'
 import { UserUpdateDialog, type UserUpdateRequest } from './UserUpdateDialog.tsx'
 
-type TabId = 'overview' | 'activity'
+type TabId = 'overview' | 'security' | 'activity'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'overview', label: 'Overview' },
+  { id: 'security', label: 'Security & Access' },
   { id: 'activity', label: 'Activity' },
 ]
 
@@ -253,16 +254,14 @@ export function UserDetailsView({
             <FormMessage tone="success">{notice}</FormMessage>
           </div>
         )}
-        {tab === 'overview' && (
-          <>
-            <UserOverviewPanel user={user} onAsk={ask} />
-            <UserSecurityAccessPanel
-              user={user}
-              shops={shops}
-              shopNames={shopNames}
-              onAsk={ask}
-            />
-          </>
+        {tab === 'overview' && <UserOverviewPanel user={user} onAsk={ask} />}
+        {tab === 'security' && (
+          <UserSecurityAccessPanel
+            user={user}
+            shops={shops}
+            shopNames={shopNames}
+            onAsk={ask}
+          />
         )}
         {tab === 'activity' && user && (
           <UserActivityPanel key={user.id} userId={user.id} />
