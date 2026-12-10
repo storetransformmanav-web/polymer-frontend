@@ -118,6 +118,8 @@ export const ENDPOINTS = {
     create: '/users',
     /** `GET` one user; `id` is the user's UUID. */
     detail: (id: string) => `/users/${encodeURIComponent(id)}`,
+    /** `GET` one user's change history; `id` is the user's UUID. */
+    activity: (id: string) => `/users/${encodeURIComponent(id)}/activity`,
     /** `PUT` — update a user's details, role, status and store access; `id` is the UUID. */
     update: (id: string) => `/users/${encodeURIComponent(id)}`,
     /** `DELETE` — soft delete: deactivated and hidden, its activity history is kept. */
@@ -198,6 +200,8 @@ export const ENDPOINTS = {
     list: '/orders',
     /** `GET` one order, `PATCH` updates it. `ref` is the order number (17516) — add `shop` when two stores could share one. */
     detail: (ref: string) => `/orders/${encodeURIComponent(ref)}`,
+    /** `GET` one order's change history; `id` is its CRM UUID. */
+    activity: (id: string) => `/orders/${encodeURIComponent(id)}/activity`,
     /** `GET` the orders as a Shopify-format CSV file (no paging: one call returns every match). */
     export: '/orders/export',
     /** `GET` the sales channels with their order counts (`from`, `to`, `shop`). */
@@ -243,6 +247,8 @@ export const ENDPOINTS = {
     list: '/customers',
     /** `ref` is the customer's UUID, Shopify ID or email. */
     detail: (ref: string) => `/customers/${encodeURIComponent(ref)}`,
+    /** `GET` one customer's change history; `id` is the customer's CRM UUID. */
+    activity: (id: string) => `/customers/${encodeURIComponent(id)}/activity`,
     /** `PUT` sets or resets the customer's website login password (`ref`: UUID, Shopify ID or email). */
     password: (ref: string) => `/customers/${encodeURIComponent(ref)}/password`,
     /**
@@ -299,6 +305,8 @@ export const ENDPOINTS = {
      * Shopify id or handle.
      */
     detail: (id: string) => `/collections/${encodeURIComponent(id)}`,
+    /** `GET` one collection's change history; `id` is its CRM UUID. */
+    activity: (id: string) => `/collections/${encodeURIComponent(id)}/activity`,
     /** `POST` makes a collection in the store (and the CRM): manual (products) or smart (rules). */
     create: '/collections',
     /** `GET` the choices of a smart collection's conditions form (match, columns, sort orders). */
@@ -3307,6 +3315,85 @@ const productActivityResponseSchema = z.object({
   has_next: z.boolean(),
 })
 
+/** The kinds of change the order history can be narrowed to (the API's own `group` values). */
+export const ORDER_ACTIVITY_GROUPS = [
+  'created',
+  'payment',
+  'fulfillment',
+  'tracking',
+  'status',
+  'note',
+  'tags',
+  'contact',
+  'addresses',
+  'line_items',
+  'shipping',
+  'discounts',
+  'refunds',
+  'returns',
+  'other',
+] as const
+
+/** The kinds of change the collection history can be narrowed to (the API's own `group` values). */
+export const COLLECTION_ACTIVITY_GROUPS = [
+  'created',
+  'title',
+  'description',
+  'rules',
+  'products',
+  'image',
+  'seo',
+  'metafields',
+  'other',
+] as const
+
+/** The query of `GET /collections/{id}/activity` and `GET /orders/{id}/activity` (empty ones are left out). */
+export type OrderActivityParams = ProductActivityParams
+
+// An order's history rows have the same shape as a product's.
+/** The kinds of change the customer history can be narrowed to (the API's own `group` values). */
+export const CUSTOMER_ACTIVITY_GROUPS = [
+  'created',
+  'name',
+  'contact',
+  'addresses',
+  'tags',
+  'lock_access',
+  'notes',
+  'marketing',
+  'tax',
+  'account',
+  'metafields',
+  'other',
+] as const
+
+/** The kinds of change the user history can be narrowed to (the API's own `group` values). */
+export const USER_ACTIVITY_GROUPS = [
+  'created',
+  'name',
+  'contact',
+  'role',
+  'status',
+  'stores',
+  'permissions',
+  'employment',
+  'reminders',
+  'security',
+  'other',
+] as const
+
+export type UserHistoryParams = ProductActivityParams
+export type UserHistoryItem = z.infer<typeof productActivityItemSchema>
+export type UserHistoryResponse = z.infer<typeof productActivityResponseSchema>
+export type CustomerHistoryParams = ProductActivityParams
+export type CustomerHistoryItem = z.infer<typeof productActivityItemSchema>
+export type CustomerHistoryResponse = z.infer<typeof productActivityResponseSchema>
+export type CollectionActivityParams = ProductActivityParams
+export type CollectionActivityItem = z.infer<typeof productActivityItemSchema>
+export type CollectionActivityResponse = z.infer<typeof productActivityResponseSchema>
+export type OrderActivityItem = z.infer<typeof productActivityItemSchema>
+export type OrderActivityResponse = z.infer<typeof productActivityResponseSchema>
+
 export type ProductActivityItem = z.infer<typeof productActivityItemSchema>
 export type ProductActivityResponse = z.infer<typeof productActivityResponseSchema>
 
@@ -4683,6 +4770,15 @@ async function findByNumber(
 
 export const api = {
   orders: {
+    /** One page of the order's change history, newest first — filtered and paged by the server. */
+    async activity(
+      id: string,
+      params: OrderActivityParams,
+    ): Promise<OrderActivityResponse> {
+      const data = await apiClient.get(ENDPOINTS.orders.activity(id), { params })
+      return productActivityResponseSchema.parse(data)
+    },
+
     /** The cards' figures for the orders matching `params` (`GET /orders/summary`). */
     async summary(params: OrderSummaryParams): Promise<OrderSummary> {
       const data = await apiClient.get(ENDPOINTS.orders.summary, { params })
@@ -4746,6 +4842,15 @@ export const api = {
     },
   },
   customers: {
+    /** One page of the customer's change history, newest first — filtered and paged by the server. */
+    async activity(
+      id: string,
+      params: CustomerHistoryParams,
+    ): Promise<CustomerHistoryResponse> {
+      const data = await apiClient.get(ENDPOINTS.customers.activity(id), { params })
+      return productActivityResponseSchema.parse(data)
+    },
+
     /** One page of customers, filtered/sorted server-side. Needs a signed-in session. */
     async list(params: CustomerListParams): Promise<CustomerListResponse> {
       const data = await apiClient.get(ENDPOINTS.customers.list, { params })
@@ -5137,6 +5242,15 @@ export const api = {
   },
 
   collections: {
+    /** One page of the collection's change history, newest first — filtered and paged by the server. */
+    async activity(
+      id: string,
+      params: CollectionActivityParams,
+    ): Promise<CollectionActivityResponse> {
+      const data = await apiClient.get(ENDPOINTS.collections.activity(id), { params })
+      return productActivityResponseSchema.parse(data)
+    },
+
     /** One page of collections, searched/sorted server-side. */
     async list(params: CollectionListParams): Promise<CollectionListResponse> {
       const data = await apiClient.get(ENDPOINTS.collections.list, { params })
@@ -5835,6 +5949,12 @@ export const api = {
   },
 
   users: {
+    /** One page of the user's change history, newest first — filtered and paged by the server. */
+    async activity(id: string, params: UserHistoryParams): Promise<UserHistoryResponse> {
+      const data = await apiClient.get(ENDPOINTS.users.activity(id), { params })
+      return productActivityResponseSchema.parse(data)
+    },
+
     /** One page of CRM users, filtered server-side. Needs a signed-in session. */
     async list(params: UserListParams): Promise<UserListResponse> {
       const data = await apiClient.get(ENDPOINTS.users.list, { params })

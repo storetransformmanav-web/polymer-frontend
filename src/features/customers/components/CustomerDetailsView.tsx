@@ -27,13 +27,21 @@ import {
   CustomerMarketingPanel,
   CustomerOverviewPanel,
 } from './CustomerDetailPanels.tsx'
+import { CustomerActivityPanel } from './CustomerActivityPanel.tsx'
 import { CustomerLockAccessPanel } from './CustomerLockAccessPanel.tsx'
 import { CustomerOrderHistory, type OpenOrderRequest } from './CustomerOrderHistory.tsx'
 import { CustomerMetafieldsPanel } from './CustomerMetafieldsPanel.tsx'
 import { CustomerTimelinePanel } from './CustomerTimelinePanel.tsx'
 
 type TabId =
-  'overview' | 'orders' | 'timeline' | 'addresses' | 'marketing' | 'lock' | 'metafields'
+  | 'overview'
+  | 'orders'
+  | 'timeline'
+  | 'addresses'
+  | 'marketing'
+  | 'lock'
+  | 'metafields'
+  | 'activity'
 
 interface CustomerDetailsViewProps {
   id: string
@@ -114,6 +122,7 @@ export function CustomerDetailsView({
       : []),
     { id: 'timeline', label: 'Timeline' },
     ...(canSeeLocks ? [{ id: 'lock' as const, label: 'Lock Access' }] : []),
+    ...(customer ? [{ id: 'activity' as const, label: 'Activity' }] : []),
   ]
 
   if (details.error) {
@@ -337,7 +346,7 @@ export function CustomerDetailsView({
         // From `lg` the page does not scroll as a whole: the header and tabs stay put and the tab's
         // content scrolls in this box (the Orders table, the Lock Access lists and the Metafields table scroll in their own boxes instead).
         className={`bg-surface p-3 sm:p-5 lg:min-h-0 lg:flex-1 ${
-          tab === 'orders' || tab === 'lock' || tab === 'metafields'
+          tab === 'orders' || tab === 'lock' || tab === 'metafields' || tab === 'activity'
             ? 'lg:flex lg:flex-col lg:overflow-hidden'
             : 'lg:overflow-y-auto'
         }`}
@@ -367,6 +376,13 @@ export function CustomerDetailsView({
           <CustomerMarketingPanel customer={customer} />
         )}
         {customer && tab === 'lock' && <CustomerLockAccessPanel customer={customer} />}
+        {customer && tab === 'activity' && (
+          <CustomerActivityPanel
+            key={customer.id}
+            customerId={customer.id}
+            shop={customer.shop?.key ?? undefined}
+          />
+        )}
         {customer && tab === 'metafields' && (
           <CustomerMetafieldsPanel customer={customer} />
         )}

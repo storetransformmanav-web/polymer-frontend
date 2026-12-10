@@ -9,6 +9,7 @@ import {
 import { DetailsHeader, HeaderChip } from '../../../components/ui/DetailsHeader.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import {
+  ActivityIcon,
   AlertTriangleIcon,
   BarcodeIcon,
   ExternalLinkIcon,
@@ -55,6 +56,7 @@ import {
   type DraftErrors,
 } from '../utils/collectionDraft.ts'
 import { count, MESSAGE_BUTTON } from '../utils/ui.ts'
+import { CollectionActivityPanel } from './CollectionActivityPanel.tsx'
 import { CollectionConfirm } from './CollectionConfirm.tsx'
 import { CollectionMetafieldsPanel } from './CollectionMetafields.tsx'
 import { CollectionDeleteDialog } from './CollectionDeleteDialog.tsx'
@@ -70,11 +72,12 @@ import {
 import { CollectionImage, Message, TypeBadge } from './CollectionParts.tsx'
 import { CollectionProducts, type PageNotice } from './CollectionProducts.tsx'
 
-type TabId = 'overview' | 'products'
+type TabId = 'overview' | 'products' | 'activity'
 
 const TABS: { id: TabId; label: string; icon: ComponentType<IconProps> }[] = [
   { id: 'overview', label: 'Overview', icon: GridIcon },
   { id: 'products', label: 'Products', icon: ProductsIcon },
+  { id: 'activity', label: 'Activity', icon: ActivityIcon },
 ]
 
 const HEADER_BUTTON =
@@ -347,7 +350,9 @@ export function CollectionDetailsView({
         id="collection-tabpanel"
         role="tabpanel"
         aria-labelledby={`collection-tab-${tab}`}
-        className="flex flex-col gap-3 px-4 py-3 sm:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        className={`flex flex-col gap-3 px-4 py-3 sm:px-5 lg:min-h-0 lg:flex-1 ${
+          tab === 'activity' ? '' : 'lg:overflow-y-auto'
+        }`}
       >
         {notice && <FormMessage tone={notice.tone}>{notice.text}</FormMessage>}
 
@@ -357,6 +362,12 @@ export function CollectionDetailsView({
             canManage={canManage}
             ruleOptions={rules.options}
             onSave={send}
+          />
+        ) : tab === 'activity' ? (
+          <CollectionActivityPanel
+            key={collection.id}
+            collectionId={collection.id}
+            shop={collection.shop?.key ?? (shop || undefined)}
           />
         ) : (
           <CollectionProducts

@@ -46,9 +46,10 @@ import { notesCount } from '../utils/tracking.ts'
 import { OrderDetailsPanel } from './OrderDetailsPanel.tsx'
 import { OrderItemsSummary } from './OrderItemsPanel.tsx'
 import { OrderNotesPanel } from './OrderNotesPanel.tsx'
+import { OrderActivityPanel } from './OrderActivityPanel.tsx'
 import { OrderTimelinePanel } from './OrderTimelinePanel.tsx'
 
-type TabId = 'details' | 'items' | 'attributes' | 'returns' | 'events'
+type TabId = 'details' | 'items' | 'attributes' | 'returns' | 'events' | 'activity'
 
 interface OrderDetailsViewProps {
   /** The order number from the address (17516). */
@@ -157,6 +158,7 @@ export function OrderDetailsView({
     ...(order && order.events.length > 0
       ? [{ id: 'events' as const, label: 'Timeline', count: order.events.length }]
       : []),
+    ...(order ? [{ id: 'activity' as const, label: 'Activity' }] : []),
   ]
 
   if (details.error) {
@@ -365,7 +367,9 @@ export function OrderDetailsView({
         id="order-tabpanel"
         role="tabpanel"
         aria-labelledby={`order-tab-${tab}`}
-        className="bg-surface p-3 sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        className={`bg-surface p-3 sm:p-5 lg:min-h-0 lg:flex-1 ${
+          tab === 'activity' ? 'lg:flex lg:flex-col' : 'lg:overflow-y-auto'
+        }`}
       >
         {tab === 'details' && <OrderDetailsPanel order={order} preview={preview} />}
         {tab !== 'details' && !order && <DetailSkeleton />}
@@ -400,6 +404,13 @@ export function OrderDetailsView({
           />
         )}
         {order && tab === 'events' && <OrderTimelinePanel order={order} />}
+        {order && tab === 'activity' && (
+          <OrderActivityPanel
+            key={order.id}
+            orderId={order.id}
+            shop={order.shop?.key ?? shop ?? undefined}
+          />
+        )}
       </div>
     </article>
   )
