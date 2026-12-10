@@ -218,6 +218,7 @@ export const NAV_ENTRIES: NavEntry[] = [
         label: 'Leave',
         icon: CalendarCheckIcon,
         fillHeight: true,
+        badge: 'In Progress',
       },
       {
         to: '/hrms/settings',
