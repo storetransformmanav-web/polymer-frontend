@@ -94,7 +94,7 @@ const overtimeText = (item: AttendanceItem) =>
 /** "27 Nov 2026, 10:10 AM" — the day and its check-in time; just the day when there is none. */
 function dateWithTime(item: AttendanceItem): string {
   const day = formatDay(item.work_date)
-  const time = formatClock(item.check_in_at, item.check_in_time)
+  const time = formatClock(item.check_in_at, item.check_in_time, true)
   return time === '—' ? day : `${day}, ${time}`
 }
 
@@ -150,12 +150,12 @@ function ColumnCell({
     case 'status':
       return <StatusPill item={item} />
     case 'check_in':
-      return <>{formatClock(item.check_in_at, item.check_in_time)}</>
+      return <>{formatClock(item.check_in_at, item.check_in_time, true)}</>
     case 'check_out':
-      return <>{formatClock(item.check_out_at, item.check_out_time)}</>
+      return <>{formatClock(item.check_out_at, item.check_out_time, true)}</>
     case 'breaks':
       return (item.breaks?.length ?? 0) > 0 || (item.break_minutes ?? 0) > 0 ? (
-        <>{`${item.breaks?.length ?? 0} · ${formatMinutes(item.break_minutes)}`}</>
+        <>{formatMinutes(item.break_minutes)}</>
       ) : (
         DASH
       )
@@ -299,7 +299,7 @@ function Details({ item, stacked = false }: { item: AttendanceItem; stacked?: bo
                       {stepLabel(entry)}
                     </span>
                     <span className="text-text-muted text-[0.76rem]">
-                      {formatClock(entry.at, entry.time)}
+                      {formatClock(entry.at, entry.time, true)}
                     </span>
                     {entry.voided && (
                       <span className="text-danger text-[0.68rem]">voided</span>
@@ -465,8 +465,12 @@ export function AttendanceList({
                     <StatusPill item={item} />
                   </button>
                   <p className="text-text-muted mt-2 flex flex-wrap gap-x-3 text-[0.8rem]">
-                    <span>In {formatClock(item.check_in_at, item.check_in_time)}</span>
-                    <span>Out {formatClock(item.check_out_at, item.check_out_time)}</span>
+                    <span>
+                      In {formatClock(item.check_in_at, item.check_in_time, true)}
+                    </span>
+                    <span>
+                      Out {formatClock(item.check_out_at, item.check_out_time, true)}
+                    </span>
                     <span>
                       Worked {item.worked ?? formatMinutes(item.worked_minutes)}
                     </span>

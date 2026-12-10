@@ -21,14 +21,14 @@ const OFFICE_ROLE = 'office'
 export const isOfficeRole = (role?: string | null) =>
   role?.trim().toLowerCase() === OFFICE_ROLE
 
-const ADMIN_ROLE = 'admin'
+const ADMIN_ROLES = new Set(['admin', 'hr'])
 
 /**
- * An `adminOnly` page is for the `admin` role (any letter case; only a role that is known and is
- * not admin hides it). The "office" role may open only its own list of pages.
+ * An `adminOnly` page is for the `admin` and `hr` roles (any letter case; only a role that is
+ * known and is neither hides it). The "office" role may open only its own list of pages.
  */
 const roleAllows = (role: string | null | undefined, item: NavItem) => {
-  if (item.adminOnly && role && role.trim().toLowerCase() !== ADMIN_ROLE) return false
+  if (item.adminOnly && role && !ADMIN_ROLES.has(role.trim().toLowerCase())) return false
   return !isOfficeRole(role) || OFFICE_PATHS.has(item.to)
 }
 

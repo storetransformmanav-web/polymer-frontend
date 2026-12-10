@@ -65,10 +65,11 @@ export function formatDay(value: string | null | undefined): string {
   }).format(new Date(time))
 }
 
-/** A clock time on the store's clock, 12-hour with AM / PM: "7:58 AM". */
+/** A clock time on the store's clock, 12-hour with AM / PM: "7:58 AM", or "7:58:04 AM" with `withSeconds`. */
 export function formatClock(
   at: string | null | undefined,
   fallback?: string | null,
+  withSeconds = false,
 ): string {
   if (at) {
     const date = new Date(at)
@@ -77,16 +78,18 @@ export function formatClock(
         timeZone: getStoreTimeZone(),
         hour: 'numeric',
         minute: '2-digit',
+        ...(withSeconds ? { second: '2-digit' as const } : {}),
         hour12: true,
       })
         .format(date)
         .replace(/\s/g, ' ')
     }
   }
-  const match = fallback ? /^(\d{1,2}):(\d{2})/.exec(fallback) : null
+  const match = fallback ? /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(fallback) : null
   if (!match) return '—'
   const hour = Number(match[1])
-  return `${hour % 12 === 0 ? 12 : hour % 12}:${match[2]} ${hour < 12 ? 'AM' : 'PM'}`
+  const seconds = withSeconds && match[3] ? `:${match[3]}` : ''
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${match[2]}${seconds} ${hour < 12 ? 'AM' : 'PM'}`
 }
 
 /** 95 → "1h 35m", 0 → "0h 00m". */
