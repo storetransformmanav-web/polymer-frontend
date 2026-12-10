@@ -16,17 +16,12 @@ import type { Role, Shop } from '../../../lib/api/endpoints.ts'
 import { formatDateTimeAmPm, initials } from '../../../lib/format.ts'
 import type { useUserDetails } from '../hooks/useUserDetails.ts'
 import { roleLabel, userName } from '../utils/format.ts'
+import { buildUserUpdateBody } from '../utils/userEdit.ts'
+import { Switch } from '../../../components/ui/Switch.tsx'
 import { SwitchUserControl } from './SwitchUserControl.tsx'
 import { UserRoleCell, UserStatusCell } from './UserEditCells.tsx'
 import { UserOverviewPanel, UserSecurityAccessPanel } from './UserDetailPanels.tsx'
 import { UserUpdateDialog, type UserUpdateRequest } from './UserUpdateDialog.tsx'
-
-type TabId = 'overview' | 'security'
-
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'security', label: 'Security & Access' },
-]
 
 /** A header chip's fact with its name in front of it ("Role: Administrator"). */
 const labelled = (label: string, value: ReactNode) => (
@@ -72,7 +67,6 @@ export function UserDetailsView({
   onBack,
 }: UserDetailsViewProps) {
   const { user, preview } = details
-  const [tab, setTab] = useState<TabId>('overview')
   const [asking, setAsking] = useState<Asking | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -171,9 +165,28 @@ export function UserDetailsView({
                 </HeaderChip>
               )}
               {known.created_at && (
-                <HeaderChip icon={CalendarIcon} label="User since">
-                  {labelled('User since', formatDateTimeAmPm(known.created_at))}
+                <HeaderChip icon={CalendarIcon} label="Created at">
+                  {labelled('Created at', formatDateTimeAmPm(known.created_at))}
                 </HeaderChip>
+              )}
+              {user && (
+                <span className="flex items-center gap-2 text-[0.8rem]">
+                  <span className="text-text-muted">Reminder emails:</span>
+                  <Switch
+                    label={user.reminder_emails ? 'On' : 'Off'}
+                    checked={Boolean(user.reminder_emails)}
+                    onChange={(on) =>
+                      ask({
+                        change: {
+                          label: 'Reminder emails',
+                          from: user.reminder_emails ? 'On' : 'Off',
+                          to: on ? 'On' : 'Off',
+                        },
+                        body: buildUserUpdateBody(user, { reminderEmails: on }),
+                      })
+                    }
+                  />
+                </span>
               )}
               <HeaderChip icon={ClockIcon} label="Last login">
                 {labelled(
@@ -188,54 +201,19 @@ export function UserDetailsView({
         className="shrink-0 px-4 py-3 sm:px-5"
       />
 
-      <div
-        role="tablist"
-        aria-label="User sections"
-        className="border-border flex [scrollbar-width:none] gap-1 overflow-x-auto border-y px-2 sm:px-4 [&::-webkit-scrollbar]:hidden"
-      >
-        {TABS.map((item) => {
-          const selected = item.id === tab
-          return (
-            <button
-              key={item.id}
-              id={`user-tab-${item.id}`}
-              role="tab"
-              type="button"
-              aria-selected={selected}
-              aria-controls="user-tabpanel"
-              onClick={() => setTab(item.id)}
-              className={`-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-0 border-b-2 bg-transparent px-3 py-2.5 text-[0.85rem] font-semibold whitespace-nowrap transition-colors ${
-                selected
-                  ? 'border-accent text-text'
-                  : 'text-text-muted hover:text-text border-transparent'
-              }`}
-            >
-              {item.label}
-            </button>
-          )
-        })}
-      </div>
-
-      <div
-        id="user-tabpanel"
-        role="tabpanel"
-        aria-labelledby={`user-tab-${tab}`}
-        className="bg-surface p-3 sm:p-4"
-      >
+      <div className="bg-page border-border flex flex-col gap-3 border-t p-3 sm:p-4">
         {notice && (
           <div className="mb-3">
             <FormMessage tone="success">{notice}</FormMessage>
           </div>
         )}
-        {tab === 'overview' && <UserOverviewPanel user={user} onAsk={ask} />}
-        {tab === 'security' && (
-          <UserSecurityAccessPanel
-            user={user}
-            shops={shops}
-            shopNames={shopNames}
-            onAsk={ask}
-          />
-        )}
+        <UserOverviewPanel user={user} onAsk={ask} />
+        <UserSecurityAccessPanel
+          user={user}
+          shops={shops}
+          shopNames={shopNames}
+          onAsk={ask}
+        />
       </div>
 
       {/* Outside the tab panel, so an Escape in the question never reaches an edit around it. */}

@@ -231,8 +231,16 @@ export function OtpInput({
           type={masked ? 'password' : 'text'}
           inputMode="numeric"
           pattern="\d*"
-          // Only an emailed code may be filled in by the browser, never a PIN being chosen.
-          autoComplete={index === 0 && !masked && autoFocus ? 'one-time-code' : 'off'}
+          // Only an emailed code may be filled in by the browser, never a PIN being chosen. A
+          // masked box is a password-type field, which browsers fill with the saved sign-in
+          // password (three dots already typed) unless told it is a new one; password managers
+          // are asked to leave it alone too.
+          autoComplete={
+            masked ? 'new-password' : index === 0 && autoFocus ? 'one-time-code' : 'off'
+          }
+          data-1p-ignore={masked || undefined}
+          data-lpignore={masked || undefined}
+          data-form-type={masked ? 'other' : undefined}
           aria-label={`Digit ${index + 1} of ${length}`}
           aria-invalid={invalid || undefined}
           value={digit}

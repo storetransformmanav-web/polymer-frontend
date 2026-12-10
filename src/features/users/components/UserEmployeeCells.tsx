@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import { ChoiceEdit } from '../../../components/ui/ChoiceEdit.tsx'
+import { RevealedPin, SecurityPinDialog, type ViewedPin } from '../../profile/index.ts'
+import { useAuth } from '../../../hooks/useAuth.ts'
+import { useCanManagePin } from '../../../hooks/useAccess.ts'
+import { PinFields } from '../../../components/ui/PinFields.tsx'
 import { IconAction } from '../../../components/ui/IconAction.tsx'
 import { DoubleClickEdit } from '../../../components/ui/DoubleClickEdit.tsx'
 import {
@@ -145,46 +149,41 @@ export function UserManagerCell({
   )
 }
 
+const PIN_BUTTON =
+  'text-text-muted hover:text-accent inline-flex shrink-0 cursor-pointer border-none bg-transparent p-0.5 opacity-70 transition-colors hover:opacity-100'
+
+/** A PIN is always four digits. */
+const PIN_LENGTH = 4
+
 /**
- * Sets a new security PIN: the box hides what is typed, the current PIN is never shown, and the
- * question shows dots. It opens from its own pencil or from the card's "Set / Update PIN" button
- * (`editing` is held by the card). Enter or ✓ asks "Are you sure?", Escape or ✕ sends nothing. The
- * backend checks the PIN and says why if it refuses it.
+ * The security PIN, laid out like My profile's: the current PIN is never shown (`****` when one
+ * is set) and its small pencil turns the line into four boxes for a new one. ✓ (or Enter) asks
+ * "Are you sure?" and shows dots; ✕ (or Escape) sends nothing. The backend checks the PIN and
+ * says why if it refuses it.
  */
-export function UserPinCell({
-  user,
-  onAsk,
-  editing,
-  onEditingChange,
-}: {
-  user: UserDetail
-  onAsk: AskUserUpdate
-  editing: boolean
-  onEditingChange: (editing: boolean) => void
-}) {
+export function UserPinCell({ user, onAsk }: { user: UserDetail; onAsk: AskUserUpdate }) {
+  const canManage = useCanManagePin()
+  const [editing, setEditing] = useState(false)
+  const [viewing, setViewing] = useState(false)
+  const [viewed, setViewed] = useState<ViewedPin | null>(null)
   const [draft, setDraft] = useState('')
-  const [reveal, setReveal] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isSet = user.employee?.security_pin?.is_set
+  const signedInEmail = useAuth().user?.email ?? ''
 
   function close() {
     setDraft('')
-    setReveal(false)
     setError(null)
-    onEditingChange(false)
+    setEditing(false)
   }
 
   function commit() {
-    const next = draft.trim()
-    if (!next) {
-      close()
-      return
-    }
-    const problem = validateSecurityPin(next)
+    const problem = validateSecurityPin(draft)
     if (problem) {
       setError(problem)
       return
     }
+    const next = draft.trim()
     close()
     onAsk({
       change: { label: 'Security PIN', from: isSet ? 'Set' : 'Not set', to: '••••' },
@@ -195,64 +194,95 @@ export function UserPinCell({
   if (!editing) {
     return (
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="text-text-muted font-normal">
-          {isSet ? 'Set — enter a new PIN to replace it' : 'Not set — enter a PIN'}
-        </span>
-        <button
-          type="button"
-          aria-label="Edit New security PIN"
-          onClick={() => onEditingChange(true)}
-          className="text-text-muted hover:text-accent inline-flex shrink-0 cursor-pointer border-none bg-transparent p-0.5 opacity-70 transition-colors hover:opacity-100"
-        >
-          <PencilIcon width={12} height={12} />
-        </button>
+        {viewed ? (
+          <RevealedPin viewed={viewed} onExpire={() => setViewed(null)} />
+        ) : isSet == null ? (
+          <span className="text-text-muted font-normal">—</span>
+        ) : isSet ? (
+          <span className="tracking-widest">******</span>
+        ) : (
+          'Not set'
+        )}
+        {canManage && viewed && (
+          <button
+            type="button"
+            aria-label="Hide security PIN"
+            title="Hide PIN"
+            onClick={() => setViewed(null)}
+            className={PIN_BUTTON}
+          >
+            <EyeOffIcon width={13} height={13} />
+          </button>
+        )}
+        {canManage && !viewed && isSet !== false && (
+          <button
+            type="button"
+            aria-label="View security PIN"
+            title="View PIN"
+            onClick={() => setViewing(true)}
+            className={PIN_BUTTON}
+          >
+            <EyeIcon width={13} height={13} />
+          </button>
+        )}
+        {canManage && (
+          <button
+            type="button"
+            aria-label="Edit security PIN"
+            title="Change PIN"
+            onClick={() => {
+              setViewed(null)
+              setEditing(true)
+            }}
+            className={PIN_BUTTON}
+          >
+            <PencilIcon width={13} height={13} />
+          </button>
+        )}
+        {viewing && (
+          <SecurityPinDialog
+            action="view"
+            userId={user.id}
+            email={signedInEmail}
+            onClose={() => setViewing(false)}
+            onViewed={(result) => {
+              setViewing(false)
+              setViewed(result)
+            }}
+            onChanged={() => setViewing(false)}
+          />
+        )}
       </span>
     )
   }
 
   return (
-    <span className="flex min-w-0 flex-col gap-1">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <input
-          autoFocus
-          type={reveal ? 'text' : 'password'}
-          autoComplete="new-password"
-          inputMode="numeric"
-          maxLength={6}
-          aria-label="New security PIN"
-          aria-invalid={error ? true : undefined}
-          placeholder="4 or 6 digits"
-          value={draft}
-          onChange={(event) => {
-            // Digits only: anything else typed or pasted is left out.
-            setDraft(event.target.value.replace(/\D/g, '').slice(0, 6))
-            setError(null)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              commit()
-            } else if (event.key === 'Escape') {
-              event.preventDefault()
-              event.stopPropagation()
-              close()
-            }
-          }}
-          className="border-accent bg-bg text-text focus:outline-accent-tint h-8 w-full min-w-0 rounded-lg border px-2 text-[0.8rem] font-medium outline-none focus:outline-2"
-        />
-        <button
-          type="button"
-          aria-label={reveal ? 'Hide new security PIN' : 'Show new security PIN'}
-          aria-pressed={reveal}
-          onClick={() => setReveal((value) => !value)}
-          className="text-text-muted hover:text-accent inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent transition-colors"
-        >
-          {reveal ? (
-            <EyeOffIcon width={16} height={16} />
-          ) : (
-            <EyeIcon width={16} height={16} />
-          )}
-        </button>
+    <span
+      className="flex min-w-0 flex-col gap-2"
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          commit()
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          close()
+        }
+      }}
+    >
+      <PinFields
+        id="user-security-pin"
+        length={PIN_LENGTH}
+        fixedLength
+        pin={draft}
+        onPinChange={(value) => {
+          setDraft(value.replace(/\D/g, '').slice(0, PIN_LENGTH))
+          setError(null)
+        }}
+        onLengthChange={() => {}}
+        error={error ?? undefined}
+      />
+      <span className="flex items-center gap-1.5">
         <IconAction
           label="Save"
           accessibleLabel="Save new security PIN"
@@ -267,11 +297,6 @@ export function UserPinCell({
           onClick={close}
         />
       </span>
-      {error && (
-        <span role="alert" className="text-danger text-[0.74rem] font-normal">
-          {error}
-        </span>
-      )}
     </span>
   )
 }

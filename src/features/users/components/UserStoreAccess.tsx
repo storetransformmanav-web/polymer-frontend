@@ -97,6 +97,8 @@ export function UserStoreAccess({
       title="Store access"
       count={isAdmin ? undefined : user.shop_keys.length}
       icon={StoreIcon}
+      compact
+      tinted
       actions={actions}
     >
       {isAdmin ? (

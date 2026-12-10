@@ -305,12 +305,12 @@ export const UK_PLACEHOLDERS: Record<UkField, string> = {
   emergency_phone: 'e.g. 07123 456789',
 }
 
-/** A security PIN: 4 or 6 digits, as on Add user. */
+/** A security PIN: exactly 4 digits. */
 export function validateSecurityPin(raw: string): string | null {
   const value = raw.trim()
   if (value === '') return 'Enter a PIN'
   if (!/^\d+$/.test(value)) return 'Use digits only'
-  if (value.length !== 4 && value.length !== 6) return 'Use 4 or 6 digits'
+  if (value.length !== 4) return 'Use 4 digits'
   return null
 }
 

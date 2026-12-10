@@ -70,12 +70,12 @@ export const ORDER_COLUMNS: Record<OrderColumnId, OrderColumnDef> = Object.fromE
   column('created_by', 'Created by', 13),
   column('customer', 'Customer name', 10, 'left', 'customer'),
   column('email', 'Email', 12),
-  // The pills are 9.5rem wide, so these two keep the room they always had.
-  column('payment_status', 'Payment status', 10, 'center'),
-  column('fulfillment_status', 'Fulfillment status', 10, 'center'),
+  // The pills are 9.5rem wide and each cell has 1.5rem of side padding, so these need 11rem or the pill's right edge is clipped.
+  column('payment_status', 'Payment status', 11, 'center'),
+  column('fulfillment_status', 'Fulfillment status', 11, 'center'),
   column('items', 'Items', 5, 'right'),
   column('total', 'Total price', 7, 'right', 'total'),
-  column('order_status', 'Order status', 10, 'center'),
+  column('order_status', 'Order status', 11, 'center'),
   column('store', 'Store', 11),
   column('channel', 'Channel', 11),
   column('payment_method', 'Payment method', 11),

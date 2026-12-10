@@ -80,6 +80,12 @@ export function useCanOpen(item?: NavItem): boolean {
 }
 
 /** True when the signed-in user has the "office" role. */
+/** True for the `admin` and `hr` roles (any letter case): they may view and change a user's security PIN. */
+export function useCanManagePin(): boolean {
+  const role = useRole()?.trim().toLowerCase()
+  return role === 'admin' || role === 'hr'
+}
+
 export function useIsOffice(): boolean {
   return isOfficeRole(useRole())
 }
