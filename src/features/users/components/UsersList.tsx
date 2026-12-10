@@ -17,7 +17,13 @@ import {
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
 import type { Role, UserItem } from '../../../lib/api/endpoints.ts'
 import { formatDate, formatDateTime, initials } from '../../../lib/format.ts'
-import { isAdminRole, roleLabel, roleTone, userName } from '../utils/format.ts'
+import {
+  isAdminRole,
+  roleLabel,
+  roleTone,
+  userCreatedBy,
+  userName,
+} from '../utils/format.ts'
 import { UserRoleCell, UserStatusCell, type AskUserUpdate } from './UserEditCells.tsx'
 import { UserReminderToggle } from './UserReminderToggle.tsx'
 
@@ -36,7 +42,20 @@ const SKELETON_ROWS = 8
 const NAME_LINK =
   'text-text hover:text-accent focus-visible:outline-accent min-w-0 cursor-pointer self-start truncate border-none bg-transparent p-0 text-left font-semibold hover:underline focus-visible:outline-2'
 /** One entry per column, in order: the classes that hide it on narrower screens. */
-const SKELETON_COLUMNS = ['', '', '', '', '', FROM_XL, '', FROM_XL, '', FROM_2XL, '']
+const SKELETON_COLUMNS = [
+  '',
+  '',
+  '',
+  '',
+  '',
+  FROM_XL,
+  '',
+  FROM_XL,
+  '',
+  FROM_2XL,
+  FROM_2XL,
+  '',
+]
 
 interface UsersListProps {
   items: UserItem[]
@@ -312,6 +331,7 @@ export function UsersList({
             <th className={`${TH} ${FROM_XL}`}>Sign-in</th>
             <th className={TH}>Last Login</th>
             <th className={`${TH} ${FROM_2XL}`}>Created</th>
+            <th className={`${TH} ${FROM_2XL}`}>Created by</th>
             <th className={`${TH} w-24`}>Actions</th>
           </tr>
         </thead>
@@ -399,6 +419,7 @@ export function UsersList({
                       <LastLogin value={user.last_login_at} />
                     </td>
                     <td className={`${TD} ${FROM_2XL}`}>{dateOrDash(user.created_at)}</td>
+                    <td className={`${TD} ${FROM_2XL}`}>{userCreatedBy(user) || '—'}</td>
                     <td className={TD}>
                       <RowActions
                         user={user}

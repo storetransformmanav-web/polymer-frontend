@@ -1,3 +1,4 @@
+import { firstPersonName } from '../../../lib/personName.ts'
 import type { BadgeTone } from '../../../components/ui/Badge.tsx'
 import type { UserItem } from '../../../lib/api/endpoints.ts'
 
@@ -33,3 +34,9 @@ export function areaLabel(key: string): string {
 export function roleTone(role: string): BadgeTone {
   return isAdminRole(role) ? 'default' : 'neutral'
 }
+
+/** Who created the account: `created_by_name`, else `created_by` (text or a user object); '' when unknown. */
+export const userCreatedBy = (user: {
+  created_by?: unknown
+  created_by_name?: unknown
+}) => firstPersonName(user.created_by_name, user.created_by)

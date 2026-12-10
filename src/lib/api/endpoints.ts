@@ -471,6 +471,9 @@ const userItemSchema = z.object({
   google_linked: z.boolean().default(false),
   last_login_at: z.string().nullish(),
   created_at: z.string().nullish(),
+  /** Who created the account: a name, or a user object — the field names are a guess to check in the Network tab. */
+  created_by: z.unknown().nullish().catch(undefined),
+  created_by_name: z.unknown().nullish().catch(undefined),
   /** Keys of the stores a non-admin user may see (admins see every store). */
   shop_keys: z.array(z.string()).default([]),
   /**

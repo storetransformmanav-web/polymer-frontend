@@ -11,11 +11,12 @@ import {
   CalendarIcon,
   ClockIcon,
   TagIcon,
+  UsersIcon,
 } from '../../../components/ui/icons.tsx'
 import type { Role, Shop } from '../../../lib/api/endpoints.ts'
 import { formatDateTimeAmPm, initials } from '../../../lib/format.ts'
 import type { useUserDetails } from '../hooks/useUserDetails.ts'
-import { roleLabel, userName } from '../utils/format.ts'
+import { roleLabel, userCreatedBy, userName } from '../utils/format.ts'
 import { buildUserUpdateBody } from '../utils/userEdit.ts'
 import { Switch } from '../../../components/ui/Switch.tsx'
 import { SwitchUserControl } from './SwitchUserControl.tsx'
@@ -169,6 +170,9 @@ export function UserDetailsView({
                   {labelled('Created at', formatDateTimeAmPm(known.created_at))}
                 </HeaderChip>
               )}
+              <HeaderChip icon={UsersIcon} label="Created by">
+                {labelled('Created by', userCreatedBy(known) || '—')}
+              </HeaderChip>
               {user && (
                 <span className="flex items-center gap-2 text-[0.8rem]">
                   <span className="text-text-muted">Reminder emails:</span>

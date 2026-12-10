@@ -53,8 +53,9 @@ function cellSummary(cell: MonthCell, day: MonthDay): string {
   const lines = [formatDayLongName(cell.date)]
   if (day.holiday_name) lines.push(day.holiday_name)
   if (cell.status) lines.push(cell.status_label?.trim() || humanize(cell.status))
-  if (cell.check_in_time) lines.push(`In ${formatClock(null, cell.check_in_time)}`)
-  if (cell.check_out_time) lines.push(`Out ${formatClock(null, cell.check_out_time)}`)
+  if (cell.check_in_time) lines.push(`In ${formatClock(null, cell.check_in_time, true)}`)
+  if (cell.check_out_time)
+    lines.push(`Out ${formatClock(null, cell.check_out_time, true)}`)
   if ((cell.worked_minutes ?? 0) > 0 || (cell.expected_minutes ?? 0) > 0) {
     lines.push(
       `Worked ${cell.worked ?? formatMinutes(cell.worked_minutes)} of ${formatMinutes(cell.expected_minutes)}`,
@@ -107,7 +108,7 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
       ? weekOffLabel(cell)
       : humanize(kind === 'live' ? 'working' : kind)
   const under = cell.check_in_time
-    ? `${cell.is_late ? 'Late' : 'In'} ${formatClock(null, cell.check_in_time)}`
+    ? `${cell.is_late ? 'Late' : 'In'} ${formatClock(null, cell.check_in_time, true)}`
     : null
   return (
     <span
