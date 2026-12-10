@@ -131,7 +131,7 @@ export type SalesSection = z.infer<typeof sectionSchema>
 export interface SalesOverviewParams {
   /** Chart points: day / week / month; `auto` lets the backend choose. */
   group_by: 'auto' | 'day' | 'week' | 'month'
-  /** How many products in each list (1–50). */
+  /** How many products in each list (1–2000). */
   top: number
   /** First and last day of a fixed period; left out, the backend uses its own default period. */
   date_from?: string

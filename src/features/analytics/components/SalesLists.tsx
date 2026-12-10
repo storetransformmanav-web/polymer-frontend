@@ -340,9 +340,7 @@ function ListCard({
           tabIndex={0}
           role="region"
           aria-label={`${title}, scrollable list`}
-          className={`border-border relative min-h-0 overflow-auto border-t ${
-            list.open ? 'max-h-[26rem]' : 'max-h-[18rem]'
-          }`}
+          className="border-border relative max-h-[18rem] min-h-0 overflow-auto border-t"
         >
           <table
             className={`w-full table-fixed border-collapse text-[0.88rem] ${tableClass}`}
