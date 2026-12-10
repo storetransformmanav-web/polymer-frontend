@@ -1,0 +1,43 @@
+import type { BadgeTone } from '../../../components/ui/Badge.tsx'
+import type { LeaveItem } from '../../../lib/api/leave.ts'
+
+/** The status pill's colour: waiting = amber, approved = green, rejected = red, anything else grey. */
+export function statusTone(status: string): BadgeTone {
+  if (status === 'pending') return 'warning'
+  if (status === 'approved') return 'success'
+  if (status === 'rejected') return 'danger'
+  return 'neutral'
+}
+
+/** The backend's own wording ("Waiting for approval"); its status word when it sends none. */
+export function statusText(item: LeaveItem): string {
+  if (item.statusLabel) return item.statusLabel
+  return item.status ? item.status.charAt(0).toUpperCase() + item.status.slice(1) : '—'
+}
+
+export const leaveTypeName = (item: LeaveItem): string =>
+  item.leaveName || item.leaveCode || 'Leave'
+
+/** "Mon 21 – Wed 23 Dec 2026" from the backend; the two dates when it sends no label. */
+export function datesText(item: LeaveItem): string {
+  if (item.datesLabel) return item.datesLabel
+  const dates = [item.startDate, item.endDate].filter(Boolean)
+  return dates.length === 2 && dates[0] !== dates[1]
+    ? dates.join(' – ')
+    : (dates[0] ?? '—')
+}
+
+/** "3", "0.5", or a dash. */
+export const daysText = (days: number | null): string =>
+  days === null ? '—' : String(days)
+
+/** The date a request was made on, as a short readable date (a dash when unknown or unreadable). */
+export function appliedText(value: string, format: (iso: string) => string): string {
+  if (!value || Number.isNaN(new Date(value).getTime())) return '—'
+  return format(value)
+}
+
+/** The year choices of the Leave page: two back, this year, next year. */
+export function yearOptions(current = new Date().getFullYear()): string[] {
+  return [current + 1, current, current - 1, current - 2].map(String)
+}

@@ -3,6 +3,7 @@ import {
   ActivityIcon,
   BarChartIcon,
   BoxesIcon,
+  CalendarCheckIcon,
   CalendarIcon,
   DashboardIcon,
   FileTextIcon,
@@ -212,6 +213,13 @@ export const NAV_ENTRIES: NavEntry[] = [
         fillHeight: true,
       },
       {
+        // Every signed-in employee: balances, Apply and their own requests; HR and administrators get a second tab with everyone's requests to approve or reject.
+        to: '/hrms/leave',
+        label: 'Leave',
+        icon: CalendarCheckIcon,
+        fillHeight: true,
+      },
+      {
         to: '/hrms/settings',
         label: 'Settings',
         adminOnly: true,
@@ -238,6 +246,7 @@ export const SHOPIFY_PATHS: ReadonlySet<string> = new Set(
 export const OFFICE_PATHS: ReadonlySet<string> = new Set([
   ...SHOPIFY_PATHS,
   '/hrms/attendance',
+  '/hrms/leave',
 ])
 
 /** The first Shopify Management page — where an "office" user lands. */

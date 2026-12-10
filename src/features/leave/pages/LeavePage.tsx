@@ -1,0 +1,289 @@
+import { useEffect, useState } from 'react'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
+import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
+import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
+import {
+  CalendarCheckIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  ListIcon,
+  PlusIcon,
+  XCircleIcon,
+} from '../../../components/ui/icons.tsx'
+import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
+import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
+import { SelectField } from '../../../components/ui/SelectField.tsx'
+import { useIsAdminOrHr } from '../../../hooks/useAccess.ts'
+import type { LeaveItem } from '../../../lib/api/leave.ts'
+import { LeaveActionDialog } from '../components/LeaveActionDialog.tsx'
+import { LeaveApplyDialog } from '../components/LeaveApplyDialog.tsx'
+import { LeaveList } from '../components/LeaveList.tsx'
+import { LeaveToolbar } from '../components/LeaveToolbar.tsx'
+import { useLeaveRequests, type LeaveStatusTab } from '../hooks/useLeaveRequests.ts'
+import type { LeaveAction } from '../hooks/useLeaveWrites.ts'
+import { useMyLeave } from '../hooks/useMyLeave.ts'
+import { yearOptions } from '../utils/format.ts'
+
+const NOTICE_MS = 8000
+const CARD =
+  'border-border bg-bg relative flex flex-col overflow-hidden rounded-2xl border lg:min-h-0 lg:flex-1'
+
+type Tab = 'mine' | 'all'
+
+const count = (value: number | null | undefined) =>
+  value == null ? '—' : value.toLocaleString('en-GB')
+
+/** The thin bar at the top of a card while a refresh runs behind the rows already on screen. */
+function ActivityBar({ active }: { active: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`bg-accent absolute inset-x-0 top-0 z-[2] h-0.5 transition-opacity duration-200 ${
+        active ? 'animate-pulse opacity-100' : 'opacity-0'
+      }`}
+    />
+  )
+}
+
+/**
+ * HRMS → Leave, one page for everyone. Figure cards on top, then — for HR and administrators only —
+ * two tabs: **My leave** (own balances, Apply for leave, own requests with Cancel) and **All
+ * employees** (everyone's requests, Pending first, with ✓ Approve / ✕ Reject). Anyone else sees just
+ * their own leave, with no tabs and no request for everyone's. The cards follow the tab: the
+ * balances on My leave, the status counts (which are also filters) on All employees. Every word,
+ * balance and button comes from the backend's answers.
+ */
+export function LeavePage() {
+  const canReview = useIsAdminOrHr()
+  const [tab, setTab] = useState<Tab>('mine')
+  const showing: Tab = canReview ? tab : 'mine'
+
+  const [year, setYear] = useState(() => new Date().getFullYear())
+  const mine = useMyLeave(year)
+  const requests = useLeaveRequests(canReview)
+  const [applying, setApplying] = useState(false)
+  const [acting, setActing] = useState<{ item: LeaveItem; action: LeaveAction } | null>(
+    null,
+  )
+  const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!notice) return undefined
+    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
+  const { filters } = requests
+  const counts = requests.data?.counts ?? null
+
+  const balanceCards: Kpi[] = (mine.data?.balances ?? []).map((balance) => ({
+    label: balance.name,
+    value: balance.remaining === null ? '—' : String(balance.remaining),
+    info: balance.label || undefined,
+    icon: CalendarCheckIcon,
+    tone: balance.remaining !== null && balance.remaining <= 0 ? 'warning' : 'default',
+  }))
+
+  const statusCard = (
+    status: LeaveStatusTab,
+    label: string,
+    hint: string,
+    icon: Kpi['icon'],
+    tone?: Kpi['tone'],
+  ): Kpi => ({
+    label,
+    value: count(counts?.[status]),
+    info: hint,
+    icon,
+    tone,
+    active: filters.status === status,
+    onClick: () => requests.setFilters({ status }),
+  })
+  const requestCards: Kpi[] = [
+    statusCard('pending', 'Pending', 'Waiting for a decision', ClockIcon, 'warning'),
+    statusCard(
+      'approved',
+      'Approved',
+      'Leave that was approved',
+      CheckCircleIcon,
+      'good',
+    ),
+    statusCard('rejected', 'Rejected', 'Leave that was refused', XCircleIcon, 'danger'),
+    statusCard('cancelled', 'Cancelled', 'Withdrawn requests', XCircleIcon),
+    statusCard('all', 'All requests', 'Every request', ListIcon),
+  ]
+  const cards = showing === 'mine' ? balanceCards : requestCards
+
+  const pendingCount = counts?.pending
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'mine', label: 'My leave' },
+    {
+      id: 'all',
+      label:
+        pendingCount != null && pendingCount > 0
+          ? `All employees (${pendingCount.toLocaleString('en-GB')} pending)`
+          : 'All employees',
+    },
+  ]
+
+  const ask = (item: LeaveItem, action: LeaveAction) => {
+    setNotice(null)
+    setActing({ item, action })
+  }
+  const refreshing = showing === 'mine' ? mine.isFetching : requests.isFetching
+  const retry = showing === 'mine' ? mine.retry : requests.retry
+
+  return (
+    <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
+      <HeaderRefresh visible refreshing={refreshing} onRefresh={retry} />
+
+      {/* The compact cards of the Orders page: small type, the caption in an (i) after the title. */}
+      {cards.length > 0 && <KpiCards compact items={cards} />}
+
+      {canReview && (
+        <div
+          role="tablist"
+          aria-label="Leave sections"
+          className="border-border flex gap-1 overflow-x-auto border-b"
+        >
+          {tabs.map((item) => {
+            const selected = item.id === showing
+            return (
+              <button
+                key={item.id}
+                id={`leave-tab-${item.id}`}
+                role="tab"
+                type="button"
+                aria-selected={selected}
+                aria-controls="leave-tabpanel"
+                onClick={() => {
+                  setNotice(null)
+                  setTab(item.id)
+                }}
+                className={`-mb-px shrink-0 cursor-pointer border-0 border-b-2 bg-transparent px-3 py-2.5 text-[0.85rem] font-semibold whitespace-nowrap transition-colors ${
+                  selected
+                    ? 'border-accent text-text'
+                    : 'text-text-muted hover:text-text border-transparent'
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <div
+        id="leave-tabpanel"
+        role={canReview ? 'tabpanel' : undefined}
+        aria-labelledby={canReview ? `leave-tab-${showing}` : undefined}
+        className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
+      >
+        {notice && <FormMessage tone="success">{notice}</FormMessage>}
+
+        {showing === 'mine' ? (
+          <section aria-label="My leave" className={CARD}>
+            <ActivityBar active={mine.isFetching && !mine.isPending} />
+            <div className="border-border flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+              <h1 className="m-0 text-[1rem] font-semibold">My leave</h1>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="w-28">
+                  <SelectField
+                    compact
+                    inline
+                    id="leave-year"
+                    label="Year"
+                    value={String(year)}
+                    options={yearOptions().map((value) => ({ value, label: value }))}
+                    onChange={(value) => setYear(Number(value))}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotice(null)
+                    setApplying(true)
+                  }}
+                  className="bg-accent text-accent-contrast hover:bg-accent-hover inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border-none px-4 text-[0.85rem] font-semibold shadow-sm transition-colors"
+                >
+                  <PlusIcon width={16} height={16} />
+                  Apply for leave
+                </button>
+              </div>
+            </div>
+            <LeaveList
+              mode="mine"
+              items={mine.data?.items ?? []}
+              isPending={mine.isPending}
+              error={mine.error}
+              hasFilters={false}
+              isStale={mine.isShowingPrevious}
+              onAction={ask}
+              onRetry={mine.retry}
+            />
+          </section>
+        ) : (
+          <>
+            <LeaveToolbar
+              filters={filters}
+              counts={counts}
+              leaveTypes={requests.data?.leaveTypes ?? []}
+              hasFilters={requests.hasFilters}
+              onChange={requests.setFilters}
+              onReset={requests.resetFilters}
+            />
+            <section aria-label="All employees' leave requests" className={CARD}>
+              <ActivityBar active={requests.isFetching && !requests.isPending} />
+              <HighlightQuery query={filters.search}>
+                <LeaveList
+                  mode="requests"
+                  items={requests.items}
+                  isPending={requests.isPending}
+                  error={requests.error}
+                  hasFilters={requests.hasFilters}
+                  isStale={requests.isShowingPrevious}
+                  onAction={ask}
+                  onRetry={requests.retry}
+                  onClearFilters={requests.resetFilters}
+                />
+              </HighlightQuery>
+              {requests.data && requests.data.total > 0 && (
+                <PaginationFooter
+                  page={requests.data.page}
+                  pageSize={filters.pageSize}
+                  total={requests.data.total}
+                  totalPages={requests.data.totalPages}
+                  onPageChange={(page) => requests.setFilters({ page })}
+                  onPageSizeChange={(pageSize) => requests.setFilters({ pageSize })}
+                />
+              )}
+            </section>
+          </>
+        )}
+      </div>
+
+      {applying && (
+        <LeaveApplyDialog
+          leaveTypes={mine.data?.leaveTypes ?? []}
+          onClose={() => setApplying(false)}
+          onDone={(message) => {
+            setApplying(false)
+            setNotice(message)
+          }}
+        />
+      )}
+      {acting && (
+        <LeaveActionDialog
+          key={`${acting.action}-${acting.item.id}`}
+          item={acting.item}
+          action={acting.action}
+          onClose={() => setActing(null)}
+          onDone={(message) => {
+            setActing(null)
+            setNotice(message || 'Done.')
+          }}
+        />
+      )}
+    </div>
+  )
+}

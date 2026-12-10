@@ -86,6 +86,12 @@ export function useCanManagePin(): boolean {
   return role === 'admin' || role === 'hr'
 }
 
+/** True for the `admin` and `hr` roles: the Leave page then also shows every employee's requests. */
+export function useIsAdminOrHr(): boolean {
+  const role = useRole()?.trim().toLowerCase()
+  return role === 'admin' || role === 'hr'
+}
+
 export function useIsOffice(): boolean {
   return isOfficeRole(useRole())
 }

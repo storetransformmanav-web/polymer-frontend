@@ -401,6 +401,29 @@ export function CalendarIcon(props: IconProps) {
   )
 }
 
+/** A calendar with a tick — a person's own leave. */
+export function CalendarCheckIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3" y="4" width="14" height="13" rx="1.6" />
+      <path d="M3 8h14" />
+      <path d="M7 2.5V5.5M13 2.5V5.5" />
+      <path d="m7.4 12.4 1.8 1.8 3.4-3.6" />
+    </svg>
+  )
+}
+
+/** A clipboard with a tick — requests waiting to be approved. */
+export function ClipboardCheckIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="4" y="3.5" width="12" height="14" rx="1.6" />
+      <path d="M7.5 3.5V2.6h5v.9" />
+      <path d="m7.4 11 1.8 1.8 3.4-3.6" />
+    </svg>
+  )
+}
+
 export function ActivityIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

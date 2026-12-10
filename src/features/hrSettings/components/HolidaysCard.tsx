@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { PlusIcon } from '../../../components/ui/icons.tsx'
+import { CalendarIcon, PlusIcon } from '../../../components/ui/icons.tsx'
 import {
   HR_SETTINGS_YEAR_MAX,
   HR_SETTINGS_YEAR_MIN,
@@ -9,10 +9,13 @@ import {
 import { withUnit } from '../utils/format.ts'
 import { AddHolidayDialog } from './AddHolidayDialog.tsx'
 import { HolidayRow } from './HolidayRow.tsx'
-import { CARD, CARD_TITLE, MUTED } from './SettingsCard.tsx'
+import { ADD_BUTTON, CARD, CARD_TITLE, HeadingTile, MUTED } from './SettingsCard.tsx'
 
-const STEP =
-  'border-border-strong bg-bg text-text hover:bg-accent-tint focus-visible:outline-accent h-8 w-8 cursor-pointer rounded-lg border text-[15px] leading-none transition-colors focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40'
+/** Every year the settings can show (the API's own limits). */
+const YEARS = Array.from(
+  { length: HR_SETTINGS_YEAR_MAX - HR_SETTINGS_YEAR_MIN + 1 },
+  (_, index) => HR_SETTINGS_YEAR_MIN + index,
+)
 const TH = 'bg-table-head px-4 py-[9px] text-left'
 
 /** The chosen year's holidays, with arrows to move between years and a button to add one. */
@@ -47,43 +50,49 @@ export function HolidaysCard({
 
   return (
     <section aria-label="Holidays" className={`${CARD} overflow-clip`}>
-      <div className="flex flex-wrap items-center justify-between gap-2.5 p-4">
-        <div className="min-w-0">
-          <h2 className={CARD_TITLE}>Holidays</h2>
-          <p className={`${MUTED} m-0`}>{loading ? 'Loading holidays…' : summary}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <HeadingTile>
+            <CalendarIcon width={20} height={20} />
+          </HeadingTile>
+          <div className="min-w-0">
+            <h2 className={CARD_TITLE}>Holidays</h2>
+            <p className={`${MUTED} m-0`}>
+              {loading
+                ? 'Loading holidays…'
+                : ['Manage company holidays and non-working days.', summary]
+                    .filter(Boolean)
+                    .join(' · ')}
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-label="Previous year"
-            disabled={year <= HR_SETTINGS_YEAR_MIN}
-            onClick={() => showYear(year - 1)}
-            className={STEP}
-          >
-            <span aria-hidden="true">‹</span>
-          </button>
-          <strong aria-live="polite" className="text-text font-bold tabular-nums">
-            {year}
-          </strong>
-          <button
-            type="button"
-            aria-label="Next year"
-            disabled={year >= HR_SETTINGS_YEAR_MAX}
-            onClick={() => showYear(year + 1)}
-            className={STEP}
-          >
-            <span aria-hidden="true">›</span>
-          </button>
+          <label className="border-border-strong bg-bg text-text focus-within:outline-accent relative flex h-9 items-center gap-2 rounded-lg border pr-2 pl-3 text-[13px] font-semibold focus-within:outline-2">
+            <CalendarIcon width={15} height={15} className="text-hr-muted shrink-0" />
+            <span className="sr-only">Year</span>
+            <select
+              aria-live="polite"
+              value={year}
+              onChange={(event) => showYear(Number(event.target.value))}
+              className="text-text cursor-pointer appearance-none border-none bg-transparent pr-1 font-bold tabular-nums outline-none"
+            >
+              {YEARS.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             onClick={() => {
               setAdded(null)
               setAdding(true)
             }}
-            className="bg-hr-accent text-accent-contrast focus-visible:outline-accent ml-1 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border-none px-3 text-[12px] font-semibold transition-opacity hover:opacity-90 focus-visible:outline-2"
+            className={ADD_BUTTON}
           >
             <PlusIcon width={14} height={14} />
-            Add holiday
+            Add Holiday
           </button>
         </div>
       </div>

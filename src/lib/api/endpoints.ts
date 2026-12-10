@@ -14,6 +14,21 @@ import {
 } from './collectionMetafields.ts'
 import { readOrderSummary, type OrderSummary } from './orderSummary.ts'
 import {
+  readLeaveList,
+  readLeaveTypeWrite,
+  readLeavePreview,
+  readLeaveWrite,
+  readMyLeave,
+  type LeaveApplyBody,
+  type LeaveItem,
+  type LeaveList,
+  type LeaveListParams,
+  type LeavePreview,
+  type LeaveTypeBody,
+  type LeaveTypeSetting,
+  type MyLeave,
+} from './leave.ts'
+import {
   readCalculation,
   readOrderReturns,
   readReturn,
@@ -153,6 +168,17 @@ export const ENDPOINTS = {
     holidays: '/hr/holidays',
     /** The holiday on this date (`YYYY-MM-DD`): `PUT` renames it, `DELETE` removes it. */
     holiday: (date: string) => `/hr/holidays/${encodeURIComponent(date)}`,
+    /** `GET` every employee's leave requests (HR / administrators); `POST` applies for leave. */
+    leave: '/hr/leave',
+    /** `GET` the signed-in person's own balances and requests (`?year=`). */
+    leaveMe: '/hr/leave/me',
+    /** `POST` (or `PUT`) adds a leave type in HRMS settings; it answers 405 to a `GET`. */
+    leaveTypes: '/hr/settings/leave-types',
+    /** `POST` — counts the days of a request before it is sent. */
+    leavePreview: '/hr/leave/preview',
+    /** `POST` — `action` is `approve`, `reject` or `cancel` (body `{ note? }`). */
+    leaveAction: (id: string, action: 'approve' | 'reject' | 'cancel') =>
+      `/hr/leave/${encodeURIComponent(id)}/${action}`,
   },
   activity: {
     list: '/activity',
@@ -5879,6 +5905,101 @@ export const api = {
     async deleteHoliday(date: string): Promise<HrHolidaySaved> {
       const data = await apiClient.delete<unknown>(ENDPOINTS.hr.holiday(date))
       return hrHolidaySavedSchema.parse(data)
+    },
+
+    /**
+     * The leave types and their yearly allowances. `/hr/settings/leave-types` answered 405 to a GET
+     * (it is for saving, not reading), so the list is read from `GET /hr/leave/me`, whose
+     * `leave_types` (code, name, colour, paid) and `balances` (days per year) carry everything.
+     */
+    async leaveTypes(): Promise<LeaveTypeSetting[]> {
+      const me = await api.hr.myLeave()
+      const seen = new Set<string>()
+      const rows: LeaveTypeSetting[] = []
+      for (const type of me.leaveTypes) {
+        const balance = me.balances.find((item) => item.code === type.code)
+        seen.add(type.code)
+        rows.push({
+          code: type.code,
+          name: type.name,
+          color: type.color || balance?.color || '',
+          paid: type.paid,
+          daysPerYear: balance?.daysPerYear ?? null,
+          active: null,
+        })
+      }
+      for (const balance of me.balances) {
+        if (!balance.code || seen.has(balance.code)) continue
+        rows.push({
+          code: balance.code,
+          name: balance.name,
+          color: balance.color,
+          paid: null,
+          daysPerYear: balance.daysPerYear,
+          active: null,
+        })
+      }
+      return rows
+    },
+
+    /**
+     * Adds a leave type (`POST /hr/settings/leave-types`). Never retried — a repeat could add it
+     * twice. The one exception, as for the lock keys: if the backend answers **405** (it does not
+     * take `POST` on this address) nothing was done, so the same body is sent once as `PUT`; a 405
+     * from that too is shown as it is.
+     */
+    async addLeaveType(
+      body: LeaveTypeBody,
+    ): Promise<{ leaveType: LeaveTypeSetting | null; message: string }> {
+      try {
+        const data = await apiClient.post<unknown>(ENDPOINTS.hr.leaveTypes, body)
+        return readLeaveTypeWrite(data)
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 405) throw error
+        const data = await apiClient.put<unknown>(ENDPOINTS.hr.leaveTypes, body)
+        return readLeaveTypeWrite(data)
+      }
+    },
+
+    /** The signed-in person's balances and requests (`GET /hr/leave/me`). */
+    async myLeave(year?: number): Promise<MyLeave> {
+      const data = await apiClient.get(ENDPOINTS.hr.leaveMe, {
+        params: year ? { year } : undefined,
+      })
+      return readMyLeave(data)
+    },
+
+    /** Counts the days of a request before it is sent (`POST /hr/leave/preview`). */
+    async previewLeave(body: LeaveApplyBody): Promise<LeavePreview> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.hr.leavePreview, body)
+      return readLeavePreview(data)
+    },
+
+    /** Applies for leave (`POST /hr/leave`). Never retried — a repeat could apply twice. */
+    async applyLeave(
+      body: LeaveApplyBody,
+    ): Promise<{ leave: LeaveItem | null; message: string }> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.hr.leave, body)
+      return readLeaveWrite(data)
+    },
+
+    /** Every employee's leave (`GET /hr/leave`): HR and administrators only. */
+    async leaveList(params: LeaveListParams): Promise<LeaveList> {
+      const data = await apiClient.get(ENDPOINTS.hr.leave, { params })
+      return readLeaveList(data)
+    },
+
+    /** Approves, rejects or cancels a request. Never retried. */
+    async leaveAction(
+      id: string,
+      action: 'approve' | 'reject' | 'cancel',
+      note?: string,
+    ): Promise<{ leave: LeaveItem | null; message: string }> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.hr.leaveAction(id, action),
+        note ? { note } : {},
+      )
+      return readLeaveWrite(data)
     },
 
     /** The signed-in person's own days (`GET /hr/attendance/me`). */

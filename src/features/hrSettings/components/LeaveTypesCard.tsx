@@ -1,0 +1,130 @@
+import { useState } from 'react'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
+import { CalendarCheckIcon, PlusIcon } from '../../../components/ui/icons.tsx'
+import { useLeaveTypes } from '../hooks/useLeaveTypes.ts'
+import { AddLeaveTypeDialog } from './AddLeaveTypeDialog.tsx'
+import { ADD_BUTTON, CARD, CARD_TITLE, HeadingTile, MUTED } from './SettingsCard.tsx'
+
+const TH = 'bg-table-head px-4 py-[9px] text-left'
+const TD = 'px-4 py-[9px]'
+
+/** The leave types and their yearly allowances, with a button to add one. */
+export function LeaveTypesCard() {
+  const leaveTypes = useLeaveTypes()
+  const [adding, setAdding] = useState(false)
+  const [added, setAdded] = useState<string | null>(null)
+  const { types } = leaveTypes
+
+  return (
+    <section aria-label="Leave types" className={`${CARD} overflow-clip`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <HeadingTile>
+            <CalendarCheckIcon width={20} height={20} />
+          </HeadingTile>
+          <div className="min-w-0">
+            <h2 className={CARD_TITLE}>Leave Types</h2>
+            <p className={`${MUTED} m-0`}>
+              {leaveTypes.isPending
+                ? 'Loading leave types…'
+                : 'Manage leave categories, yearly allowance and pay rules.'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setAdded(null)
+            setAdding(true)
+          }}
+          className={ADD_BUTTON}
+        >
+          <PlusIcon width={14} height={14} />
+          Add Leave Type
+        </button>
+      </div>
+
+      {added && (
+        <div className="px-4 pb-3">
+          <FormMessage tone="success">{added}</FormMessage>
+        </div>
+      )}
+      {leaveTypes.error && (
+        <div className="flex flex-wrap items-center gap-3 px-4 pb-3">
+          <FormMessage tone="error">{leaveTypes.error}</FormMessage>
+          <button
+            type="button"
+            onClick={leaveTypes.retry}
+            className="text-hr-accent cursor-pointer border-none bg-transparent p-0 font-semibold underline"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {types.length === 0 ? (
+        !leaveTypes.error && (
+          <p className={`${MUTED} border-border m-0 border-t px-4 py-10 text-center`}>
+            {leaveTypes.isPending ? 'Loading leave types…' : 'No leave types yet.'}
+          </p>
+        )
+      ) : (
+        <div className="relative overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead className="text-text text-[11px] font-bold uppercase">
+              <tr>
+                <th scope="col" className={TH}>
+                  Code
+                </th>
+                <th scope="col" className={TH}>
+                  Name
+                </th>
+                <th scope="col" className={TH}>
+                  Days per year
+                </th>
+                <th scope="col" className={TH}>
+                  Pay
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {types.map((type) => (
+                <tr key={type.code} className="border-border border-t">
+                  <td className={`${TD} font-semibold`}>
+                    <span className="inline-flex items-center gap-2">
+                      {type.color && (
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: type.color }}
+                        />
+                      )}
+                      {type.code}
+                    </span>
+                  </td>
+                  <td className={TD}>{type.name}</td>
+                  <td className={`${TD} tabular-nums`}>
+                    {type.daysPerYear === null ? '—' : type.daysPerYear}
+                  </td>
+                  <td className={TD}>
+                    {type.paid === null ? '—' : type.paid ? 'Paid' : 'Unpaid'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {adding && (
+        <AddLeaveTypeDialog
+          onClose={() => setAdding(false)}
+          onAdded={(message) => {
+            setAdding(false)
+            setAdded(message || 'Leave type added.')
+          }}
+        />
+      )}
+    </section>
+  )
+}

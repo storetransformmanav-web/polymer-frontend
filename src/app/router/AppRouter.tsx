@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { AuthLayout } from '../layouts/AuthLayout.tsx'
 import { DashboardLayout } from '../layouts/DashboardLayout.tsx'
 import { ActivityPage } from '../../features/activity/index.ts'
@@ -14,6 +14,7 @@ import { SageCustomersPage } from '../../features/sageCustomers/index.ts'
 import { SageOrdersPage } from '../../features/sageOrders/index.ts'
 import { SageStockPage } from '../../features/sageStock/index.ts'
 import { LoginPage } from '../../features/auth/index.ts'
+import { LeavePage } from '../../features/leave/index.ts'
 import { LocksPage } from '../../features/locks/index.ts'
 import { OrdersPage } from '../../features/orders/index.ts'
 import { ProductsPage } from '../../features/products/index.ts'
@@ -63,6 +64,10 @@ const router = createBrowserRouter([
           // HRMS → Attendance (the month's grid); `*` lets AttendancePage also serve
           // /hrms/attendance/<user id> (one employee's days).
           { path: 'hrms/attendance/*', element: <AttendancePage /> },
+          // HRMS → Leave: one page for everyone; HR and administrators also get the "All employees" tab.
+          { path: 'hrms/leave', element: <LeavePage /> },
+          // The old Leave Requests address now lives on the Leave page's second tab.
+          { path: 'hrms/leave-requests', element: <Navigate to="/hrms/leave" replace /> },
           // HRMS → Settings (admins only, view only).
           { path: 'hrms/settings', element: <HrSettingsPage /> },
           // Sage 50 → Invoices (a group in the sidebar; more Sage pages can sit beside it). `*` lets

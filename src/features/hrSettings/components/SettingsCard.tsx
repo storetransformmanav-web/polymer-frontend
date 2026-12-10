@@ -23,3 +23,19 @@ export function Tile({ label, children }: { label: string; children: ReactNode }
 export function TileValue({ children }: { children: ReactNode }) {
   return <strong className="text-text block text-[18px] font-bold">{children}</strong>
 }
+
+/** The round-cornered icon tile at the left of a card's heading (leave types, holidays). */
+export function HeadingTile({ children }: { children: ReactNode }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="bg-hr-soft text-hr-accent border-border-strong flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border"
+    >
+      {children}
+    </span>
+  )
+}
+
+/** The solid green button of a settings card ("Add leave type", "Add holiday"). */
+export const ADD_BUTTON =
+  'bg-hr-accent text-accent-contrast focus-visible:outline-accent inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border-none px-3.5 text-[13px] font-semibold transition-opacity hover:opacity-90 focus-visible:outline-2'

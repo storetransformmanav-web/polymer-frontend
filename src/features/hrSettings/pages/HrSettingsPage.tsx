@@ -1,5 +1,6 @@
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HolidaysCard } from '../components/HolidaysCard.tsx'
+import { LeaveTypesCard } from '../components/LeaveTypesCard.tsx'
 import { RoleCard } from '../components/RoleCard.tsx'
 import { OvertimeCard } from '../components/OvertimeCard.tsx'
 import { FixedRulesCard } from '../components/RuleCards.tsx'
@@ -21,7 +22,14 @@ export function HrSettingsPage() {
 
       {/* The design's column, across the full width; its layout follows its own width. */}
       <div className="@container flex w-full shrink-0 flex-col gap-4 text-[13px] leading-[1.45]">
-        <h1 className="sr-only">HRMS Settings</h1>
+        <header className="min-w-0">
+          <h1 className="text-text m-0 text-[22px] leading-tight font-bold">
+            Working Days &amp; Hours
+          </h1>
+          <p className={`${MUTED} m-0 mt-1 text-[13px]`}>
+            Configure working days, hours and rules for each team or role.
+          </p>
+        </header>
 
         {error && (
           <div
@@ -62,13 +70,16 @@ export function HrSettingsPage() {
             )}
 
             <div className="grid gap-4 @[56rem]:grid-cols-[minmax(0,1fr)_340px]">
-              {/* The holidays card is as tall as the two rule cards beside it. */}
-              <HolidaysCard
-                holidays={data.holidays}
-                year={settings.year}
-                loading={settings.isShowingPrevious && !error}
-                onYear={settings.setYear}
-              />
+              {/* Leave types and holidays on the left; the rules beside them, as in the design. */}
+              <div className="flex min-w-0 flex-col gap-4">
+                <LeaveTypesCard />
+                <HolidaysCard
+                  holidays={data.holidays}
+                  year={settings.year}
+                  loading={settings.isShowingPrevious && !error}
+                  onYear={settings.setYear}
+                />
+              </div>
               <div className="flex min-w-0 flex-col gap-4">
                 <OvertimeCard general={data.general} />
                 <FixedRulesCard fixed={data.fixed} />
