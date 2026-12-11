@@ -28,6 +28,7 @@ import {
   ProductsIcon,
   UploadIcon,
   TrashIcon,
+  ExternalLinkIcon,
 } from '../../../components/ui/icons.tsx'
 import { RichTextEditor } from '../../../components/ui/RichTextEditor.tsx'
 import { SafeHtml } from '../../../components/ui/SafeHtml.tsx'
@@ -40,7 +41,10 @@ import type {
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { formatDateTimeAmPm } from '../../../lib/format.ts'
 import { safeUrl } from '../../../lib/safeUrl.ts'
-import { shopifyAdminCollectionUrl } from '../utils/shopifyUrl.ts'
+import {
+  shopifyAdminCollectionUrl,
+  storefrontCollectionUrl,
+} from '../utils/shopifyUrl.ts'
 import { ProductLightbox, type LightboxSlide } from '../../products/index.ts'
 import {
   useCollectionDetails,
@@ -182,6 +186,7 @@ export function CollectionDetailsView({
     collection.shop,
     collection.shopify_id,
   )
+  const storefrontUrl = storefrontCollectionUrl(collection.handle)
   const shopifyId = collection.shopify_id ? String(collection.shopify_id) : ''
 
   // The visible words are for the eye; `HeaderChip` already gives a screen reader its label.
@@ -221,6 +226,18 @@ export function CollectionDetailsView({
             <CopyButton value={shopifyId} label="Copy Shopify ID" />
           </span>
         </HeaderChip>
+      )}
+      {storefrontUrl && (
+        <a
+          href={storefrontUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open the collection on the store"
+          title="Open the collection on the store"
+          className="border-border bg-bg text-text-muted hover:border-accent hover:text-accent focus-visible:outline-accent inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2"
+        >
+          <ExternalLinkIcon width={16} height={16} />
+        </a>
       )}
       {shopifyAdminUrl && (
         <a

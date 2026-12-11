@@ -14,3 +14,17 @@ export function shopifyAdminCollectionUrl(
     return null
   return `https://admin.shopify.com/store/${match[1].toLowerCase()}/collections/${shopifyId}`
 }
+
+const STOREFRONT_ORIGIN = 'https://polymeruk.com'
+
+/**
+ * The collection's page on the public store — `https://polymeruk.com/collections/<handle>` — or
+ * null when it has no handle. The handle (the collection's URL name) is the only part taken from
+ * the data, as one URL-encoded path segment.
+ */
+export function storefrontCollectionUrl(
+  handle: string | null | undefined,
+): string | null {
+  const name = (handle ?? '').trim()
+  return name ? `${STOREFRONT_ORIGIN}/collections/${encodeURIComponent(name)}` : null
+}

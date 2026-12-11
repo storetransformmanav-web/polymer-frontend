@@ -7,6 +7,7 @@ import {
   ShopifyIcon,
   LayersIcon,
   TrashIcon,
+  ExternalLinkIcon,
 } from '../../../components/ui/icons.tsx'
 import {
   ROW_ACTION,
@@ -28,7 +29,10 @@ import {
   type ConditionLine,
 } from '../utils/conditions.ts'
 import { collectionTableMinWidthRem, type CollectionColumnDef } from '../utils/columns.ts'
-import { shopifyAdminCollectionUrl } from '../utils/shopifyUrl.ts'
+import {
+  shopifyAdminCollectionUrl,
+  storefrontCollectionUrl,
+} from '../utils/shopifyUrl.ts'
 import { count, MESSAGE_BUTTON } from '../utils/ui.ts'
 
 // No alignment in the base classes: each column sets its own, header and cells alike.
@@ -305,6 +309,24 @@ function ShopifyLink({ collection }: { collection: CollectionListItem }) {
   )
 }
 
+/** Opens the collection's page on the public store (`/collections/<handle>`) in a new tab. */
+function StorefrontLink({ collection }: { collection: CollectionListItem }) {
+  const href = storefrontCollectionUrl(collection.handle)
+  if (!href) return null
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open ${collection.title} on the store`}
+      title="Open on the store"
+      className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
+    >
+      <ExternalLinkIcon width={15} height={15} />
+    </a>
+  )
+}
+
 /**
  * The collections: a sticky-header table from `md` up (picture, title and handle, products,
  * store, last updated, View), stacked cards below it. It draws the loading, error
@@ -486,6 +508,7 @@ export function CollectionsList({
                           >
                             <Highlight text={collection.title} />
                           </button>
+                          <StorefrontLink collection={collection} />
                           <ShopifyLink collection={collection} />
                         </span>
                       </span>
