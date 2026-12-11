@@ -30,6 +30,16 @@ import {
   type MyLeave,
 } from './leave.ts'
 import {
+  employeePayrollResponseSchema,
+  payrollResponseSchema,
+  payrollSettingsResponseSchema,
+  type EmployeePayroll,
+  type EmployeePayrollParams,
+  type Payroll,
+  type PayrollParams,
+  type PayrollSettingsAnswer,
+} from './payroll.ts'
+import {
   readCalculation,
   readOrderReturns,
   readReturn,
@@ -177,6 +187,17 @@ export const ENDPOINTS = {
     leaveTypes: '/hr/settings/leave-types',
     /** `PUT` — edits one leave type; only the fields sent change, the code never does. */
     leaveType: (code: string) => `/hr/settings/leave-types/${encodeURIComponent(code)}`,
+    /** `GET` the payroll page: one row per employee for a week or month (administrators). */
+    payroll: '/hr/payroll',
+    /** `GET` the same payroll as a CSV file. */
+    payrollExport: '/hr/payroll/export',
+    /** `GET` one employee's payroll and every day of the period (`ref` = employee ID or CRM user ID). */
+    payrollEmployee: (ref: string) => `/hr/payroll/employees/${encodeURIComponent(ref)}`,
+    /** `GET` one employee's payroll as a CSV file (same period words, no paging). */
+    payrollEmployeeExport: (ref: string) =>
+      `/hr/payroll/employees/${encodeURIComponent(ref)}/export`,
+    /** `GET` / `PUT` the payroll settings (the overtime rate). */
+    payrollSettings: '/hr/payroll/settings',
     /** `POST` — counts the days of a request before it is sent. */
     leavePreview: '/hr/leave/preview',
     /** `POST` — `action` is `approve`, `reject` or `cancel` (body `{ note? }`). */
@@ -5925,6 +5946,51 @@ export const api = {
     async renameHoliday(date: string, name: string): Promise<HrHolidaySaved> {
       const data = await apiClient.put<unknown>(ENDPOINTS.hr.holiday(date), { name })
       return hrHolidaySavedSchema.parse(data)
+    },
+
+    /** The payroll for a week or month (`GET /hr/payroll`), filtered, sorted and paged by the server. */
+    async payroll(params: PayrollParams): Promise<Payroll> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.hr.payroll, { params })
+      return payrollResponseSchema.parse(data)
+    },
+
+    /** One employee's payroll: the row and every day of a week or month (`GET /hr/payroll/employees/{ref}`). */
+    async employeePayroll(
+      ref: string,
+      params: EmployeePayrollParams,
+    ): Promise<EmployeePayroll> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.hr.payrollEmployee(ref), {
+        params,
+      })
+      return employeePayrollResponseSchema.parse(data)
+    },
+
+    /** One employee's payroll as the text of a CSV file (`GET /hr/payroll/employees/{ref}/export`). */
+    async exportEmployeePayroll(
+      ref: string,
+      params: EmployeePayrollParams,
+      signal?: AbortSignal,
+    ): Promise<string> {
+      return readCsvFile(ENDPOINTS.hr.payrollEmployeeExport(ref), params, signal)
+    },
+
+    /** The payroll as the text of a CSV file (`GET /hr/payroll/export`, same filters, no paging). */
+    async exportPayroll(params: PayrollParams, signal?: AbortSignal): Promise<string> {
+      return readCsvFile(ENDPOINTS.hr.payrollExport, params, signal)
+    },
+
+    /** The payroll settings (`GET /hr/payroll/settings`). */
+    async payrollSettings(): Promise<PayrollSettingsAnswer> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.hr.payrollSettings)
+      return payrollSettingsResponseSchema.parse(data)
+    },
+
+    /** Saves the overtime rate in pounds per hour (`PUT /hr/payroll/settings`). Never retried. */
+    async savePayrollSettings(overtimeRate: number): Promise<PayrollSettingsAnswer> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.hr.payrollSettings, {
+        overtime_rate: overtimeRate,
+      })
+      return payrollSettingsResponseSchema.parse(data)
     },
 
     /** Removes the holiday on a date (`DELETE /hr/holidays/{date}`). Never retried. */

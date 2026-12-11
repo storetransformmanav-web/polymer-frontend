@@ -15,6 +15,7 @@ import { SageOrdersPage } from '../../features/sageOrders/index.ts'
 import { SageStockPage } from '../../features/sageStock/index.ts'
 import { LoginPage } from '../../features/auth/index.ts'
 import { LeavePage } from '../../features/leave/index.ts'
+import { PayrollEmployeePage, PayrollPage } from '../../features/payroll/index.ts'
 import { LocksPage } from '../../features/locks/index.ts'
 import { OrdersPage } from '../../features/orders/index.ts'
 import { ProductsPage } from '../../features/products/index.ts'
@@ -69,6 +70,8 @@ const router = createBrowserRouter([
           // The old Leave Requests address now lives on the Leave page's second tab.
           { path: 'hrms/leave-requests', element: <Navigate to="/hrms/leave" replace /> },
           // HRMS → Settings (admins only, view only).
+          { path: 'hrms/payroll', element: <PayrollPage /> },
+          { path: 'hrms/payroll/:ref', element: <PayrollEmployeePage /> },
           { path: 'hrms/settings', element: <HrSettingsPage /> },
           // Sage 50 → Invoices (a group in the sidebar; more Sage pages can sit beside it). `*` lets
           // InvoicesPage also serve /sage/invoices/<number> and /sage/invoices/customer/<ref>.

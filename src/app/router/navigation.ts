@@ -221,6 +221,14 @@ export const NAV_ENTRIES: NavEntry[] = [
         badge: 'In Progress',
       },
       {
+        // Administrators and HR: a row per employee for a week or month, with the pay worked out by the backend.
+        to: '/hrms/payroll',
+        label: 'Payroll',
+        adminOnly: true,
+        icon: PoundIcon,
+        fillHeight: true,
+      },
+      {
         to: '/hrms/settings',
         label: 'Settings',
         adminOnly: true,

@@ -1,0 +1,307 @@
+import { Fragment, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Highlight } from '../../../components/ui/Highlight.tsx'
+import { ChevronRightIcon } from '../../../components/ui/icons.tsx'
+import { formatCurrency } from '../../../lib/format.ts'
+import type { PayrollRow } from '../../../lib/api/payroll.ts'
+import { shortNote } from '../utils/format.ts'
+
+const TH =
+  'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-3 text-left text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
+const TD = 'px-3 py-2.5 align-middle text-left'
+const SKELETON_ROWS = 8
+
+interface PayrollTableProps {
+  items: PayrollRow[]
+  currency: string
+  isPending: boolean
+  error: string | null
+  hasFilters: boolean
+  isStale: boolean
+  /** The query string of the period on screen (`?period=month&month=2026-12`), kept when a name is opened. */
+  detailQuery?: string
+  onRetry: () => void
+  onClearFilters: () => void
+}
+
+const MESSAGE_BUTTON =
+  'border-border bg-bg text-text hover:border-accent cursor-pointer rounded-lg border px-4 py-2 text-[0.82rem] font-semibold transition-colors'
+
+function Avatar({ initials }: { initials: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="bg-accent-tint text-accent inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold"
+    >
+      {initials || '–'}
+    </span>
+  )
+}
+
+function Pill({ children }: { children: string }) {
+  return (
+    <span className="bg-accent-tint text-text-muted inline-block rounded-full px-2 py-0.5 text-[0.68rem] font-semibold capitalize">
+      {children}
+    </span>
+  )
+}
+
+export function PayrollBreakdown({
+  row,
+  currency,
+  className = 'mt-0 mr-4 mb-3.5 ml-11',
+}: {
+  row: PayrollRow
+  currency: string
+  className?: string
+}) {
+  const counts: [string, number][] = [
+    ['Working days', row.working_days],
+    ['Paid leave days', row.paid_leave_days],
+    ['Present days', row.present_days],
+    ['Unpaid leave days', row.unpaid_leave_days],
+    ['Absent days', row.absent_days],
+    ['Holiday days', row.holiday_days],
+    ['Late days', row.late_days],
+    ['Incomplete days', row.incomplete_days],
+  ]
+  if (row.not_employed_days > 0) counts.push(['Not employed days', row.not_employed_days])
+  const GRID = 'grid grid-cols-[1.1fr_2fr_1fr] gap-2'
+  return (
+    <div
+      className={`border-border bg-surface ${className} flex flex-wrap gap-6 border px-4 py-3.5 text-left`}
+    >
+      {row.pay ? (
+        <div className="min-w-0 flex-[1_1_440px]">
+          <div className="mb-2 text-[0.9rem] font-bold">Pay breakdown</div>
+          <div
+            className={`${GRID} bg-table-head px-2.5 py-1.5 text-[0.7rem] font-bold tracking-wide uppercase`}
+          >
+            <span>Item</span>
+            <span>Detail</span>
+            <span className="text-right">Amount</span>
+          </div>
+          {row.pay.lines.map((line, index) => (
+            <div
+              key={`${line.key}-${index}`}
+              className={`${GRID} border-border border-b px-2.5 py-1.5 text-[0.82rem]`}
+            >
+              <span>{line.label}</span>
+              <span className="text-text-muted">{line.detail || '—'}</span>
+              <span className="text-right tabular-nums">
+                {formatCurrency(line.amount, currency)}
+              </span>
+            </div>
+          ))}
+          <div className="bg-accent-tint flex justify-between px-2.5 py-2 text-[0.85rem] font-bold">
+            <span>Total pay</span>
+            <span className="tabular-nums">
+              {row.pay.total_pay_text || formatCurrency(row.pay.total_pay, currency)}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-warning-bg text-warning border-warning min-w-0 flex-[1_1_440px] self-start border px-3.5 py-3 text-[0.82rem]">
+          {shortNote(row.note)}
+        </div>
+      )}
+      <dl className="m-0 grid min-w-0 flex-[1_1_300px] grid-cols-2 content-start gap-x-7 text-[0.82rem]">
+        {counts.map(([label, value]) => (
+          <div key={label} className="border-border flex justify-between border-b py-1.5">
+            <dt className="text-text-muted">{label}</dt>
+            <dd className="m-0 font-semibold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+/** One row per employee; the chevron opens how the pay is made up. Every figure is the backend's. */
+export function PayrollTable({
+  items,
+  currency,
+  isPending,
+  error,
+  hasFilters,
+  isStale,
+  detailQuery = '',
+  onRetry,
+  onClearFilters,
+}: PayrollTableProps) {
+  const navigate = useNavigate()
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (id: string) =>
+    setOpen((current) => {
+      const next = new Set(current)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+
+  if (error) {
+    return (
+      <div className="text-text-muted flex flex-col items-center gap-3 px-4 py-14 text-center text-[0.9rem]">
+        <p className="m-0">{error}</p>
+        <button type="button" onClick={onRetry} className={MESSAGE_BUTTON}>
+          Try again
+        </button>
+      </div>
+    )
+  }
+  if (!isPending && items.length === 0) {
+    return (
+      <div className="text-text-muted flex flex-col items-center gap-3 px-4 py-14 text-center text-[0.9rem]">
+        <p className="m-0">
+          {hasFilters
+            ? 'No employees match these filters.'
+            : 'No payroll for this period.'}
+        </p>
+        {hasFilters && (
+          <button type="button" onClick={onClearFilters} className={MESSAGE_BUTTON}>
+            Clear All
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={`relative min-h-0 flex-1 overflow-auto transition-opacity ${isStale ? 'opacity-60' : ''}`}
+    >
+      <table className="w-full min-w-[1100px] border-collapse text-[0.85rem]">
+        <thead>
+          <tr>
+            <th className={`${TH} w-10`}>
+              <span className="sr-only">Details</span>
+            </th>
+            <th className={TH}>Employee</th>
+            <th className={TH}>Employee code</th>
+            <th className={TH}>Role</th>
+            <th className={TH}>Salary</th>
+            <th className={TH}>
+              Days{' '}
+              <span className="text-text-muted font-medium tracking-normal normal-case">
+                Work / Present / Leave
+              </span>
+            </th>
+            <th className={TH}>Worked</th>
+            <th className={TH}>Overtime</th>
+            <th className={TH}>Total pay</th>
+          </tr>
+        </thead>
+        <tbody aria-busy={isPending}>
+          {isPending
+            ? Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                <tr key={index} className="border-border border-b">
+                  <td colSpan={9} className="px-3 py-3">
+                    <div className="bg-border h-5 animate-pulse rounded" />
+                  </td>
+                </tr>
+              ))
+            : items.map((row) => {
+                const id = row.employee.user_id || row.employee.employee_code
+                const expanded = open.has(id)
+                const panel = `payroll-detail-${id}`
+                return (
+                  <Fragment key={id}>
+                    <tr
+                      onClick={(event) => {
+                        // A click on the row opens the employee; buttons and links keep their own job.
+                        if ((event.target as HTMLElement).closest('a,button')) return
+                        void navigate(
+                          `/hrms/payroll/${encodeURIComponent(id)}${detailQuery}`,
+                        )
+                      }}
+                      className="border-border hover:bg-accent-tint/60 cursor-pointer border-b transition-colors"
+                    >
+                      <td className={TD}>
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          aria-controls={panel}
+                          aria-label={`${expanded ? 'Hide' : 'Show'} pay details for ${row.employee.full_name}`}
+                          onClick={() => toggle(id)}
+                          className="text-text-muted hover:text-accent cursor-pointer border-none bg-transparent p-1"
+                        >
+                          <ChevronRightIcon
+                            width={16}
+                            height={16}
+                            className={`transition-transform ${expanded ? 'rotate-90' : ''}`}
+                          />
+                        </button>
+                      </td>
+                      <td className={TD}>
+                        <div className="flex items-center gap-2.5">
+                          <Avatar initials={row.employee.initials} />
+                          <div className="min-w-0">
+                            <div className="font-semibold">
+                              <Link
+                                to={`/hrms/payroll/${encodeURIComponent(id)}${detailQuery}`}
+                                className="text-text hover:text-accent hover:underline"
+                              >
+                                <Highlight text={row.employee.full_name} />
+                              </Link>
+                            </div>
+                            {!row.is_active && (
+                              <div className="text-text-muted text-[0.74rem]">
+                                Inactive
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className={`${TD} tabular-nums`}>
+                        <Highlight text={row.employee.employee_code} />
+                      </td>
+                      <td className={TD}>{row.employee.role_label || '—'}</td>
+                      <td className={TD}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{row.salary_text || '—'}</span>
+                          {row.salary_type && <Pill>{row.salary_type}</Pill>}
+                        </div>
+                      </td>
+                      <td className={`${TD} tabular-nums`}>
+                        {row.salary_type
+                          ? `${row.working_days} / ${row.present_days} / ${row.paid_leave_days + row.unpaid_leave_days}`
+                          : '—'}
+                      </td>
+                      <td className={TD}>
+                        <div className="font-medium">{row.worked || '—'}</div>
+                        {row.expected && (
+                          <div className="text-text-muted text-[0.74rem]">
+                            of {row.expected}
+                          </div>
+                        )}
+                      </td>
+                      <td className={TD}>{row.overtime || '—'}</td>
+                      <td className={TD}>
+                        <span
+                          className={`inline-block max-w-[16rem] rounded-lg px-3 py-1.5 tabular-nums ${
+                            row.pay
+                              ? 'bg-accent-tint text-accent text-[0.88rem] font-bold'
+                              : 'bg-warning-bg text-warning text-[0.78rem] font-semibold'
+                          }`}
+                        >
+                          {row.pay
+                            ? row.pay.total_pay_text ||
+                              formatCurrency(row.pay.total_pay, currency)
+                            : shortNote(row.note) || '—'}
+                        </span>
+                      </td>
+                    </tr>
+                    {expanded && (
+                      <tr id={panel} className="border-border border-b">
+                        <td colSpan={9} className="p-0">
+                          <PayrollBreakdown row={row} currency={currency} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                )
+              })}
+        </tbody>
+      </table>
+    </div>
+  )
+}

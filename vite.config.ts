@@ -14,6 +14,7 @@ const sharedHosts = [
   '.ngrok.io',
   '.trycloudflare.com',
   '.loca.lt',
+  '192.168.0.94',
 ]
 
 // https://vite.dev/config/
