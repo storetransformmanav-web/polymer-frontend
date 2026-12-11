@@ -1,7 +1,12 @@
 import { Fragment, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
-import { ChevronRightIcon } from '../../../components/ui/icons.tsx'
+import { ChevronRightIcon, EyeIcon } from '../../../components/ui/icons.tsx'
+import {
+  ROW_ACTION,
+  ROW_ACTION_ICON,
+  ROW_ACTIONS,
+} from '../../../components/ui/rowActions.ts'
 import { formatCurrency } from '../../../lib/format.ts'
 import type { PayrollRow } from '../../../lib/api/payroll.ts'
 import { shortNote } from '../utils/format.ts'
@@ -188,13 +193,14 @@ export function PayrollTable({
             <th className={TH}>Worked</th>
             <th className={TH}>Overtime</th>
             <th className={TH}>Total pay</th>
+            <th className={`${TH} text-center`}>Actions</th>
           </tr>
         </thead>
         <tbody aria-busy={isPending}>
           {isPending
             ? Array.from({ length: SKELETON_ROWS }, (_, index) => (
                 <tr key={index} className="border-border border-b">
-                  <td colSpan={9} className="px-3 py-3">
+                  <td colSpan={10} className="px-3 py-3">
                     <div className="bg-border h-5 animate-pulse rounded" />
                   </td>
                 </tr>
@@ -289,10 +295,27 @@ export function PayrollTable({
                             : shortNote(row.note) || '—'}
                         </span>
                       </td>
+                      <td className={`${TD} text-center`}>
+                        <span className={ROW_ACTIONS}>
+                          <button
+                            type="button"
+                            aria-label={`View ${row.employee.full_name}`}
+                            title="View"
+                            onClick={() =>
+                              void navigate(
+                                `/hrms/payroll/${encodeURIComponent(id)}${detailQuery}`,
+                              )
+                            }
+                            className={ROW_ACTION}
+                          >
+                            <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+                          </button>
+                        </span>
+                      </td>
                     </tr>
                     {expanded && (
                       <tr id={panel} className="border-border border-b">
-                        <td colSpan={9} className="p-0">
+                        <td colSpan={10} className="p-0">
                           <PayrollBreakdown row={row} currency={currency} />
                         </td>
                       </tr>

@@ -63,3 +63,60 @@ export function withoutSummaryRows(csv: string, heading = 'Date'): string {
   )
   return at > 0 ? lines.slice(at).join('\r\n') : csv
 }
+
+/** "2026-12-01" → "01 Dec 2026" (the calendar day as sent, no time-zone shift). */
+export function dayLabel(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
+  if (!m) return date || '—'
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(
+    'en-GB',
+    { day: '2-digit', month: 'short', year: 'numeric' },
+  )
+}
+
+/** The short name of a neighbouring period from the API's `previous` / `next` ("2026-11" → "Nov 2026", a week → "30 Nov"). */
+export function anchorLabel(anchor: string | null): string {
+  if (!anchor) return ''
+  const month = /^(\d{4})-(\d{2})$/.exec(anchor)
+  if (month)
+    return new Date(Number(month[1]), Number(month[2]) - 1, 1).toLocaleDateString(
+      'en-GB',
+      { month: 'short', year: 'numeric' },
+    )
+  const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(anchor)
+  return day
+    ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).toLocaleDateString(
+        'en-GB',
+        { day: 'numeric', month: 'short' },
+      )
+    : anchor
+}
+
+/** A backend word such as `week_off` read as text ("Week off"). */
+export function plainWord(value: string | null | undefined): string {
+  const text = (value ?? '').replace(/[_-]+/g, ' ').trim()
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '—'
+}
+
+/** An ISO date-time as "11 Dec 2026, 07:08 AM". */
+export function stampText(value: string | null | undefined): string {
+  if (!value) return '—'
+  const d = new Date(value)
+  return Number.isNaN(d.getTime())
+    ? value
+    : d.toLocaleString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      })
+}
+
+/** Drops everything from the first blank line on (the summary block under an employee's days). */
+export function withoutFooterRows(csv: string): string {
+  const lines = csv.split(/\r?\n/)
+  const at = lines.findIndex((l) => l.replace(/[,;\t"\s]/g, '') === '')
+  return at > 0 ? lines.slice(0, at).join('\r\n') : csv
+}
