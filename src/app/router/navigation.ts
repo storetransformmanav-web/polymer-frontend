@@ -218,7 +218,7 @@ export const NAV_ENTRIES: NavEntry[] = [
         label: 'Leave',
         icon: CalendarCheckIcon,
         fillHeight: true,
-        badge: 'In Progress',
+        // badge: 'In Progress',
       },
       {
         // Administrators and HR: a row per employee for a week or month, with the pay worked out by the backend.
