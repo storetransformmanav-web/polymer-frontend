@@ -1,5 +1,6 @@
 import type { HrRoleSettings } from '../../../lib/api/endpoints.ts'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
+import { CalendarIcon, ClockIcon, UsersIcon } from '../../../components/ui/icons.tsx'
 import { useCardEdit } from '../hooks/useCardEdit.ts'
 import { useSaveRoleSchedule } from '../hooks/useHrSettingsWrites.ts'
 import { roleBody, roleChanges, roleDraft, roleErrors } from '../utils/draft.ts'
@@ -74,12 +75,20 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
     <>
       <article aria-label={name} className={`${CARD} flex flex-col overflow-clip`}>
         <header className="bg-page border-table-head flex flex-wrap items-center justify-between gap-2.5 border-b px-3.5 py-2">
-          <h3
-            className="text-text m-0 min-w-0 truncate text-[14px] font-bold"
-            title={name}
-          >
-            {name}
-          </h3>
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="bg-accent-tint text-hr-accent flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+            >
+              <UsersIcon width={15} height={15} />
+            </span>
+            <h3
+              className="text-text m-0 min-w-0 truncate text-[14px] font-bold"
+              title={name}
+            >
+              {name}
+            </h3>
+          </span>
           <span className="flex flex-wrap items-center gap-1.5">
             {role.configured === false && (
               <span className="bg-warning-bg text-warning rounded-full px-[9px] py-[3px] text-[11px] font-semibold">
@@ -127,7 +136,7 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
           />
 
           <div className="grid grid-cols-2 gap-2">
-            <Tile label="Daily hours">
+            <Tile label="Daily hours" icon={<ClockIcon width={18} height={18} />}>
               {draft ? (
                 <SettingInput
                   label={`Daily hours for ${name}`}
@@ -143,7 +152,7 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
                 <TileValue>{daily}</TileValue>
               )}
             </Tile>
-            <Tile label="Weekly hours">
+            <Tile label="Weekly hours" icon={<CalendarIcon width={18} height={18} />}>
               {draft ? (
                 <span className={`${MUTED} block pt-1`}>Updates after saving</span>
               ) : (
@@ -152,44 +161,62 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
             </Tile>
           </div>
 
-          <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-[7px] text-[12px]">
-            {!draft && (
-              <>
-                <dt className={TERM}>Working days</dt>
-                <dd className={VALUE}>{role.working_days_label || DASH}</dd>
-              </>
-            )}
-            <dt className={TERM}>Shift start</dt>
-            <dd className={VALUE}>
-              {draft ? (
-                <SettingInput
-                  label={`Shift start for ${name}`}
-                  type="time"
-                  value={draft.shiftStart}
-                  onChange={(event) => edit.change({ shiftStart: event.target.value })}
-                />
-              ) : (
-                role.shift_start || DASH
-              )}
-            </dd>
-            <dt className={TERM}>{draft ? 'Late grace (min)' : 'Late grace'}</dt>
-            <dd className={VALUE}>
-              {draft ? (
-                <SettingInput
-                  label={`Late grace in minutes for ${name}`}
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  step="1"
-                  value={draft.lateGrace}
-                  error={edit.errors.lateGrace}
-                  onChange={(event) => edit.change({ lateGrace: event.target.value })}
-                />
-              ) : (
-                minutes(role.late_grace_minutes)
-              )}
-            </dd>
-          </dl>
+          {!draft && (
+            <dl className="border-border m-0 grid grid-cols-3 gap-2 border-t pt-3 text-[12px]">
+              <div className="min-w-0">
+                <dt className="text-hr-muted">Working days</dt>
+                <dd className="text-text m-0 mt-0.5 font-semibold break-words">
+                  {role.working_days_label || DASH}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-hr-muted">Shift start</dt>
+                <dd className="text-text m-0 mt-0.5 font-semibold">
+                  {role.shift_start || DASH}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-hr-muted">Late grace</dt>
+                <dd className="text-text m-0 mt-0.5 font-semibold">
+                  {minutes(role.late_grace_minutes)}
+                </dd>
+              </div>
+            </dl>
+          )}
+          {draft && (
+            <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-[7px] text-[12px]">
+              <dt className={TERM}>Shift start</dt>
+              <dd className={VALUE}>
+                {draft ? (
+                  <SettingInput
+                    label={`Shift start for ${name}`}
+                    type="time"
+                    value={draft.shiftStart}
+                    onChange={(event) => edit.change({ shiftStart: event.target.value })}
+                  />
+                ) : (
+                  role.shift_start || DASH
+                )}
+              </dd>
+              <dt className={TERM}>{draft ? 'Late grace (min)' : 'Late grace'}</dt>
+              <dd className={VALUE}>
+                {draft ? (
+                  <SettingInput
+                    label={`Late grace in minutes for ${name}`}
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    step="1"
+                    value={draft.lateGrace}
+                    error={edit.errors.lateGrace}
+                    onChange={(event) => edit.change({ lateGrace: event.target.value })}
+                  />
+                ) : (
+                  minutes(role.late_grace_minutes)
+                )}
+              </dd>
+            </dl>
+          )}
           {/* Lets Enter submit the form; the buttons people see are in the header. */}
           <button type="submit" tabIndex={-1} aria-hidden="true" className="hidden" />
         </form>

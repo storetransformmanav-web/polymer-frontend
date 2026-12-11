@@ -21,15 +21,9 @@ export function HrSettingsPage() {
       <HeaderRefresh refreshing={settings.isFetching} onRefresh={settings.retry} />
 
       {/* The design's column, across the full width; its layout follows its own width. */}
-      <div className="@container flex w-full shrink-0 flex-col gap-4 text-[13px] leading-[1.45]">
-        <header className="min-w-0">
-          <h1 className="text-text m-0 text-[22px] leading-tight font-bold">
-            Working Days &amp; Hours
-          </h1>
-          <p className={`${MUTED} m-0 mt-1 text-[13px]`}>
-            Configure working days, hours and rules for each team or role.
-          </p>
-        </header>
+      <div className="@container flex w-full shrink-0 flex-col gap-3 text-[13px] leading-[1.45]">
+        {/* No visible heading: the top bar already names the page. */}
+        <h1 className="sr-only">Working Days &amp; Hours</h1>
 
         {error && (
           <div
@@ -56,34 +50,32 @@ export function HrSettingsPage() {
           </div>
         ) : (
           <>
-            <h2 className={CARD_TITLE}>Working days and hours</h2>
+            <h2 className="sr-only">Working days and hours</h2>
             {roles.length === 0 ? (
               <p className={`${CARD} ${MUTED} m-0 px-4 py-8 text-center`}>
                 No roles to show.
               </p>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-3">
+              <div className="grid grid-cols-1 gap-3 @[30rem]:grid-cols-2 @[44rem]:grid-cols-3 @[64rem]:grid-cols-5">
                 {roles.map((role) => (
                   <RoleCard key={role.role} role={role} />
                 ))}
               </div>
             )}
 
-            <div className="grid gap-4 @[56rem]:grid-cols-[minmax(0,1fr)_340px]">
-              {/* Leave types and holidays on the left; the rules beside them, as in the design. */}
-              <div className="flex min-w-0 flex-col gap-4">
-                <LeaveTypesCard />
-                <HolidaysCard
-                  holidays={data.holidays}
-                  year={settings.year}
-                  loading={settings.isShowingPrevious && !error}
-                  onYear={settings.setYear}
-                />
-              </div>
-              <div className="flex min-w-0 flex-col gap-4">
-                <OvertimeCard general={data.general} />
-                <FixedRulesCard fixed={data.fixed} />
-              </div>
+            {/* As in the design: leave types beside holidays, then overtime beside the fixed rules. */}
+            <div className="grid items-stretch gap-3 @[56rem]:grid-cols-2">
+              <LeaveTypesCard />
+              <HolidaysCard
+                holidays={data.holidays}
+                year={settings.year}
+                loading={settings.isShowingPrevious && !error}
+                onYear={settings.setYear}
+              />
+            </div>
+            <div className="grid items-stretch gap-3 @[56rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+              <OvertimeCard general={data.general} />
+              <FixedRulesCard fixed={data.fixed} />
             </div>
           </>
         )}

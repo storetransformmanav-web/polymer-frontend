@@ -1,4 +1,5 @@
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
+import { ClockIcon, InfoIcon } from '../../../components/ui/icons.tsx'
 import type { HrGeneralSettings } from '../../../lib/api/endpoints.ts'
 import { useCardEdit } from '../hooks/useCardEdit.ts'
 import { useSaveHrGeneral } from '../hooks/useHrSettingsWrites.ts'
@@ -45,7 +46,7 @@ export function OvertimeCard({
 
   return (
     <>
-      <section aria-label="Overtime rules" className={`${CARD} p-4`}>
+      <section aria-label="Overtime rules" className={`${CARD} p-3.5`}>
         <form
           noValidate
           className="flex flex-col gap-2.5"
@@ -58,7 +59,10 @@ export function OvertimeCard({
           }}
         >
           <div className="flex items-center justify-between gap-2.5">
-            <h2 className={CARD_TITLE}>Overtime rules</h2>
+            <h2 className={`${CARD_TITLE} flex items-center gap-2`}>
+              <ClockIcon width={20} height={20} className="text-hr-accent" />
+              Overtime rules
+            </h2>
             <EditControls
               name="overtime rules"
               editing={draft !== null}
@@ -91,6 +95,15 @@ export function OvertimeCard({
               </Tile>
             ))}
           </div>
+          {!draft && general?.overtime_grace_minutes != null && (
+            <p className={`${MUTED} m-0 flex items-start gap-1.5`}>
+              <InfoIcon width={14} height={14} className="mt-0.5 shrink-0" />
+              <span>
+                Overtime counts after {minutes(general.overtime_grace_minutes)}; time
+                within that is grace time.
+              </span>
+            </p>
+          )}
           {updated && <p className={`${MUTED} m-0`}>{updated}</p>}
           <button type="submit" tabIndex={-1} aria-hidden="true" className="hidden" />
         </form>

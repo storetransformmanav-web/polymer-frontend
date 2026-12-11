@@ -1,14 +1,22 @@
 import { useState } from 'react'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { CalendarCheckIcon, PencilIcon, PlusIcon } from '../../../components/ui/icons.tsx'
+import {
+  CalendarCheckIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+} from '../../../components/ui/icons.tsx'
 import {
   ROW_ACTION,
+  ROW_ACTION_DANGER,
   ROW_ACTION_ICON,
   ROW_ACTIONS,
 } from '../../../components/ui/rowActions.ts'
+import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import type { LeaveTypeSetting } from '../../../lib/api/leave.ts'
-import { useLeaveTypes } from '../hooks/useLeaveTypes.ts'
+import { useDeleteLeaveType, useLeaveTypes } from '../hooks/useLeaveTypes.ts'
 import { AddLeaveTypeDialog } from './AddLeaveTypeDialog.tsx'
+import { DeleteLeaveTypeDialog } from './DeleteLeaveTypeDialog.tsx'
 import { EditLeaveTypeDialog } from './EditLeaveTypeDialog.tsx'
 import { ADD_BUTTON, CARD, CARD_TITLE, HeadingTile, MUTED } from './SettingsCard.tsx'
 
@@ -21,11 +29,13 @@ export function LeaveTypesCard() {
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState<string | null>(null)
   const [editing, setEditing] = useState<LeaveTypeSetting | null>(null)
+  const [deleting, setDeleting] = useState<LeaveTypeSetting | null>(null)
+  const remove = useDeleteLeaveType()
   const { types } = leaveTypes
 
   return (
     <section aria-label="Leave types" className={`${CARD} overflow-clip`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <HeadingTile>
             <CalendarCheckIcon width={20} height={20} />
@@ -134,6 +144,19 @@ export function LeaveTypesCard() {
                       >
                         <PencilIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
                       </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete leave type ${type.code}`}
+                        title="Delete"
+                        onClick={() => {
+                          remove.reset()
+                          setAdded(null)
+                          setDeleting(type)
+                        }}
+                        className={ROW_ACTION_DANGER}
+                      >
+                        <TrashIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+                      </button>
                     </span>
                   </td>
                 </tr>
@@ -141,6 +164,23 @@ export function LeaveTypesCard() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {deleting && (
+        <DeleteLeaveTypeDialog
+          type={deleting}
+          deleting={remove.isPending}
+          error={remove.isError ? toUserMessage(remove.error) : null}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() =>
+            remove.mutate(deleting.code, {
+              onSuccess: (answer) => {
+                setDeleting(null)
+                setAdded(answer.message || 'Leave type deleted.')
+              },
+            })
+          }
+        />
       )}
 
       {editing && (

@@ -5999,6 +5999,15 @@ export const api = {
       return readLeaveTypeWrite(data)
     },
 
+    /**
+     * Deletes a leave type that was never used (`DELETE /hr/settings/leave-types/{code}`). A used one
+     * answers 409 (the backend's message says to set it inactive instead). Never retried.
+     */
+    async deleteLeaveType(code: string): Promise<{ message: string }> {
+      const data = await apiClient.delete<unknown>(ENDPOINTS.hr.leaveType(code))
+      return { message: readLeaveTypeWrite(data).message }
+    },
+
     /** The signed-in person's balances and requests (`GET /hr/leave/me`). */
     async myLeave(year?: number): Promise<MyLeave> {
       const data = await apiClient.get(ENDPOINTS.hr.leaveMe, {

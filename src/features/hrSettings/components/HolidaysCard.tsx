@@ -16,7 +16,7 @@ const YEARS = Array.from(
   { length: HR_SETTINGS_YEAR_MAX - HR_SETTINGS_YEAR_MIN + 1 },
   (_, index) => HR_SETTINGS_YEAR_MIN + index,
 )
-const TH = 'bg-table-head px-4 py-[9px] text-left'
+const TH = 'bg-table-head sticky top-0 z-[1] px-4 py-[9px] text-left'
 
 /** The chosen year's holidays, with arrows to move between years and a button to add one. */
 export function HolidaysCard({
@@ -50,7 +50,7 @@ export function HolidaysCard({
 
   return (
     <section aria-label="Holidays" className={`${CARD} overflow-clip`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <HeadingTile>
             <CalendarIcon width={20} height={20} />
@@ -108,7 +108,8 @@ export function HolidaysCard({
           {loading ? 'Loading holidays…' : `No holidays for ${year}.`}
         </p>
       ) : (
-        <div className="relative overflow-x-auto">
+        <div className="relative max-h-[19rem] [scrollbar-width:thin] [scrollbar-color:var(--color-border-strong)_transparent] overflow-auto [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full">
+          {/* Only this box scrolls: fixed height, sticky heading, slim scrollbar. */}
           <table className="w-full border-collapse">
             <thead className="text-text text-[11px] font-bold uppercase">
               <tr>
@@ -121,7 +122,10 @@ export function HolidaysCard({
                 <th scope="col" className={TH}>
                   Holiday
                 </th>
-                <th scope="col" className="bg-table-head w-28 px-4 py-[9px] text-right">
+                <th
+                  scope="col"
+                  className="bg-table-head sticky top-0 z-[1] w-28 px-4 py-[9px] text-right"
+                >
                   Action
                 </th>
               </tr>

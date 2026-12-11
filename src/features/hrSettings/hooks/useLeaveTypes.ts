@@ -35,6 +35,19 @@ export function useUpdateLeaveType() {
   })
 }
 
+/** Deletes a never-used leave type (`DELETE /hr/settings/leave-types/{code}`). Never retried. */
+export function useDeleteLeaveType() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (code: string) => api.hr.deleteLeaveType(code),
+    retry: false,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: KEY })
+      void client.invalidateQueries({ queryKey: ['leave'] })
+    },
+  })
+}
+
 /**
  * Adds a leave type (`POST /hr/settings/leave-types`). Never retried. When it works the list is read
  * again, and the leave screens' type lists (balances, apply form, filters) are marked stale.

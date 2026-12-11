@@ -10,11 +10,27 @@ export const MUTED = 'text-hr-muted text-[12px]'
 export const CHIP =
   'border-border-strong bg-bg text-hr-accent shrink-0 rounded-full border px-[9px] py-[3px] text-[11px] font-semibold whitespace-nowrap'
 
-export function Tile({ label, children }: { label: string; children: ReactNode }) {
+export function Tile({
+  label,
+  children,
+  icon,
+}: {
+  label: string
+  children: ReactNode
+  /** A small icon at the tile's left (the role cards' daily and weekly hours). */
+  icon?: ReactNode
+}) {
   return (
-    <div className="bg-hr-soft min-w-0 rounded-[10px] px-[11px] py-[9px]">
-      <span className={`${MUTED} block`}>{label}</span>
-      {children}
+    <div className="bg-hr-soft flex min-w-0 items-center gap-2 rounded-[10px] px-[11px] py-[9px]">
+      {icon && (
+        <span aria-hidden="true" className="text-hr-muted shrink-0">
+          {icon}
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <span className={`${MUTED} block`}>{label}</span>
+        {children}
+      </div>
     </div>
   )
 }
