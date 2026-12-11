@@ -227,6 +227,7 @@ export const NAV_ENTRIES: NavEntry[] = [
         adminOnly: true,
         icon: PoundIcon,
         fillHeight: true,
+        badge: 'In Progress',
       },
       {
         to: '/hrms/settings',
