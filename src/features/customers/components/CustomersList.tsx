@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import {
   AlertTriangleIcon,
-  ExternalLinkIcon,
+  ShopifyIcon,
   EyeIcon,
   SearchIcon,
   TrashIcon,
@@ -95,7 +95,7 @@ function ShopifyLink({ customer, name }: { customer: CustomerListItem; name: str
       title="Open the details page in Shopify"
       className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
     >
-      <ExternalLinkIcon width={15} height={15} />
+      <ShopifyIcon width={17} height={17} />
     </a>
   )
 }

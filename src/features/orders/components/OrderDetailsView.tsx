@@ -14,7 +14,7 @@ import {
   AlertTriangleIcon,
   BarcodeIcon,
   CalendarIcon,
-  ExternalLinkIcon,
+  ShopifyIcon,
   MailIcon,
   OrdersIcon,
   StoreIcon,
@@ -293,7 +293,7 @@ export function OrderDetailsView({
                         title="Open in Shopify"
                         className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
                       >
-                        <ExternalLinkIcon width={15} height={15} />
+                        <ShopifyIcon width={17} height={17} />
                       </a>
                     )}
                   </span>

@@ -4,7 +4,7 @@ import { Highlight } from '../../../components/ui/Highlight.tsx'
 import {
   AlertTriangleIcon,
   EyeIcon,
-  ExternalLinkIcon,
+  ShopifyIcon,
   LayersIcon,
   TrashIcon,
 } from '../../../components/ui/icons.tsx'
@@ -300,7 +300,7 @@ function ShopifyLink({ collection }: { collection: CollectionListItem }) {
       title="Open the details page in Shopify"
       className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
     >
-      <ExternalLinkIcon width={15} height={15} />
+      <ShopifyIcon width={17} height={17} />
     </a>
   )
 }

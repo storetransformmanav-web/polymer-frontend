@@ -7,7 +7,7 @@ import { Badge } from '../../../components/ui/Badge.tsx'
 import {
   AlertTriangleIcon,
   EyeIcon,
-  ExternalLinkIcon,
+  ShopifyIcon,
   SearchIcon,
 } from '../../../components/ui/icons.tsx'
 import { ROW_ACTION, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
@@ -515,7 +515,7 @@ export function OrdersList({
                             title="Open in Shopify"
                             className="text-text-muted hover:text-text focus-visible:outline-accent inline-flex h-5 w-5 shrink-0 items-center justify-center leading-none transition-colors focus-visible:outline-2"
                           >
-                            <ExternalLinkIcon width={15} height={15} />
+                            <ShopifyIcon width={17} height={17} />
                           </a>
                         ) : null
                       })()}

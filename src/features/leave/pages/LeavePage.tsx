@@ -3,7 +3,6 @@ import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
 import {
-  CalendarCheckIcon,
   CheckCircleIcon,
   ClockIcon,
   ListIcon,
@@ -17,6 +16,7 @@ import { useIsAdminOrHr } from '../../../hooks/useAccess.ts'
 import type { LeaveItem } from '../../../lib/api/leave.ts'
 import { LeaveActionDialog } from '../components/LeaveActionDialog.tsx'
 import { LeaveApplyDialog } from '../components/LeaveApplyDialog.tsx'
+import { LeaveBalanceCard } from '../components/LeaveBalanceCard.tsx'
 import { LeaveList } from '../components/LeaveList.tsx'
 import { LeaveToolbar } from '../components/LeaveToolbar.tsx'
 import { useLeaveRequests, type LeaveStatusTab } from '../hooks/useLeaveRequests.ts'
@@ -76,13 +76,19 @@ export function LeavePage() {
   const { filters } = requests
   const counts = requests.data?.counts ?? null
 
-  const balanceCards: Kpi[] = (mine.data?.balances ?? []).map((balance) => ({
-    label: balance.name,
-    value: balance.remaining === null ? '—' : String(balance.remaining),
-    info: balance.label || undefined,
-    icon: CalendarCheckIcon,
-    tone: balance.remaining !== null && balance.remaining <= 0 ? 'warning' : 'default',
-  }))
+  // My leave filters its own rows in the browser (the API returns the whole year); the cards
+  // count them. All employees uses the backend's counts and filters.
+  const [mineStatus, setMineStatus] = useState<LeaveStatusTab>('all')
+  const myItems = mine.data?.items ?? []
+  const myCounts: Record<LeaveStatusTab, number | null> = {
+    all: mine.data ? myItems.length : null,
+    pending: mine.data ? myItems.filter((i) => i.status === 'pending').length : null,
+    approved: mine.data ? myItems.filter((i) => i.status === 'approved').length : null,
+    rejected: mine.data ? myItems.filter((i) => i.status === 'rejected').length : null,
+    cancelled: mine.data ? myItems.filter((i) => i.status === 'cancelled').length : null,
+  }
+  const myShown =
+    mineStatus === 'all' ? myItems : myItems.filter((i) => i.status === mineStatus)
 
   const statusCard = (
     status: LeaveStatusTab,
@@ -92,15 +98,17 @@ export function LeavePage() {
     tone?: Kpi['tone'],
   ): Kpi => ({
     label,
-    value: count(counts?.[status]),
+    value: count(showing === 'mine' ? myCounts[status] : counts?.[status]),
     info: hint,
     icon,
     tone,
-    active: filters.status === status,
-    onClick: () => requests.setFilters({ status }),
+    active: (showing === 'mine' ? mineStatus : filters.status) === status,
+    onClick: () =>
+      showing === 'mine' ? setMineStatus(status) : requests.setFilters({ status }),
   })
-  const requestCards: Kpi[] = [
-    statusCard('pending', 'Pending', 'Waiting for a decision', ClockIcon, 'warning'),
+  // The same five cards on both tabs, in this order.
+  const cards: Kpi[] = [
+    statusCard('all', 'All requests', 'Every request', ListIcon),
     statusCard(
       'approved',
       'Approved',
@@ -109,10 +117,9 @@ export function LeavePage() {
       'good',
     ),
     statusCard('rejected', 'Rejected', 'Leave that was refused', XCircleIcon, 'danger'),
+    statusCard('pending', 'Pending', 'Waiting for a decision', ClockIcon, 'warning'),
     statusCard('cancelled', 'Cancelled', 'Withdrawn requests', XCircleIcon),
-    statusCard('all', 'All requests', 'Every request', ListIcon),
   ]
-  const cards = showing === 'mine' ? balanceCards : requestCards
 
   const pendingCount = counts?.pending
   const tabs: { id: Tab; label: string }[] = [
@@ -144,7 +151,7 @@ export function LeavePage() {
         <div
           role="tablist"
           aria-label="Leave sections"
-          className="border-border flex gap-1 overflow-x-auto border-b"
+          className="border-border flex gap-1 overflow-x-auto overflow-y-hidden border-b"
         >
           {tabs.map((item) => {
             const selected = item.id === showing
@@ -182,46 +189,54 @@ export function LeavePage() {
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
 
         {showing === 'mine' ? (
-          <section aria-label="My leave" className={CARD}>
-            <ActivityBar active={mine.isFetching && !mine.isPending} />
-            <div className="border-border flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-              <h1 className="m-0 text-[1rem] font-semibold">My leave</h1>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="w-28">
-                  <SelectField
-                    compact
-                    inline
-                    id="leave-year"
-                    label="Year"
-                    value={String(year)}
-                    options={yearOptions().map((value) => ({ value, label: value }))}
-                    onChange={(value) => setYear(Number(value))}
-                  />
+          <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
+            <section aria-label="My leave" className={`${CARD} lg:min-w-0`}>
+              <ActivityBar active={mine.isFetching && !mine.isPending} />
+              <div className="border-border flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+                <h1 className="m-0 text-[1rem] font-semibold">My leave</h1>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="w-28">
+                    <SelectField
+                      compact
+                      inline
+                      id="leave-year"
+                      label="Year"
+                      value={String(year)}
+                      options={yearOptions().map((value) => ({ value, label: value }))}
+                      onChange={(value) => setYear(Number(value))}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotice(null)
+                      setApplying(true)
+                    }}
+                    className="bg-accent text-accent-contrast hover:bg-accent-hover inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border-none px-4 text-[0.85rem] font-semibold shadow-sm transition-colors"
+                  >
+                    <PlusIcon width={16} height={16} />
+                    Apply for leave
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNotice(null)
-                    setApplying(true)
-                  }}
-                  className="bg-accent text-accent-contrast hover:bg-accent-hover inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border-none px-4 text-[0.85rem] font-semibold shadow-sm transition-colors"
-                >
-                  <PlusIcon width={16} height={16} />
-                  Apply for leave
-                </button>
               </div>
-            </div>
-            <LeaveList
-              mode="mine"
-              items={mine.data?.items ?? []}
+              <LeaveList
+                mode="mine"
+                items={myShown}
+                isPending={mine.isPending}
+                error={mine.error}
+                hasFilters={mineStatus !== 'all'}
+                isStale={mine.isShowingPrevious}
+                onAction={ask}
+                onRetry={mine.retry}
+                onClearFilters={() => setMineStatus('all')}
+              />
+            </section>
+            <LeaveBalanceCard
+              balances={mine.data?.balances ?? []}
+              year={year}
               isPending={mine.isPending}
-              error={mine.error}
-              hasFilters={false}
-              isStale={mine.isShowingPrevious}
-              onAction={ask}
-              onRetry={mine.retry}
             />
-          </section>
+          </div>
         ) : (
           <>
             <LeaveToolbar

@@ -12,7 +12,7 @@ import {
   ActivityIcon,
   AlertTriangleIcon,
   BarcodeIcon,
-  ExternalLinkIcon,
+  ShopifyIcon,
   StoreIcon,
   TagIcon,
   ClockIcon,
@@ -231,7 +231,7 @@ export function CollectionDetailsView({
           title="Open the details page in Shopify"
           className="border-border bg-bg text-text-muted hover:border-accent hover:text-accent focus-visible:outline-accent inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2"
         >
-          <ExternalLinkIcon width={15} height={15} />
+          <ShopifyIcon width={17} height={17} />
         </a>
       )}
     </>
