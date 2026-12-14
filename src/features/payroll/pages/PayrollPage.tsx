@@ -157,6 +157,9 @@ export function PayrollPage() {
             hasFilters={payroll.hasFilters}
             isStale={payroll.isShowingPrevious}
             detailQuery={periodQuery(period)}
+            sort={filters.sort}
+            order={filters.order}
+            onSort={(sort, order) => payroll.change({ sort, order })}
             onRetry={payroll.retry}
             onClearFilters={payroll.reset}
           />

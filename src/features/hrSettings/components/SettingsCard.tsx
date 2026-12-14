@@ -23,7 +23,8 @@ export function Tile({
   return (
     <div className="bg-hr-soft flex min-w-0 items-center gap-2 rounded-[10px] px-[11px] py-[9px]">
       {icon && (
-        <span aria-hidden="true" className="text-hr-muted shrink-0">
+        // Left out of a narrow card, so its figure keeps one line.
+        <span aria-hidden="true" className="text-hr-muted hidden shrink-0 @[16rem]:block">
           {icon}
         </span>
       )}
@@ -37,7 +38,11 @@ export function Tile({
 
 /** A tile's headline figure. */
 export function TileValue({ children }: { children: ReactNode }) {
-  return <strong className="text-text block text-[18px] font-bold">{children}</strong>
+  return (
+    <strong className="text-text block text-[17px] font-bold whitespace-nowrap">
+      {children}
+    </strong>
+  )
 }
 
 /** The round-cornered icon tile at the left of a card's heading (leave types, holidays). */

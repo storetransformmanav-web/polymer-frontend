@@ -9,11 +9,20 @@ import { EditControls, SettingInput } from './EditControls.tsx'
 import { SaveSettingsDialog } from './SaveSettingsDialog.tsx'
 import { CARD, CHIP, MUTED, Tile, TileValue } from './SettingsCard.tsx'
 
+/** A card's share of the row: one, two or three to a row, then all of them side by side. */
+const CARD_WIDTH =
+  'min-w-0 flex-1 basis-full @[34rem]:basis-[calc(50%-0.4rem)] @[52rem]:basis-[calc(33.333%-0.55rem)] @[80rem]:basis-[14.5rem]'
+
+/** A fact of the week: a row in a narrow card, a column in a wide one. */
+const FACT = 'flex min-w-0 justify-between gap-3 @[18rem]:block'
+const FACT_VALUE =
+  'text-text m-0 min-w-0 text-right font-semibold break-words @[18rem]:mt-0.5 @[18rem]:text-left'
+
 const TERM = 'text-hr-muted self-center'
 const VALUE = 'text-text m-0 min-w-0 text-right font-semibold break-words'
 
 const dayClass = (working: boolean) =>
-  `relative rounded-[7px] border py-1.5 text-center text-[11px] font-semibold ${
+  `relative min-w-0 rounded-[7px] border px-0 py-1.5 text-center text-[10px] font-semibold @[15rem]:text-[11px] ${
     working
       ? 'bg-hr-accent border-hr-accent text-accent-contrast'
       : 'border-border-strong text-hr-muted border-dashed'
@@ -73,9 +82,13 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
 
   return (
     <>
-      <article aria-label={name} className={`${CARD} flex flex-col overflow-clip`}>
-        <header className="bg-page border-table-head flex flex-wrap items-center justify-between gap-2.5 border-b px-3.5 py-2">
-          <span className="flex min-w-0 items-center gap-2">
+      <article
+        aria-label={name}
+        className={`${CARD} ${CARD_WIDTH} @container flex flex-col overflow-clip`}
+      >
+        {/* Two rows, so every card's header is the same height however narrow it is. */}
+        <header className="bg-page border-table-head flex flex-col gap-1.5 border-b px-3.5 py-2">
+          <div className="flex min-h-7 items-center gap-2">
             <span
               aria-hidden="true"
               className="bg-accent-tint text-hr-accent flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
@@ -83,19 +96,11 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
               <UsersIcon width={15} height={15} />
             </span>
             <h3
-              className="text-text m-0 min-w-0 truncate text-[14px] font-bold"
+              className="text-text m-0 min-w-0 flex-1 truncate text-[14px] font-bold"
               title={name}
             >
               {name}
             </h3>
-          </span>
-          <span className="flex flex-wrap items-center gap-1.5">
-            {role.configured === false && (
-              <span className="bg-warning-bg text-warning rounded-full px-[9px] py-[3px] text-[11px] font-semibold">
-                Not configured
-              </span>
-            )}
-            <span className={CHIP}>{withUnit(role.employees, 'employee')}</span>
             <EditControls
               name={name}
               editing={draft !== null}
@@ -104,7 +109,15 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
               onSave={edit.review}
               onDiscard={edit.discard}
             />
-          </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={CHIP}>{withUnit(role.employees, 'employee')}</span>
+            {role.configured === false && (
+              <span className="bg-warning-bg text-warning rounded-full px-[9px] py-[3px] text-[11px] font-semibold whitespace-nowrap">
+                Not configured
+              </span>
+            )}
+          </div>
         </header>
 
         {/* A form, so Enter in a box saves; Escape discards. */}
@@ -162,24 +175,18 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
           </div>
 
           {!draft && (
-            <dl className="border-border m-0 grid grid-cols-3 gap-2 border-t pt-3 text-[12px]">
-              <div className="min-w-0">
+            <dl className="border-border m-0 grid gap-1.5 border-t pt-3 text-[12px] @[18rem]:grid-cols-3 @[18rem]:gap-2">
+              <div className={FACT}>
                 <dt className="text-hr-muted">Working days</dt>
-                <dd className="text-text m-0 mt-0.5 font-semibold break-words">
-                  {role.working_days_label || DASH}
-                </dd>
+                <dd className={FACT_VALUE}>{role.working_days_label || DASH}</dd>
               </div>
-              <div className="min-w-0">
+              <div className={FACT}>
                 <dt className="text-hr-muted">Shift start</dt>
-                <dd className="text-text m-0 mt-0.5 font-semibold">
-                  {role.shift_start || DASH}
-                </dd>
+                <dd className={FACT_VALUE}>{role.shift_start || DASH}</dd>
               </div>
-              <div className="min-w-0">
+              <div className={FACT}>
                 <dt className="text-hr-muted">Late grace</dt>
-                <dd className="text-text m-0 mt-0.5 font-semibold">
-                  {minutes(role.late_grace_minutes)}
-                </dd>
+                <dd className={FACT_VALUE}>{minutes(role.late_grace_minutes)}</dd>
               </div>
             </dl>
           )}

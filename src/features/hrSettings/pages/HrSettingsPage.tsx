@@ -56,7 +56,8 @@ export function HrSettingsPage() {
                 No roles to show.
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-3 @[30rem]:grid-cols-2 @[44rem]:grid-cols-3 @[64rem]:grid-cols-5">
+              // Wraps by the column's width; the cards of a short last row fill it.
+              <div className="flex flex-wrap gap-3">
                 {roles.map((role) => (
                   <RoleCard key={role.role} role={role} />
                 ))}
@@ -64,7 +65,7 @@ export function HrSettingsPage() {
             )}
 
             {/* As in the design: leave types beside holidays, then overtime beside the fixed rules. */}
-            <div className="grid items-stretch gap-3 @[56rem]:grid-cols-2">
+            <div className="grid items-stretch gap-3 @[64rem]:grid-cols-2">
               <LeaveTypesCard />
               <HolidaysCard
                 holidays={data.holidays}
@@ -73,7 +74,7 @@ export function HrSettingsPage() {
                 onYear={settings.setYear}
               />
             </div>
-            <div className="grid items-stretch gap-3 @[56rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <div className="grid items-stretch gap-3 @[64rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
               <OvertimeCard general={data.general} />
               <FixedRulesCard fixed={data.fixed} />
             </div>

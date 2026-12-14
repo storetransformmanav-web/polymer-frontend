@@ -27,20 +27,6 @@ export function moneyText(value: unknown, currency: string): string {
   return '—'
 }
 
-/** The day's leave: text as sent, or the name inside a small object; a dash for none. */
-export function leaveText(value: unknown): string {
-  if (typeof value === 'string' && value.trim() !== '') return value
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>
-    for (const key of ['label', 'name', 'leave_type_name', 'leave_type', 'type']) {
-      const found = record[key]
-      if (typeof found === 'string' && found.trim() !== '') return found
-    }
-    return 'On leave'
-  }
-  return '—'
-}
-
 /** The query string that opens a period again: `?period=month&month=2026-12`. */
 export function periodQuery(period: PayrollPeriod | undefined): string {
   if (!period?.date_from) return ''
@@ -90,12 +76,6 @@ export function anchorLabel(anchor: string | null): string {
         { day: 'numeric', month: 'short' },
       )
     : anchor
-}
-
-/** A backend word such as `week_off` read as text ("Week off"). */
-export function plainWord(value: string | null | undefined): string {
-  const text = (value ?? '').replace(/[_-]+/g, ' ').trim()
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '—'
 }
 
 /** An ISO date-time as "11 Dec 2026, 07:08 AM". */

@@ -36,7 +36,7 @@ export function LeaveTypesCard() {
   return (
     <section aria-label="Leave types" className={`${CARD} overflow-clip`}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
           <HeadingTile>
             <CalendarCheckIcon width={20} height={20} />
           </HeadingTile>
@@ -55,7 +55,7 @@ export function LeaveTypesCard() {
             setAdded(null)
             setAdding(true)
           }}
-          className={ADD_BUTTON}
+          className={`${ADD_BUTTON} ml-auto`}
         >
           <PlusIcon width={14} height={14} />
           Add Leave Type

@@ -2,14 +2,7 @@ import { useState } from 'react'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { Badge, type BadgeTone } from '../../../components/ui/Badge.tsx'
 import type { PayrollDay } from '../../../lib/api/payroll.ts'
-import {
-  dayLabel,
-  leaveText,
-  minutesText,
-  moneyText,
-  plainWord,
-  timeText,
-} from '../utils/format.ts'
+import { dayLabel, minutesText, moneyText, timeText } from '../utils/format.ts'
 
 const PAGE_SIZES = [10, 25, 50] as const
 
@@ -40,7 +33,7 @@ interface PayrollDaysTableProps {
   isStale: boolean
 }
 
-/** Every day of the period: status, punches, hours, leave and what the day earned or had deducted. All the backend's. */
+/** Every day of the period: status, punches, hours and what the day earned or had deducted. All the backend's. */
 export function PayrollDaysTable({ days, currency, isStale }: PayrollDaysTableProps) {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[1])
@@ -59,19 +52,16 @@ export function PayrollDaysTable({ days, currency, isStale }: PayrollDaysTablePr
       <div
         className={`min-h-0 flex-1 overflow-auto transition-opacity ${isStale ? 'opacity-60' : ''}`}
       >
-        <table className="w-full min-w-[1000px] border-collapse text-[0.82rem]">
+        <table className="w-full min-w-[780px] border-collapse text-[0.82rem]">
           <thead>
             <tr>
               <th className={TH}>Date</th>
               <th className={TH}>Day</th>
-              <th className={TH}>Type</th>
               <th className={TH}>Status</th>
               <th className={TH}>Check in</th>
               <th className={TH}>Check out</th>
               <th className={TH}>Worked</th>
-              <th className={TH}>Expected</th>
               <th className={TH}>Overtime</th>
-              <th className={TH}>Leave</th>
               <th className={`${TH} text-right`}>Day pay</th>
               <th className={`${TH} text-right`}>Deduction</th>
               <th className={TH}>Note</th>
@@ -92,15 +82,6 @@ export function PayrollDaysTable({ days, currency, isStale }: PayrollDaysTablePr
                   </td>
                   <td className={TD}>{day.weekday || '—'}</td>
                   <td className={TD}>
-                    {day.day_type ? (
-                      <Badge tone={day.day_type === 'working' ? 'success' : 'neutral'}>
-                        {plainWord(day.day_type)}
-                      </Badge>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className={TD}>
                     {day.label ? <Badge tone={tone(day.status)}>{day.label}</Badge> : '—'}
                   </td>
                   <td className={`${TD} tabular-nums`}>{timeText(day.check_in_time)}</td>
@@ -109,12 +90,8 @@ export function PayrollDaysTable({ days, currency, isStale }: PayrollDaysTablePr
                     {future ? '—' : minutesText(day.worked_minutes)}
                   </td>
                   <td className={`${TD} tabular-nums`}>
-                    {day.expected_minutes > 0 ? minutesText(day.expected_minutes) : '—'}
-                  </td>
-                  <td className={`${TD} tabular-nums`}>
                     {day.overtime_minutes > 0 ? minutesText(day.overtime_minutes) : '—'}
                   </td>
-                  <td className={TD}>{leaveText(day.leave)}</td>
                   <td className={`${TD} text-right tabular-nums`}>
                     {moneyText(day.day_pay, currency)}
                   </td>

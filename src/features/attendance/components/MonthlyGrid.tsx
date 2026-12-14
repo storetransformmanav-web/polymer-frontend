@@ -230,9 +230,6 @@ function Total({ row }: { row: MonthRow }) {
   )
 }
 
-const dayShade = (day: MonthDay) =>
-  day.is_today ? 'bg-accent-tint' : day.is_weekend || day.holiday_name ? 'bg-page/70' : ''
-
 interface MonthlyGridProps {
   month: string
   /** The days to draw as columns (see `visibleDays`). */
@@ -374,7 +371,7 @@ export function MonthlyGrid({
                       ? `${formatDayLongName(day.date)} · ${day.holiday_name}`
                       : formatDayLongName(day.date)
                   }
-                  className={`${TH} z-[2] text-center ${day.is_today ? 'shadow-[inset_0_-3px_0_var(--color-accent)]' : ''}`}
+                  className={`${TH} z-[2] text-center ${day.is_today ? '!bg-accent-tint shadow-[inset_0_-3px_0_var(--color-accent)]' : ''}`}
                 >
                   <span
                     className={`block text-[0.92rem] leading-tight ${day.is_today ? 'text-accent' : ''}`}
@@ -428,7 +425,7 @@ export function MonthlyGrid({
                       {days.map((day) => (
                         <td
                           key={day.date}
-                          className={`border-border group-hover:bg-accent-tint/60 border-b px-1 py-1.5 text-center ${dayShade(day)}`}
+                          className={`border-border group-hover:bg-accent-tint/60 border-b px-1 py-1.5 text-center ${day.is_today ? 'bg-accent-tint' : ''}`}
                         >
                           <DayValue cell={cells.get(day.date)} day={day} />
                         </td>

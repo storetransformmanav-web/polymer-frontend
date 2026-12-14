@@ -7,8 +7,9 @@ import {
   ROW_ACTION_ICON,
   ROW_ACTIONS,
 } from '../../../components/ui/rowActions.ts'
+import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import { formatCurrency } from '../../../lib/format.ts'
-import type { PayrollRow } from '../../../lib/api/payroll.ts'
+import type { PayrollRow, PayrollSort } from '../../../lib/api/payroll.ts'
 import { shortNote } from '../utils/format.ts'
 
 const TH =
@@ -25,6 +26,10 @@ interface PayrollTableProps {
   isStale: boolean
   /** The query string of the period on screen (`?period=month&month=2026-12`), kept when a name is opened. */
   detailQuery?: string
+  /** The column and direction the server sorted by. */
+  sort: PayrollSort
+  order: 'asc' | 'desc'
+  onSort: (sort: PayrollSort, order: 'asc' | 'desc') => void
   onRetry: () => void
   onClearFilters: () => void
 }
@@ -131,6 +136,9 @@ export function PayrollTable({
   hasFilters,
   isStale,
   detailQuery = '',
+  sort,
+  order,
+  onSort,
   onRetry,
   onClearFilters,
 }: PayrollTableProps) {
@@ -142,6 +150,20 @@ export function PayrollTable({
       if (!next.delete(id)) next.add(id)
       return next
     })
+
+  /** A header the API can sort by: a first click sorts ascending, the next one flips it. */
+  const sortable = (column: PayrollSort, label: string) => (
+    <th className={TH} aria-sort={ariaSort(sort === column, order)}>
+      <SortButton
+        label={label}
+        active={sort === column}
+        order={order}
+        onClick={() =>
+          onSort(column, sort === column && order === 'asc' ? 'desc' : 'asc')
+        }
+      />
+    </th>
+  )
 
   if (error) {
     return (
@@ -180,8 +202,8 @@ export function PayrollTable({
             <th className={`${TH} w-10`}>
               <span className="sr-only">Details</span>
             </th>
-            <th className={TH}>Employee</th>
-            <th className={TH}>Employee code</th>
+            {sortable('name', 'Employee')}
+            {sortable('employee_code', 'Employee code')}
             <th className={TH}>Role</th>
             <th className={TH}>Salary</th>
             <th className={TH}>
@@ -190,9 +212,9 @@ export function PayrollTable({
                 Work / Present / Leave
               </span>
             </th>
-            <th className={TH}>Worked</th>
+            {sortable('worked', 'Worked')}
             <th className={TH}>Overtime</th>
-            <th className={TH}>Total pay</th>
+            {sortable('total_pay', 'Total pay')}
             <th className={`${TH} text-center`}>Actions</th>
           </tr>
         </thead>

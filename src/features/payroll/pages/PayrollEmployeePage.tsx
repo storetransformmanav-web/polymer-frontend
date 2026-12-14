@@ -29,12 +29,7 @@ import { formatCurrency } from '../../../lib/format.ts'
 import { PayrollDaysTable } from '../components/PayrollDaysTable.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
 import { useEmployeePayroll } from '../hooks/useEmployeePayroll.ts'
-import {
-  shortNote,
-  stampText,
-  withoutFooterRows,
-  withoutSummaryRows,
-} from '../utils/format.ts'
+import { stampText, withoutFooterRows, withoutSummaryRows } from '../utils/format.ts'
 
 const CARD = 'border-border bg-bg flex flex-col overflow-hidden rounded-2xl border'
 const NAV_BUTTON =
@@ -219,53 +214,37 @@ export function PayrollEmployeePage() {
           emp ? (
             <>
               {emp.employee_code && (
-                <HeaderChip icon={TagIcon} label="Employee code">
+                <HeaderChip showLabel icon={TagIcon} label="Employee code">
                   {emp.employee_code}
                 </HeaderChip>
               )}
               {emp.role_label && (
-                <HeaderChip icon={UserCogIcon} label="Role">
+                <HeaderChip showLabel icon={UserCogIcon} label="Role">
                   {emp.role_label}
                 </HeaderChip>
               )}
               {emp.position && (
-                <HeaderChip icon={FileTextIcon} label="Position">
+                <HeaderChip showLabel icon={FileTextIcon} label="Position">
                   {emp.position}
                 </HeaderChip>
               )}
               {emp.department && (
-                <HeaderChip icon={LayersIcon} label="Department">
+                <HeaderChip showLabel icon={LayersIcon} label="Department">
                   {emp.department}
                 </HeaderChip>
               )}
               {settings?.updated_at && (
-                <HeaderChip icon={ClockIcon} label="Last updated">
+                <HeaderChip showLabel icon={ClockIcon} label="Last updated">
                   {stampText(settings.updated_at)}
                 </HeaderChip>
               )}
               {settings?.updated_by && (
-                <HeaderChip icon={UserCogIcon} label="Updated by">
+                <HeaderChip showLabel icon={UserCogIcon} label="Updated by">
                   {settings.updated_by}
                 </HeaderChip>
               )}
             </>
           ) : undefined
-        }
-        actions={
-          <>
-            <div className="max-w-[14rem] min-w-0">
-              <ExportStatus
-                state={csv.state}
-                onCancel={csv.cancel}
-                onDismiss={csv.dismiss}
-              />
-            </div>
-            <ExportButton
-              opensDialog={false}
-              disabled={!row || csv.state.status === 'running'}
-              onClick={exportEmployee}
-            />
-          </>
         }
         onBack={() => navigate('/hrms/payroll')}
         backLabel="Back to payroll"
@@ -301,11 +280,6 @@ export function PayrollEmployeePage() {
 
           <section aria-label="Salary information" className={`${CARD} gap-2 p-4`}>
             <CardTitle icon={CreditCardIcon} title="Salary Information" />
-            {row && !row.pay && shortNote(row.note) && (
-              <p className="bg-warning-bg text-warning border-warning m-0 border px-3 py-2 text-[0.82rem]">
-                {shortNote(row.note)}
-              </p>
-            )}
             <div>
               {row?.pay && (
                 <InfoRow
@@ -359,7 +333,19 @@ export function PayrollEmployeePage() {
           >
             <div className="border-border flex shrink-0 items-center gap-1 border-b px-4 py-2">
               <h2 className="m-0 text-[0.92rem] font-bold">Daily Details</h2>
-              <div className="ml-auto flex items-center">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                <div className="max-w-[14rem] min-w-0">
+                  <ExportStatus
+                    state={csv.state}
+                    onCancel={csv.cancel}
+                    onDismiss={csv.dismiss}
+                  />
+                </div>
+                <ExportButton
+                  opensDialog={false}
+                  disabled={!row || csv.state.status === 'running'}
+                  onClick={exportEmployee}
+                />
                 <PayrollPeriodPicker
                   kind={kind}
                   label={period?.label ?? ''}

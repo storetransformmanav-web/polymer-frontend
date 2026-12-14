@@ -51,7 +51,7 @@ export function HolidaysCard({
   return (
     <section aria-label="Holidays" className={`${CARD} overflow-clip`}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
           <HeadingTile>
             <CalendarIcon width={20} height={20} />
           </HeadingTile>
@@ -66,7 +66,7 @@ export function HolidaysCard({
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <label className="border-border-strong bg-bg text-text focus-within:outline-accent relative flex h-9 items-center gap-2 rounded-lg border pr-2 pl-3 text-[13px] font-semibold focus-within:outline-2">
             <CalendarIcon width={15} height={15} className="text-hr-muted shrink-0" />
             <span className="sr-only">Year</span>

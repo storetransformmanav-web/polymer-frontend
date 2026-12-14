@@ -25,11 +25,14 @@ export function HeaderTile({ children }: { children: ReactNode }) {
 export function HeaderChip({
   icon: Icon,
   label,
+  showLabel = false,
   children,
 }: {
   icon?: ComponentType<IconProps>
   /** What it is, for the tooltip and for screen readers ("Order date"). */
   label: string
+  /** Writes the label in the chip, before the value. */
+  showLabel?: boolean
   children: ReactNode
 }) {
   return (
@@ -38,7 +41,9 @@ export function HeaderChip({
       title={label}
     >
       {Icon && <Icon width={16} height={16} className="text-text-muted shrink-0" />}
-      <span className="sr-only">{label}: </span>
+      <span className={showLabel ? 'text-text-muted shrink-0' : 'sr-only'}>
+        {label}:{' '}
+      </span>
       <span className="min-w-0 break-words">{children}</span>
     </span>
   )
