@@ -81,17 +81,7 @@ export function anchorLabel(anchor: string | null): string {
 /** An ISO date-time as "11 Dec 2026, 07:08 AM". */
 export function stampText(value: string | null | undefined): string {
   if (!value) return '—'
-  const d = new Date(value)
-  return Number.isNaN(d.getTime())
-    ? value
-    : d.toLocaleString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      })
+  return Number.isNaN(new Date(value).getTime()) ? value : formatDateTimeAmPm(value)
 }
 
 /** Drops everything from the first blank line on (the summary block under an employee's days). */

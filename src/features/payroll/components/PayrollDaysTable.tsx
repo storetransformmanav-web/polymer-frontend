@@ -9,6 +9,8 @@ const PAGE_SIZES = [10, 25, 50] as const
 const TH =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-3 text-left text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
 const TD = 'px-3 py-2 align-middle whitespace-nowrap'
+/** The status pill reads as the backend wrote it ("7h 05m", not "7H 05M"), in the table's own type. */
+const STATUS_PILL = 'normal-case! tracking-normal! text-[0.76rem]! font-semibold!'
 
 function tone(status: string | null): BadgeTone {
   switch (status) {
@@ -82,7 +84,13 @@ export function PayrollDaysTable({ days, currency, isStale }: PayrollDaysTablePr
                   </td>
                   <td className={TD}>{day.weekday || '—'}</td>
                   <td className={TD}>
-                    {day.label ? <Badge tone={tone(day.status)}>{day.label}</Badge> : '—'}
+                    {day.label ? (
+                      <Badge tone={tone(day.status)} className={STATUS_PILL}>
+                        {day.label}
+                      </Badge>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className={`${TD} tabular-nums`}>{timeText(day.check_in_time)}</td>
                   <td className={`${TD} tabular-nums`}>{timeText(day.check_out_time)}</td>
