@@ -207,16 +207,130 @@ function safeSheetName(name: string): string {
   return cleaned || 'Sheet1'
 }
 
-/**
- * The workbook as bytes: one sheet with a header row (`columns`) and a row per
- * entry of `rows` (each row lists its cells in the columns' order).
- */
-export function buildXlsx(
-  sheetName: string,
-  columns: readonly XlsxColumn[],
-  rows: readonly (readonly XlsxCell[])[],
-  now: Date = new Date(),
-): Uint8Array {
+/** One sheet of a workbook, its rows already turned into XML. */
+interface SheetXml {
+  name: string
+  xml: string
+}
+
+const colsXml = (widths: readonly number[]) =>
+  widths.length === 0
+    ? ''
+    : `<cols>${widths
+        .map(
+          (width, index) =>
+            `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`,
+        )
+        .join('')}</cols>`
+
+/** The first row stays in view while scrolling. */
+const FROZEN_HEADER =
+  '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+
+/** A sheet's XML; `filter` is the range that gets filter buttons on its first row. */
+function worksheetXml(
+  widths: readonly number[],
+  rowsXml: string,
+  { dimension, filter }: { dimension: string; filter?: string },
+): string {
+  return `${XML_HEAD}<worksheet xmlns="${MAIN_NS}">
+<dimension ref="${dimension}"/>
+${filter ? FROZEN_HEADER : '<sheetViews><sheetView workbookViewId="0"/></sheetViews>'}
+<sheetFormatPr defaultRowHeight="15"/>
+${colsXml(widths)}
+<sheetData>${rowsXml}</sheetData>
+${filter ? `<autoFilter ref="${filter}"/>` : ''}
+</worksheet>`
+}
+
+/** The ZIP of a workbook holding these sheets, in this order. */
+function workbookZip(sheets: readonly SheetXml[], now: Date): Uint8Array {
+  const encoder = new TextEncoder()
+  const file = (name: string, xml: string): ZipEntry => ({
+    name,
+    data: encoder.encode(xml),
+  })
+
+  // Excel refuses two sheets of one name.
+  const used = new Set<string>()
+  const names = sheets.map((sheet) => {
+    const base = safeSheetName(sheet.name)
+    let name = base
+    for (let n = 2; used.has(name.toLowerCase()); n += 1) {
+      name = `${base.slice(0, MAX_SHEET_NAME - 4)} (${n})`
+    }
+    used.add(name.toLowerCase())
+    return name
+  })
+  const styleId = sheets.length + 1
+
+  return zip(
+    [
+      file(
+        '[Content_Types].xml',
+        `${XML_HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+${sheets
+  .map(
+    (_, index) =>
+      `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+  )
+  .join('\n')}
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`,
+      ),
+      file(
+        '_rels/.rels',
+        `${XML_HEAD}<Relationships xmlns="${PKG_REL_NS}"><Relationship Id="rId1" Type="${REL_NS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      ),
+      file(
+        'xl/workbook.xml',
+        `${XML_HEAD}<workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets>${names
+          .map(
+            (name, index) =>
+              `<sheet name="${escapeXml(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`,
+          )
+          .join('')}</sheets></workbook>`,
+      ),
+      file(
+        'xl/_rels/workbook.xml.rels',
+        `${XML_HEAD}<Relationships xmlns="${PKG_REL_NS}">${sheets
+          .map(
+            (_, index) =>
+              `<Relationship Id="rId${index + 1}" Type="${REL_NS}/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`,
+          )
+          .join(
+            '',
+          )}<Relationship Id="rId${styleId}" Type="${REL_NS}/styles" Target="styles.xml"/></Relationships>`,
+      ),
+      file('xl/styles.xml', STYLES_XML),
+      ...sheets.map((sheet, index) =>
+        file(`xl/worksheets/sheet${index + 1}.xml`, sheet.xml),
+      ),
+    ],
+    now,
+  )
+}
+
+/** One sheet of a table: a header row (`columns`) and a row per entry of `rows`. */
+export interface XlsxTable {
+  name: string
+  columns: readonly XlsxColumn[]
+  rows: readonly (readonly XlsxCell[])[]
+  /** Rows at the end (a total) that sorting and filtering leave where they are. */
+  footerRows?: number
+}
+
+/** A sheet of mixed blocks (labels, small tables): the rows to bold are named. */
+export interface XlsxBlocks {
+  name: string
+  widths: readonly number[]
+  rows: readonly { cells: readonly XlsxCell[]; heading?: boolean }[]
+}
+
+function tableSheet({ name, columns, rows, footerRows = 0 }: XlsxTable): SheetXml {
   const lastColumn = columnName(Math.max(columns.length, 1))
   const lastRow = rows.length + 1
 
@@ -237,55 +351,62 @@ export function buildXlsx(
     })
     .join('')
 
-  const sheet = `${XML_HEAD}<worksheet xmlns="${MAIN_NS}">
-<dimension ref="A1:${lastColumn}${lastRow}"/>
-<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
-<sheetFormatPr defaultRowHeight="15"/>
-<cols>${columns
-    .map(
-      (column, index) =>
-        `<col min="${index + 1}" max="${index + 1}" width="${column.width ?? 16}" customWidth="1"/>`,
-    )
-    .join('')}</cols>
-<sheetData>${headerRow}${bodyRows}</sheetData>
-<autoFilter ref="A1:${lastColumn}${lastRow}"/>
-</worksheet>`
-
-  const encoder = new TextEncoder()
-  const file = (name: string, xml: string): ZipEntry => ({
+  return {
     name,
-    data: encoder.encode(xml),
-  })
+    xml: worksheetXml(
+      columns.map((column) => column.width ?? 16),
+      headerRow + bodyRows,
+      {
+        dimension: `A1:${lastColumn}${lastRow}`,
+        filter: `A1:${lastColumn}${Math.max(1, lastRow - footerRows)}`,
+      },
+    ),
+  }
+}
 
-  return zip(
-    [
-      file(
-        '[Content_Types].xml',
-        `${XML_HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-<Default Extension="xml" ContentType="application/xml"/>
-<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-</Types>`,
-      ),
-      file(
-        '_rels/.rels',
-        `${XML_HEAD}<Relationships xmlns="${PKG_REL_NS}"><Relationship Id="rId1" Type="${REL_NS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-      ),
-      file(
-        'xl/workbook.xml',
-        `${XML_HEAD}<workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="${escapeXml(
-          safeSheetName(sheetName),
-        )}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-      ),
-      file(
-        'xl/_rels/workbook.xml.rels',
-        `${XML_HEAD}<Relationships xmlns="${PKG_REL_NS}"><Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL_NS}/styles" Target="styles.xml"/></Relationships>`,
-      ),
-      file('xl/styles.xml', STYLES_XML),
-      file('xl/worksheets/sheet1.xml', sheet),
-    ],
-    now,
-  )
+function blocksSheet({ name, widths, rows }: XlsxBlocks): SheetXml {
+  const lastColumn = columnName(Math.max(widths.length, 1))
+  const rowsXml = rows
+    .map((row, rowIndex) => {
+      const r = rowIndex + 1
+      const cells = row.cells
+        .map((value, index) => {
+          const ref = `${columnName(index + 1)}${r}`
+          if (value === null || value === undefined || value === '') return ''
+          if (row.heading) return textCell(ref, String(value), STYLE.header)
+          if (typeof value !== 'number') return textCell(ref, value)
+          return cellXml(ref, value, Number.isInteger(value) ? 'integer' : 'decimal')
+        })
+        .join('')
+      return `<row r="${r}">${cells}</row>`
+    })
+    .join('')
+  return {
+    name,
+    xml: worksheetXml(widths, rowsXml, {
+      dimension: `A1:${lastColumn}${Math.max(rows.length, 1)}`,
+    }),
+  }
+}
+
+/**
+ * The workbook as bytes: one sheet with a header row (`columns`) and a row per
+ * entry of `rows` (each row lists its cells in the columns' order).
+ */
+export function buildXlsx(
+  sheetName: string,
+  columns: readonly XlsxColumn[],
+  rows: readonly (readonly XlsxCell[])[],
+  now: Date = new Date(),
+): Uint8Array {
+  return workbookZip([tableSheet({ name: sheetName, columns, rows })], now)
+}
+
+/** A workbook with a tab for each sheet: the mixed one first, then the tables. */
+export function buildXlsxWorkbook(
+  first: XlsxBlocks,
+  tables: readonly XlsxTable[],
+  now: Date = new Date(),
+): Uint8Array {
+  return workbookZip([blocksSheet(first), ...tables.map(tableSheet)], now)
 }

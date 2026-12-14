@@ -5,11 +5,9 @@ const BUTTON =
 
 /** Asked before the report leaves the CRM as a file on this computer. */
 export function ExportReportDialog({
-  filename,
   onConfirm,
   onCancel,
 }: {
-  filename: string
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -37,11 +35,11 @@ export function ExportReportDialog({
         </>
       }
     >
+      <p>You get an Excel file with all the details and a tab for each product list.</p>
       <p>
         It holds the business&rsquo;s sales and revenue figures. Keep the file somewhere
         safe and share it only with people allowed to see them.
       </p>
-      <p className="text-text font-semibold break-all">{filename}</p>
     </Dialog>
   )
 }

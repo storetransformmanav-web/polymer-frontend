@@ -140,6 +140,12 @@ export interface SalesOverviewParams {
   shop?: string
 }
 
+/** `GET /products/sales/export`: the dashboard's own store and period. */
+export type SalesExportParams = Pick<
+  SalesOverviewParams,
+  'shop' | 'date_from' | 'date_to'
+>
+
 export function readSalesOverview(data: unknown): SalesOverview {
   return responseSchema.parse(data).overview
 }

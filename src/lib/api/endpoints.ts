@@ -106,6 +106,7 @@ import {
 import {
   readSalesOverview,
   type SalesOverview,
+  type SalesExportParams,
   type SalesOverviewParams,
 } from './salesOverview.ts'
 
@@ -403,6 +404,8 @@ export const ENDPOINTS = {
     list: '/products',
     /** `GET` how the products sold in a period (the Analytics page). */
     salesOverview: '/products/sales/overview',
+    /** `GET` the Analytics report as a CSV file, built by the server. */
+    salesExport: '/products/sales/export',
     /** `GET` the products as a Shopify-format CSV file (not JSON). */
     export: '/products/export',
     /** `POST` a Shopify-format CSV (multipart): checks it (`dry_run`) or starts the import. */
@@ -4785,6 +4788,28 @@ async function readCsvFile(
   )
 }
 
+/** The server's report file: its bytes, the name it gave it and how many products it lists. */
+export interface SalesExportFile {
+  blob: Blob
+  /** '' when the answer names none. */
+  filename: string
+  total: number | null
+}
+
+/** The file name of a `Content-Disposition` header, without any folder in it. */
+export function dispositionFilename(header: string): string {
+  const encoded = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header)?.[1]
+  let name = /filename\s*=\s*"?([^";]+)"?/i.exec(header)?.[1] ?? ''
+  if (encoded) {
+    try {
+      name = decodeURIComponent(encoded)
+    } catch {
+      // A badly encoded name: the plain one, if there was one, is used.
+    }
+  }
+  return name.replace(/[\\/:*?"<>|]+/g, '_').trim()
+}
+
 /** Keeps the CSRF token a sign-in answered with (in memory only) and passes the answer on. */
 function keepCsrfToken(login: LoginResponse): LoginResponse {
   setCsrfToken(login.csrf_token ?? null)
@@ -5691,6 +5716,30 @@ export const api = {
 
   products: {
     /** Sales totals, trend and the best / lowest / unsold products for a period. */
+    /**
+     * The sales report (`GET /products/sales/export`) for the dashboard's store and period. The
+     * body is a file: a JSON or empty answer is refused rather than saved.
+     */
+    async salesExport(
+      params: SalesExportParams,
+      signal?: AbortSignal,
+    ): Promise<SalesExportFile> {
+      const file = await apiClient.getFile(ENDPOINTS.products.salesExport, {
+        params,
+        signal,
+        timeout: PRODUCT_EXPORT_TIMEOUT_MS,
+        headers: { Accept: 'text/csv, application/json;q=0.5' },
+      })
+      if (file.blob.size === 0 || file.blob.type.includes('json')) {
+        throw new ApiError('The server did not send a file. Nothing was downloaded.', {})
+      }
+      const total = Number.parseInt(file.totalCount, 10)
+      return {
+        blob: file.blob,
+        filename: dispositionFilename(file.disposition),
+        total: Number.isNaN(total) ? null : total,
+      }
+    },
     async salesOverview(params: SalesOverviewParams): Promise<SalesOverview> {
       const data = await apiClient.get(ENDPOINTS.products.salesOverview, { params })
       return readSalesOverview(data)

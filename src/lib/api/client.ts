@@ -1,4 +1,8 @@
-import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
+import axios, {
+  type AxiosError,
+  type AxiosRequestConfig,
+  type AxiosResponse,
+} from 'axios'
 import { z } from 'zod'
 import { env } from '../../config/env.ts'
 import { readIdleTimeoutMinutes } from '../idleTimeout.ts'
@@ -173,9 +177,20 @@ export function getErrorMessage(error: AxiosError<ErrorBody>): string {
   return `The request could not be completed (${status}).`
 }
 
+/** A failed file download arrives as a Blob too: read its JSON so the message can be shown. */
+async function readErrorBlob(response: AxiosResponse | undefined) {
+  if (!(response?.data instanceof Blob)) return
+  try {
+    response.data = JSON.parse(await response.data.text()) as ErrorBody
+  } catch {
+    response.data = {}
+  }
+}
+
 axiosInstance.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ErrorBody>) => {
+  async (error: AxiosError<ErrorBody>) => {
+    await readErrorBlob(error.response)
     // Only a 401 while signed in means "session is dead"; a 401 from sign-in itself (e.g. a bad
     // Google token, a wrong code) happens with no session.
     const stale =
@@ -232,7 +247,12 @@ const sessionChanged = () =>
  * the `Referer`. The session is a cookie, anything else secret goes in the body. See
  * `lib/urlSecurity.ts`.
  */
-async function request<T>(path: string, config?: AxiosRequestConfig): Promise<T> {
+async function request<T>(
+  path: string,
+  config?: AxiosRequestConfig,
+  /** What to hand back from the answer: its body, unless the headers are wanted too. */
+  pick: (response: AxiosResponse) => T = (response) => response.data as T,
+): Promise<T> {
   const inUrl = findSensitiveParams(path, config?.params)
   if (inUrl.length > 0) {
     // Names only — never the value.
@@ -248,9 +268,9 @@ async function request<T>(path: string, config?: AxiosRequestConfig): Promise<T>
 
   for (let attempt = 0; ; attempt += 1) {
     try {
-      const response = await axiosInstance.request<T>({ url: path, ...config })
+      const response = await axiosInstance.request<unknown>({ url: path, ...config })
       if (epoch !== sessionEpoch) throw sessionChanged()
-      return response.data
+      return pick(response)
     } catch (error) {
       // The backend refused a change because our CSRF token is missing or stale: nothing was
       // done, so fetch the token again and send the same request once more (a write is never
@@ -349,7 +369,29 @@ function send<T>(
   return sent
 }
 
+/** A downloaded file: its bytes, and the two headers that describe it. */
+export interface FileAnswer {
+  blob: Blob
+  disposition: string
+  totalCount: string
+}
+
+const header = (response: AxiosResponse, name: string): string => {
+  const value: unknown = response.headers[name]
+  return typeof value === 'string' ? value : ''
+}
+
 export const apiClient = {
+  getFile: (path: string, config?: AxiosRequestConfig) =>
+    request<FileAnswer>(
+      path,
+      { ...config, method: 'GET', responseType: 'blob' },
+      (response) => ({
+        blob: response.data as Blob,
+        disposition: header(response, 'content-disposition'),
+        totalCount: header(response, 'x-total-count'),
+      }),
+    ),
   get: <T>(path: string, config?: RequestOptions) =>
     send<T>(path, { ...config, method: 'GET' }),
   post: <T>(path: string, body?: unknown, config?: RequestOptions) =>

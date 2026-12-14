@@ -36,7 +36,11 @@ export function buildCsv(
  * leading byte-order mark; a blank line is skipped. Nothing is interpreted: every cell is
  * the text exactly as it was written.
  */
-export function parseCsv(text: string): string[][] {
+export function parseCsv(
+  text: string,
+  /** Keeps a blank line as an empty row, where blank lines separate blocks. */
+  { keepBlankLines = false }: { keepBlankLines?: boolean } = {},
+): string[][] {
   const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
   const rows: string[][] = []
   let row: string[] = []
@@ -53,6 +57,8 @@ export function parseCsv(text: string): string[][] {
     if (started) {
       endCell()
       rows.push(row)
+    } else if (keepBlankLines) {
+      rows.push([])
     }
     row = []
     started = false

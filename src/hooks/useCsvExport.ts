@@ -22,6 +22,31 @@ export interface CsvExportJob {
   summary: string
 }
 
+/** An export whose file the server builds itself, name and all. */
+export interface FileExportJob {
+  download: (
+    signal: AbortSignal,
+  ) => Promise<{ blob: Blob; filename: string; summary: string }>
+}
+
+async function fromCsv(job: CsvExportJob, signal: AbortSignal) {
+  const text = await job.read(signal)
+  return {
+    blob: () => job.toFile?.(text) ?? csvFile(text, job.format),
+    filename: job.filename,
+    summary: job.summary,
+  }
+}
+
+async function fromServer(job: FileExportJob, signal: AbortSignal) {
+  const file = await job.download(signal)
+  return {
+    blob: () => file.blob,
+    filename: () => file.filename,
+    summary: file.summary,
+  }
+}
+
 const IDLE: CsvExportState = { status: 'idle', done: 0, total: 0, message: '' }
 
 /**
@@ -49,21 +74,23 @@ export function useCsvExport() {
     return () => window.clearTimeout(timer)
   }, [status])
 
-  const start = useCallback(async (job: CsvExportJob) => {
+  const start = useCallback(async (job: CsvExportJob | FileExportJob) => {
     controller.current?.abort()
     const mine = new AbortController()
     controller.current = mine
     setState({ status: 'running', done: 0, total: 0, message: '' })
     try {
-      const text = await job.read(mine.signal)
+      const file = await ('download' in job
+        ? fromServer(job, mine.signal)
+        : fromCsv(job, mine.signal))
       if (mine.signal.aborted) return
-      const filename = job.filename()
-      downloadBlob(filename, job.toFile?.(text) ?? csvFile(text, job.format))
+      const filename = file.filename()
+      downloadBlob(filename, file.blob())
       setState({
         status: 'done',
         done: 0,
         total: 0,
-        message: `Exported ${job.summary} to ${filename}`,
+        message: `Exported ${file.summary} to ${filename}`,
       })
     } catch (error) {
       if (mine.signal.aborted) return

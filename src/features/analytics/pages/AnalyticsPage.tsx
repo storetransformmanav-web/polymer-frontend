@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { InAppBar } from '../../../components/ui/AppBarSlot.tsx'
-import { ExportButton } from '../../../components/ui/ExportControls.tsx'
+import { ExportButton, ExportStatus } from '../../../components/ui/ExportControls.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
-import { csvFile } from '../../../lib/csv.ts'
-import { downloadBlob } from '../../../lib/download.ts'
+import { useCsvExport } from '../../../hooks/useCsvExport.ts'
+import { api } from '../../../lib/api/endpoints.ts'
 import { ProductOrdersView, type ProductOrdersTarget } from '../../orders/index.ts'
 import { ProductDetailsView } from '../../products/index.ts'
 import { CARD } from '../components/AnalyticsCard.tsx'
@@ -14,7 +14,7 @@ import { ProductHealth } from '../components/ProductHealth.tsx'
 import { SalesChart } from '../components/SalesChart.tsx'
 import { SalesLists } from '../components/SalesLists.tsx'
 import { useSalesOverview } from '../hooks/useSalesOverview.ts'
-import { buildSalesReportCsv, salesReportFilename } from '../utils/exportCsv.ts'
+import { salesExportJob } from '../utils/salesExport.ts'
 
 function Skeleton() {
   const block = `${CARD} bg-surface animate-pulse`
@@ -36,7 +36,6 @@ export function AnalyticsPage() {
     setRange,
     problem,
     params,
-    shop,
     overview,
     isFetching,
     isShowingPrevious,
@@ -49,6 +48,7 @@ export function AnalyticsPage() {
   const [productId, setProductId] = useState<string | null>(null)
   const inPlace = Boolean(orders || productId)
   const [askExport, setAskExport] = useState(false)
+  const csv = useCsvExport()
 
   return (
     <div className="relative flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:*:shrink-0">
@@ -57,23 +57,26 @@ export function AnalyticsPage() {
       {/* Export sits in the top bar, as on the Products page. */}
       {!inPlace && (
         <InAppBar>
+          <div className="max-w-[16rem] min-w-0">
+            <ExportStatus
+              state={csv.state}
+              onCancel={csv.cancel}
+              onDismiss={csv.dismiss}
+            />
+          </div>
           <ExportButton
             opensDialog={false}
-            disabled={!overview || isShowingPrevious}
+            disabled={!overview || isShowingPrevious || csv.state.status === 'running'}
             onClick={() => setAskExport(true)}
           />
         </InAppBar>
       )}
       {askExport && overview && !inPlace && (
         <ExportReportDialog
-          filename={salesReportFilename(shop)}
           onCancel={() => setAskExport(false)}
           onConfirm={() => {
             setAskExport(false)
-            downloadBlob(
-              salesReportFilename(shop),
-              csvFile(buildSalesReportCsv(overview), 'excel'),
-            )
+            void csv.start(salesExportJob(api.products.salesExport, params))
           }}
         />
       )}
