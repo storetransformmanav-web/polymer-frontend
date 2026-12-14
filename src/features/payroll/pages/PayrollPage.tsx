@@ -20,7 +20,11 @@ import { PayrollSettingsDialog } from '../components/PayrollSettingsDialog.tsx'
 import { PayrollTable } from '../components/PayrollTable.tsx'
 import { PayrollToolbar } from '../components/PayrollToolbar.tsx'
 import { useEmployeeTabs } from '../hooks/useEmployeeTabs.ts'
-import { toPayrollFilterParams, usePayroll } from '../hooks/usePayroll.ts'
+import {
+  DEFAULT_PAYROLL_FILTERS,
+  toPayrollFilterParams,
+  usePayroll,
+} from '../hooks/usePayroll.ts'
 import { PayrollEmployeePage } from './PayrollEmployeePage.tsx'
 import { periodQuery } from '../utils/format.ts'
 
@@ -181,6 +185,7 @@ export function PayrollPage() {
               kind={filters.period}
               label={period?.label ?? ''}
               dateFrom={period?.date_from ?? ''}
+              dateTo={period?.date_to ?? ''}
               onApply={(choice) => payroll.change(choice)}
             />
           }
@@ -200,8 +205,11 @@ export function PayrollPage() {
             </button>
           }
           filters={filters}
+          // Another week or month counts too: Clear All returns to this month.
           hasFilters={
-            payroll.hasFilters || (filters.anchor !== '' && period?.is_current === false)
+            payroll.hasFilters ||
+            filters.period !== DEFAULT_PAYROLL_FILTERS.period ||
+            (filters.anchor !== '' && period?.is_current === false)
           }
           onChange={payroll.change}
           onReset={payroll.reset}

@@ -362,6 +362,7 @@ export function PayrollEmployeePage({
                   kind={kind}
                   label={period?.label ?? ''}
                   dateFrom={period?.date_from ?? ''}
+                  dateTo={period?.date_to ?? ''}
                   onApply={goTo}
                 />
               </div>

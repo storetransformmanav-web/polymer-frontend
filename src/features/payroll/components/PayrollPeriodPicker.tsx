@@ -13,6 +13,9 @@ const MONTHS = Array.from({ length: 12 }, (_, i) =>
 )
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 
+const WEEK_NAV =
+  'border-border bg-bg text-text hover:border-accent inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors disabled:pointer-events-none disabled:opacity-50'
+
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const parseDay = (text: string): Date | null => {
@@ -26,15 +29,14 @@ const mondayOf = (d: Date) => {
 }
 const addDays = (d: Date, n: number) =>
   new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
-const rangeText = (monday: Date) => {
-  const sunday = addDays(monday, 6)
+const rangeText = (from: Date, to: Date) => {
   const f = (d: Date, year: boolean) =>
     d.toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'short',
       ...(year ? { year: 'numeric' } : {}),
     })
-  return `${f(monday, false)} – ${f(sunday, true)}`
+  return `${f(from, false)} – ${f(to, true)}`
 }
 
 interface PayrollPeriodPickerProps {
@@ -43,26 +45,30 @@ interface PayrollPeriodPickerProps {
   label: string
   /** First day of the period on screen (YYYY-MM-DD), '' until it loads. */
   dateFrom: string
-  /** Called with the API's own words: `month` + `YYYY-MM`, or `week` + `YYYY-MM-DD`. */
+  /** Last day of the period on screen (YYYY-MM-DD), '' until it loads. */
+  dateTo: string
+  /** Called with the API's own words: `month` + `YYYY-MM`, or `week` + `YYYY-MM-DD` ('' = now). */
   onApply: (choice: { period: PayrollPeriodKind; anchor: string }) => void
 }
 
 /**
  * The Payroll period selector: a button that opens one compact dropdown with Month / Week tabs,
- * a year + 3 × 4 month grid or a Monday–Sunday week calendar, and Cancel / Apply.
+ * a year + 3 × 4 month grid or a week calendar. There is no Apply button: a month, or the day a
+ * week should start on, is used the moment it is clicked; in Week mode ‹ › beside the button move
+ * seven days. The week highlighted is always the one the backend answered with.
  */
 export function PayrollPeriodPicker({
   kind,
   label,
   dateFrom,
+  dateTo,
   onApply,
 }: PayrollPeriodPickerProps) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<PayrollPeriodKind>(kind)
   const [year, setYear] = useState(() => new Date().getFullYear())
-  const [month, setMonth] = useState<number | null>(null)
+  const [chosenMonth, setChosenMonth] = useState<string | null>(null) // YYYY-MM
   const [view, setView] = useState(() => new Date()) // month shown by the week calendar
-  const [picked, setPicked] = useState<Date | null>(null)
   const [pos, setPos] = useState({ top: 0, left: 0 })
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -72,9 +78,8 @@ export function PayrollPeriodPicker({
     const start = parseDay(dateFrom) ?? new Date()
     setMode(kind)
     setYear(start.getFullYear())
-    setMonth(start.getMonth())
+    setChosenMonth(iso(start).slice(0, 7))
     setView(new Date(start.getFullYear(), start.getMonth(), 1))
-    setPicked(start)
     const r = button.current?.getBoundingClientRect()
     if (r) {
       setPos({
@@ -110,48 +115,82 @@ export function PayrollPeriodPicker({
     }
   }, [open])
 
-  const apply = () => {
-    if (mode === 'month') {
-      if (month === null) return
-      onApply({ period: 'month', anchor: `${year}-${pad(month + 1)}` })
-    } else {
-      if (!picked) return
-      onApply({ period: 'week', anchor: iso(mondayOf(picked)) })
-    }
+  const choose = (period: PayrollPeriodKind, anchor: string) => {
+    onApply({ period, anchor })
     setOpen(false)
+    button.current?.focus()
   }
 
   const first = new Date(view.getFullYear(), view.getMonth(), 1)
   const gridStart = mondayOf(first)
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i))
-  const weekStart = picked ? mondayOf(picked) : null
-  const weekEnd = weekStart ? addDays(weekStart, 6) : null
+  const weekStart = kind === 'week' ? parseDay(dateFrom) : null
+  const weekEnd = weekStart ? (parseDay(dateTo) ?? addDays(weekStart, 6)) : null
+
+  const moveWeek = (days: number) => {
+    if (weekStart) onApply({ period: 'week', anchor: iso(addDays(weekStart, days)) })
+    setOpen(false)
+  }
+  /** The Week tab shows the current week at once; a day clicked after it starts another. */
+  const showTab = (next: PayrollPeriodKind) => {
+    setMode(next)
+    if (next === 'week' && kind !== 'week') {
+      onApply({ period: 'week', anchor: '' })
+      setView(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+    }
+  }
 
   const NAV =
     'border-border text-text hover:border-accent inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border bg-transparent'
 
   return (
     <>
-      <button
-        ref={button}
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={id}
-        aria-label="Payroll period"
-        onClick={() => (open ? setOpen(false) : openPanel())}
-        className="border-border bg-bg text-text hover:border-accent inline-flex h-9 min-w-48 cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors"
-      >
-        <span className="inline-flex items-center gap-2">
-          <CalendarIcon width={16} height={16} />
-          {label || '—'}
-        </span>
-        <ChevronDownIcon
-          width={14}
-          height={14}
-          className={`transition-transform ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
+      <div className="inline-flex items-center gap-1.5">
+        {kind === 'week' && (
+          <button
+            type="button"
+            aria-label="Previous week"
+            title="Previous week"
+            disabled={!weekStart}
+            onClick={() => moveWeek(-7)}
+            className={WEEK_NAV}
+          >
+            <ChevronRightIcon width={14} height={14} className="rotate-180" />
+          </button>
+        )}
+        <button
+          ref={button}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={id}
+          aria-label="Payroll period"
+          onClick={() => (open ? setOpen(false) : openPanel())}
+          className="border-border bg-bg text-text hover:border-accent inline-flex h-9 min-w-48 cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors"
+        >
+          <span className="inline-flex items-center gap-2">
+            <CalendarIcon width={16} height={16} />
+            {label || '—'}
+          </span>
+          <ChevronDownIcon
+            width={14}
+            height={14}
+            className={`transition-transform ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+        {kind === 'week' && (
+          <button
+            type="button"
+            aria-label="Next week"
+            title="Next week"
+            disabled={!weekStart}
+            onClick={() => moveWeek(7)}
+            className={WEEK_NAV}
+          >
+            <ChevronRightIcon width={14} height={14} />
+          </button>
+        )}
+      </div>
       {open &&
         createPortal(
           <div
@@ -172,7 +211,7 @@ export function PayrollPeriodPicker({
                   type="button"
                   role="tab"
                   aria-selected={mode === k}
-                  onClick={() => setMode(k)}
+                  onClick={() => showTab(k)}
                   className={`h-8 cursor-pointer rounded-md border-none text-[0.82rem] font-semibold capitalize transition-colors ${
                     mode === k
                       ? 'bg-accent text-accent-contrast'
@@ -207,13 +246,13 @@ export function PayrollPeriodPicker({
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {MONTHS.map((name, i) => {
-                    const chosen = month === i
+                    const chosen = chosenMonth === `${year}-${pad(i + 1)}`
                     return (
                       <button
                         key={name}
                         type="button"
                         aria-pressed={chosen}
-                        onClick={() => setMonth(i)}
+                        onClick={() => choose('month', `${year}-${pad(i + 1)}`)}
                         className={`h-9 cursor-pointer rounded-md border text-[0.82rem] font-semibold transition-colors ${
                           chosen
                             ? 'border-accent bg-accent text-accent-contrast'
@@ -277,7 +316,7 @@ export function PayrollPeriodPicker({
                           year: 'numeric',
                         })}
                         aria-pressed={Boolean(inWeek)}
-                        onClick={() => setPicked(d)}
+                        onClick={() => choose('week', iso(d))}
                         className={`h-8 cursor-pointer border-none text-[0.78rem] tabular-nums transition-colors ${
                           edge
                             ? 'bg-accent text-accent-contrast font-bold'
@@ -301,32 +340,17 @@ export function PayrollPeriodPicker({
                 >
                   {weekStart ? (
                     <>
-                      Week: <b className="text-text">{rangeText(weekStart)}</b>
+                      Week:{' '}
+                      <b className="text-text">
+                        {rangeText(weekStart, weekEnd ?? weekStart)}
+                      </b>
                     </>
                   ) : (
-                    'Pick any day to choose its week'
+                    'Pick the first day of the week'
                   )}
                 </p>
               </div>
             )}
-
-            <div className="border-border mt-3 flex justify-end gap-2 border-t pt-3">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="border-border text-text hover:border-accent h-8 cursor-pointer rounded-lg border bg-transparent px-3 text-[0.8rem] font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={apply}
-                disabled={mode === 'month' ? month === null : !picked}
-                className="bg-accent text-accent-contrast h-8 cursor-pointer rounded-lg border-none px-4 text-[0.8rem] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Apply
-              </button>
-            </div>
           </div>,
           document.body,
         )}

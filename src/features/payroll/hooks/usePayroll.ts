@@ -106,11 +106,10 @@ export function usePayroll() {
         ...changes,
         page: 'page' in changes ? (changes.page ?? 1) : 1,
       })),
+    /** Back to this month with no search, filter or sort; only the page size is kept. */
     reset: () =>
       setFilters((current) => ({
         ...DEFAULT_PAYROLL_FILTERS,
-        period: current.period,
-        anchor: current.anchor,
         pageSize: current.pageSize,
       })),
     retry: () => void query.refetch(),
