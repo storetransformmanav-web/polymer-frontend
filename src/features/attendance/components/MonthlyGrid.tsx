@@ -134,7 +134,7 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
   const under =
     kind === 'on_break' && hasHours
       ? 'On break'
-      : kind === 'leave'
+      : kind === 'leave' && !hasHours
         ? leaveName(cell) || null
         : cell.check_in_time
           ? `${cell.is_late ? 'Late' : 'In'} ${formatClock(null, cell.check_in_time, true)}`

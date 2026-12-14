@@ -145,6 +145,8 @@ export function cellKind(cell: MonthCell): CellKind {
     case 'holiday':
       return cell.tone
   }
+  // On leave with nothing expected: hours worked then are not "full hours", the day stays a leave day.
+  if (isOnLeave(cell) && !((cell.expected_minutes ?? 0) > 0)) return 'leave'
   if (worked > 0) return worked >= (cell.expected_minutes ?? 0) ? 'full' : 'short'
   if (cell.status === 'holiday') return 'holiday'
   if (isWeekOff(cell)) return WEEK_OFF

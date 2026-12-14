@@ -38,3 +38,28 @@ describe('week off in the monthly grid', () => {
     expect(visibleDays(days, [row(weekOff)])).toEqual(days)
   })
 })
+
+describe('hours worked on a day of leave', () => {
+  const leave: MonthCell = {
+    date: '2026-12-14',
+    status: 'on_leave',
+    worked_minutes: 6,
+    expected_minutes: 0,
+  }
+
+  it('stays a leave day when nothing was expected, never full hours', () => {
+    expect(cellKind(leave)).toBe('leave')
+    expect(cellKind({ ...leave, expected_minutes: null })).toBe('leave')
+  })
+
+  it('shows working now while the member is still checked in', () => {
+    expect(cellKind({ ...leave, tone: 'live' })).toBe('live')
+  })
+
+  it('judges the hours of a half day of leave against what was expected', () => {
+    expect(cellKind({ ...leave, expected_minutes: 240 })).toBe('short')
+    expect(cellKind({ ...leave, expected_minutes: 240, worked_minutes: 240 })).toBe(
+      'full',
+    )
+  })
+})

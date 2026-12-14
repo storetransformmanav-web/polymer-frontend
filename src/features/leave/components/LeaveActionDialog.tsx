@@ -42,8 +42,8 @@ interface LeaveActionDialogProps {
 }
 
 /**
- * Approve, reject or cancel one request: asks first, takes an optional note, and only "Yes" sends
- * the one request. A refusal (409 "no longer pending", 422 "not enough days"…) shows the backend's
+ * Approve, reject or cancel one request: asks first, takes a note (a required reason to cancel), and
+ * only "Yes" sends the one request. A refusal (409 "no longer pending", 422 "not enough days"…) shows the backend's
  * own message inside the question, which stays open.
  */
 export function LeaveActionDialog({
@@ -55,6 +55,9 @@ export function LeaveActionDialog({
   const words = WORDS[action]
   const { run, isRunning, error } = useLeaveAction()
   const [note, setNote] = useState('')
+  // The backend refuses to cancel a request without a reason.
+  const reasonRequired = action === 'cancel'
+  const reasonMissing = reasonRequired && !note.trim()
 
   async function confirm() {
     try {
@@ -91,7 +94,7 @@ export function LeaveActionDialog({
           <button
             type="button"
             onClick={() => void confirm()}
-            disabled={isRunning}
+            disabled={isRunning || reasonMissing}
             className={`cursor-pointer rounded-lg border-none px-4 py-2 text-[0.85rem] font-semibold transition-colors disabled:opacity-50 ${words.tone}`}
           >
             {isRunning ? 'Working…' : words.yes}
@@ -107,10 +110,12 @@ export function LeaveActionDialog({
         </p>
       )}
       <label className="flex flex-col gap-1 text-[0.8rem] font-semibold">
-        <span className="text-text">Note (optional)</span>
+        <span className="text-text">{reasonRequired ? 'Reason' : 'Note (optional)'}</span>
         <textarea
           rows={2}
           maxLength={NOTE_MAX}
+          required={reasonRequired}
+          placeholder={reasonRequired ? 'Why are you cancelling?' : undefined}
           value={note}
           disabled={isRunning}
           onChange={(event) => setNote(event.target.value)}

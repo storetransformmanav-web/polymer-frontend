@@ -9,8 +9,12 @@ const PAGE_SIZES = [10, 25, 50] as const
 const TH =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-3 text-left text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
 const TD = 'px-3 py-2 align-middle whitespace-nowrap'
-/** The status pill reads as the backend wrote it ("7h 05m", not "7H 05M"), in the table's own type. */
-const STATUS_PILL = 'normal-case! tracking-normal! text-[0.76rem]! font-semibold!'
+/**
+ * The status pill reads as the backend wrote it ("7h 05m", not "7H 05M"), in the table's own type.
+ * One width for every status, so the column lines up; a longer label wraps inside it.
+ */
+const STATUS_PILL =
+  'w-32 text-center whitespace-normal! normal-case! tracking-normal! text-[0.76rem]! font-semibold!'
 
 function tone(status: string | null): BadgeTone {
   switch (status) {

@@ -6106,7 +6106,10 @@ export const api = {
       return readLeaveList(data)
     },
 
-    /** Approves, rejects or cancels a request. Never retried. */
+    /**
+     * Approves, rejects or cancels a request. Never retried. A cancel sends its text as `reason`
+     * (required, and the backend refuses a `note` there); approve and reject send it as `note`.
+     */
     async leaveAction(
       id: string,
       action: 'approve' | 'reject' | 'cancel',
@@ -6114,7 +6117,7 @@ export const api = {
     ): Promise<{ leave: LeaveItem | null; message: string }> {
       const data = await apiClient.post<unknown>(
         ENDPOINTS.hr.leaveAction(id, action),
-        note ? { note } : {},
+        !note ? {} : action === 'cancel' ? { reason: note } : { note },
       )
       return readLeaveWrite(data)
     },
