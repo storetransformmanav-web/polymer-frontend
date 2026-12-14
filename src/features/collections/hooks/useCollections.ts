@@ -11,20 +11,21 @@ import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts
 import {
   collectionFiltersChanged,
   collectionFiltersReset,
+  pendingOrderSet,
+  type CollectionProductsState,
   type CollectionFilters,
 } from '../../../app/store/collectionsSlice.ts'
 import { useAppDispatch, useAppSelector } from '../../../app/store/hooks.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import { ApiError, toUserMessage } from '../../../lib/api/ApiError.ts'
 import { isShownMetafield } from '../utils/metafieldDraft.ts'
-import { placeInCollection } from '../utils/reorder.ts'
+import { MAX_MOVES, placeInCollection, withMovedTo } from '../utils/reorder.ts'
 import {
   api,
   type CollectionCreateBody,
   type CollectionDetail,
   type CollectionListParams,
   type CollectionListResponse,
-  type CollectionProductSort,
   type CollectionProductsParams,
   type CollectionProductsResponse,
   type CollectionRules,
@@ -70,6 +71,10 @@ export function useCollectionShop() {
     }
   }, [shops, selected, status])
 }
+
+/** The backend answered "no" (4xx): nothing was changed. */
+export const wasRefused = (error: unknown) =>
+  error instanceof ApiError && error.status !== undefined && error.status < 500
 
 /** `GET /collections`: one page, searched, filtered and sorted by the backend. */
 export function useCollections(shop: string) {
@@ -127,18 +132,7 @@ export function useCollectionRuleOptions(enabled = true) {
   }
 }
 
-/** The product table's own state on a collection's page. */
-export interface CollectionProductsState {
-  search: string
-  sort: CollectionProductSort
-  order: 'asc' | 'desc'
-  page: number
-  pageSize: number
-  /** A product status (`active`, `draft`…), or '' for every status. */
-  status: string
-  /** A product type, or '' for every type. */
-  productType: string
-}
+export type { CollectionProductsState }
 
 /** A collection's Products tab: 36 to 96 a page, in steps of 12 (the API's most is 100). */
 export const COLLECTION_PRODUCT_PAGE_SIZES = [36, 48, 60, 72, 84, 96] as const
@@ -154,33 +148,6 @@ export const DEFAULT_PRODUCTS_STATE: CollectionProductsState = {
 }
 
 const detailKey = (id: string) => [ROOT, 'detail', id] as const
-
-/**
- * A page with the product of row `from` moved to row `to` and the rows in between shifted by one
- * place (sequential reordering, not a swap): product 8 dropped on place 2 takes place 2 and the
- * products from places 2–7 move down to 3–8. The moved product takes `toPlace` in the whole
- * collection; each shifted row's own place moves by one the same way (rows between two places of
- * the collection are only ever shifted by one, in a filtered view too).
- */
-function withMovedTo<Item extends { position?: number | null }>(
-  items: readonly Item[],
-  from: number,
-  to: number,
-  toPlace: number,
-): Item[] {
-  const next = [...items]
-  const [moved] = next.splice(from, 1)
-  next.splice(to, 0, { ...moved, position: toPlace })
-  // Dragged up: the rows from `to` to `from - 1` each go one place down; dragged down: the rows
-  // from `from + 1` to `to` each go one place up.
-  const step = from > to ? 1 : -1
-  const [low, high] = from > to ? [to + 1, from] : [from, to - 1]
-  for (let row = low; row <= high; row += 1) {
-    const place = next[row].position
-    if (typeof place === 'number') next[row] = { ...next[row], position: place + step }
-  }
-  return next
-}
 
 /** Where the dragged orders of sorted views are remembered, per collection. */
 const ARRANGEMENTS_KEY = 'polymer-crm:collection-arrangements'
@@ -243,7 +210,20 @@ function inArrangement<Item extends { id: string }>(
  * page, search or sort asks the lighter `GET /collections/{id}/products`.
  */
 export function useCollectionDetails(id: string, shop: string) {
-  const [table, setTableState] = useState(DEFAULT_PRODUCTS_STATE)
+  const dispatch = useAppDispatch()
+  // Products dragged but not saved yet. Coming back to the collection finds them, in their view.
+  const pending = useAppSelector((state) => state.collections.pendingOrders[id]) ?? null
+  const [table, setTableState] = useState<CollectionProductsState>(
+    () => pending?.table ?? DEFAULT_PRODUCTS_STATE,
+  )
+  const hasPending = pending !== null
+  // A reload would lose the unsaved order, so the browser asks first.
+  useEffect(() => {
+    if (!hasPending) return undefined
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [hasPending])
   /**
    * The order products were dragged into in a view sorted by anything but the collection's own
    * order (Title, Price…), by view (sort, order, search, filters and page): the backend always
@@ -359,10 +339,12 @@ export function useCollectionDetails(id: string, shop: string) {
   const { shop: _store, ...view } = params
   const viewKey = JSON.stringify(view)
   const arrangement = isFirstPage ? undefined : arranged[viewKey]
-  const page =
+  const saved =
     fetched && arrangement
       ? { ...fetched, items: inArrangement(fetched.items, arrangement) }
       : fetched
+  // While there are unsaved moves the rows stand as they were dragged.
+  const page = saved && pending ? { ...saved, items: pending.rows } : saved
 
   // Products are only moved while the collection's saved product order is Manually.
   const isManualOrder = collection?.sort_order?.toUpperCase() === 'MANUAL'
@@ -379,48 +361,78 @@ export function useCollectionDetails(id: string, shop: string) {
     (item) => typeof item.position === 'number',
   )
   const inCollectionOrder = collectionView || positionsKnown
-  const pageIsCurrent = isFirstPage
-    ? !details.isPending
-    : !products.isPlaceholderData && !products.isFetching && Boolean(products.data)
+  const pageIsCurrent = pending
+    ? Boolean(fetched)
+    : isFirstPage
+      ? !details.isPending
+      : !products.isPlaceholderData && !products.isFetching && Boolean(products.data)
+
+  const forget = () => dispatch(pendingOrderSet({ collectionId: id, value: null }))
 
   /**
-   * Moves the product at row `from` of the page shown to row `to`: the screen changes at once,
-   * then shows the backend's answer, and resolves with its message. A refusal (or no answer)
-   * puts the rows back, reads the collection again and throws. Null when nothing was sent.
+   * Moves the product at row `from` of the page shown to row `to` **on screen only**: nothing is
+   * sent until `saveOrder`. A drop **inserts** the dragged product at the place of the one it is
+   * dropped on and the products in between shift by one. (In the collection's own view a place
+   * comes from the page and the row; in any other view from each product's own `position`.)
+   * `full`: no more moves fit in one save. Null when nothing changed.
    */
-  async function moveProduct(from: number, to: number): Promise<string | null> {
+  function moveProduct(from: number, to: number): 'moved' | 'full' | null {
     const items = page?.items ?? []
     if (!page || !isManualOrder || !inCollectionOrder || !pageIsCurrent) return null
     if (moving.current) return null
     if (from === to || !items[from] || !items[to]) return null
+    const moves = pending?.moves ?? []
+    if (moves.length >= MAX_MOVES) return 'full'
+    const placeOf = (row: number) =>
+      collectionView
+        ? placeInCollection(page.page, page.page_size, row)
+        : items[row].position
+    const fromPlace = placeOf(from)
+    const toPlace = placeOf(to)
+    if (typeof fromPlace !== 'number' || typeof toPlace !== 'number') return null
+    // In the collection's own view every row's place is known, whatever the answer carried.
+    const placed = collectionView
+      ? items.map((item, row) => ({ ...item, position: placeOf(row) }))
+      : items
+    dispatch(
+      pendingOrderSet({
+        collectionId: id,
+        value: {
+          table,
+          rows: withMovedTo(placed, from, to, fromPlace, toPlace),
+          moves: [...moves, { product: items[from].id, position: toPlace }],
+        },
+      }),
+    )
+    return 'moved'
+  }
+
+  /**
+   * Sends every unsaved move in **one** request and resolves with the backend's message. When the
+   * backend refuses (409, 422…) nothing was moved and the new order stays on screen to try again;
+   * with no answer (or a server error) it may have been applied, so it is dropped and the
+   * collection is read again — sending the same moves twice could give another order.
+   */
+  async function saveOrder(): Promise<string | null> {
+    if (!pending || !page || moving.current) return null
     const shown = page.page
     const size = page.page_size
+    const reordered = pending.rows
     const detailsKey = [...detailKey(id), shop]
     const productsKey = [...detailKey(id), 'products', params]
     const shownKey = isFirstPage ? detailsKey : productsKey
-    // A drop **inserts** the dragged product at the place of the one it is dropped on, and the
-    // products in between shift by one (sequential reordering — product 8 dropped on place 2 takes
-    // it, and the products from places 2–7 move down to 3–8). (In the collection's own view a
-    // place comes from the page and the row; in any other view from each product's own `position`.)
-    const placeOf = (row: number) =>
-      collectionView ? placeInCollection(shown, size, row) : items[row].position
-    const toPlace = placeOf(to)
-    if (typeof toPlace !== 'number') return null
     moving.current = true
     try {
       await queryClient.cancelQueries({ queryKey: detailKey(id) })
       const before = queryClient.getQueryData(shownKey)
-      const reordered = withMovedTo(items, from, to, toPlace)
       queryClient.setQueryData(shownKey, (current: object | undefined) =>
         current
           ? { ...current, [isFirstPage ? 'products' : 'items']: reordered }
           : current,
       )
       try {
-        // One move: the dragged product to the other's place; the store shifts the products
-        // in between by one.
         const result = await move.mutateAsync({
-          moves: [{ product: items[from].id, position: toPlace }],
+          moves: pending.moves,
           page: shown,
           pageSize: size,
           shop: collection?.shop?.key ?? shop,
@@ -430,13 +442,13 @@ export function useCollectionDetails(id: string, shop: string) {
           // The answer holds a page of the whole collection in its own order, not of this view, so
           // it isn't shown. The table keeps the sort, order, search, filters and page that were
           // chosen (it never switches to Collection order by itself), and this view remembers the
-          // order the products were dragged into, so the product stays where it was dropped —
-          // also after the view is read again or left and come back to. Everything is read again
-          // (the places in the collection change).
+          // order the products were dragged into. Everything is read again (the places in the
+          // collection change).
           setArranged((current) => ({
             ...current,
             [viewKey]: reordered.map((item) => item.id),
           }))
+          forget()
           void queryClient.invalidateQueries({ queryKey: detailKey(id) })
           void queryClient.invalidateQueries({ queryKey: [ROOT, 'list'] })
           return result.message
@@ -462,6 +474,7 @@ export function useCollectionDetails(id: string, shop: string) {
               : current,
           )
         }
+        forget()
         // Other pages may have changed: they are read again when next shown.
         const kept = JSON.stringify(shownKey)
         void queryClient.invalidateQueries({
@@ -473,6 +486,7 @@ export function useCollectionDetails(id: string, shop: string) {
         return result.message
       } catch (error) {
         queryClient.setQueryData(shownKey, before)
+        if (!wasRefused(error)) forget()
         // Shopify may still be applying a move (409), or the page is out of date: read it again.
         void queryClient.invalidateQueries({ queryKey: detailKey(id) })
         throw error
@@ -489,6 +503,10 @@ export function useCollectionDetails(id: string, shop: string) {
     inCollectionOrder,
     isMoving: move.isPending,
     moveProduct,
+    /** How many unsaved moves there are. */
+    pendingMoves: pending?.moves.length ?? 0,
+    saveOrder,
+    discardOrder: forget,
     /** Reads the collection and its order from Shopify again (Shopify is not changed). */
     refreshFromShopify: async () =>
       (await reread.mutateAsync(collection?.shop?.key ?? shop)).message,
@@ -518,12 +536,15 @@ export function useCollectionDetails(id: string, shop: string) {
         ? toUserMessage(products.error)
         : null,
     retryProducts: () => void products.refetch(),
-    setTable: (changes: Partial<CollectionProductsState>) =>
+    /** Ignored while there are unsaved moves: save or cancel them first. */
+    setTable: (changes: Partial<CollectionProductsState>) => {
+      if (pending) return
       setTableState((current) => ({
         ...current,
         ...changes,
         page: 'page' in changes ? (changes.page ?? 1) : 1,
-      })),
+      }))
+    },
   }
 }
 

@@ -37,8 +37,10 @@ import {
   COLLECTION_PRODUCT_PAGE_SIZES,
   type CollectionProductsState,
   type useCollectionDetails,
+  wasRefused,
 } from '../hooks/useCollections.ts'
 import { isSmart } from '../utils/collectionDraft.ts'
+import { MAX_MOVES } from '../utils/reorder.ts'
 import { useProductsView } from '../hooks/useProductsView.ts'
 import { useDragOrder } from '../../../hooks/useDragOrder.ts'
 import { CollectionProductGrid, MoveHandle } from './CollectionProductGrid.tsx'
@@ -136,8 +138,8 @@ type Details = ReturnType<typeof useCollectionDetails>
  * The **Products** tab: one page at a time (`products_page`; the next pages, a search or a sort
  * come from `GET /collections/{id}/products`), searchable by title or SKU and sortable, shown as a
  * **grid** of small pictures or a **list** (the table). In the collection's own order, someone who
- * may manage products can **drag** a product to another place (or use the arrow keys on its
- * handle): one move, one request. A manual
+ * may manage products can **drag** products to other places (or use the arrow keys on a
+ * handle), as many as they like, then **Save order** sends them in one request. A manual
  * collection can take products in (**Add products** — those already in it are hidden) and give
  * them up (the bin on a row), each after a question; an automated one is filled by its conditions.
  */
@@ -184,12 +186,18 @@ export function CollectionProducts({
   const shop = collection.shop?.key ?? ''
   const [view, setView] = useProductsView()
   const dragging = canManage && Boolean(details.canDrag)
+  const pendingMoves = details.pendingMoves ?? 0
+  // Unsaved moves belong to this page and view, so nothing that changes it is offered until then.
+  const locked = pendingMoves > 0
   const drag = useDragOrder(dragging, (from, to) => {
-    void save(details.moveProduct(from, to))
+    onMoveNotice?.(
+      details.moveProduct(from, to) === 'full'
+        ? { tone: 'error', text: `Save first: one save holds ${MAX_MOVES} moves.` }
+        : null,
+    )
   })
 
-  // The move shows at once ("Order updated." for two seconds, no waiting for the store); only a
-  // refusal is shown afterwards — the backend's own message, which stays until the next move.
+  // The backend's message after a save (it goes after a few seconds); a failure stays.
   const clearNotice = useRef<number | undefined>(undefined)
   useEffect(
     () => () => {
@@ -199,19 +207,22 @@ export function CollectionProducts({
     [onMoveNotice],
   )
 
-  async function save(move: Promise<string | null>) {
+  async function save() {
     window.clearTimeout(clearNotice.current)
-    onMoveNotice?.({ tone: 'success', text: 'Order updated.' })
-    clearNotice.current = window.setTimeout(() => onMoveNotice?.(null), 1000)
+    onMoveNotice?.(null)
     try {
-      // Nothing was sent (a move already saving, or no such place): there is nothing to confirm.
-      if ((await move) === null) {
-        window.clearTimeout(clearNotice.current)
-        onMoveNotice?.(null)
-      }
+      const message = await details.saveOrder()
+      if (message === null) return
+      onMoveNotice?.({ tone: 'success', text: message })
+      clearNotice.current = window.setTimeout(() => onMoveNotice?.(null), 3000)
     } catch (error) {
-      window.clearTimeout(clearNotice.current)
-      onMoveNotice?.({ tone: 'error', text: toUserMessage(error) })
+      const text = toUserMessage(error)
+      onMoveNotice?.({
+        tone: 'error',
+        text: wasRefused(error)
+          ? text
+          : `${text} Check the order before moving more: it may have been saved.`,
+      })
     }
   }
 
@@ -226,7 +237,8 @@ export function CollectionProducts({
 
   return (
     <section
-      className={`${DETAIL_CARD} flex flex-col overflow-hidden`}
+      // `clip`, not `hidden`: the unsaved-order bar stays in view while the page scrolls.
+      className={`${DETAIL_CARD} flex flex-col overflow-clip`}
       aria-label="Products"
     >
       {/* One toolbar: the view, this table's search and sorting, then the store's product order.
@@ -261,7 +273,10 @@ export function CollectionProducts({
           ))}
         </div>
         <span aria-hidden="true" className={DIVIDER} />
-        <label className="border-border bg-bg focus-within:border-accent flex h-8 min-w-0 flex-1 basis-40 items-center gap-2 rounded-lg border px-2.5">
+        <label
+          inert={locked}
+          className="border-border bg-bg focus-within:border-accent flex h-8 min-w-0 flex-1 basis-40 items-center gap-2 rounded-lg border px-2.5 inert:opacity-50"
+        >
           <SearchIcon width={14} height={14} className="text-text-muted shrink-0" />
           <span className="sr-only">Search the collection’s products</span>
           <input
@@ -284,7 +299,7 @@ export function CollectionProducts({
           )}
         </label>
         <span aria-hidden="true" className={DIVIDER} />
-        <div className="w-36 max-w-full" title="Sort by">
+        <div className="w-36 max-w-full inert:opacity-50" title="Sort by" inert={locked}>
           <SelectField
             compact
             hideLabel
@@ -295,7 +310,7 @@ export function CollectionProducts({
             onChange={(sort) => details.setTable({ sort: sort as CollectionProductSort })}
           />
         </div>
-        <div className="w-29 max-w-full" title="Order">
+        <div className="w-29 max-w-full inert:opacity-50" title="Order" inert={locked}>
           <SelectField
             compact
             hideLabel
@@ -309,7 +324,11 @@ export function CollectionProducts({
           />
         </div>
         <span aria-hidden="true" className={DIVIDER} />
-        <div className="w-40 max-w-full" title="Product status">
+        <div
+          className="w-40 max-w-full inert:opacity-50"
+          title="Product status"
+          inert={locked}
+        >
           <SelectField
             compact
             hideLabel
@@ -321,7 +340,11 @@ export function CollectionProducts({
           />
         </div>
         {(details.productTypes.length > 0 || table.productType) && (
-          <div className="w-40 max-w-full" title="Product type">
+          <div
+            className="w-40 max-w-full inert:opacity-50"
+            title="Product type"
+            inert={locked}
+          >
             <SelectField
               compact
               hideLabel
@@ -345,7 +368,10 @@ export function CollectionProducts({
         {productOrder && (
           <>
             <span aria-hidden="true" className={DIVIDER} />
-            <div className="flex min-w-0 items-center gap-2">
+            <div
+              className="flex min-w-0 items-center gap-2 inert:opacity-50"
+              inert={locked}
+            >
               <span className="text-text text-[0.76rem] font-semibold whitespace-nowrap">
                 Product order
               </span>
@@ -358,6 +384,7 @@ export function CollectionProducts({
             type="button"
             className={adding ? TOOL_SECONDARY : TOOL_PRIMARY}
             aria-expanded={adding}
+            disabled={locked}
             onClick={() => {
               setAdding(!adding)
               setPicked([])
@@ -373,7 +400,7 @@ export function CollectionProducts({
         )}
       </div>
 
-      {adding && editable && (
+      {adding && editable && !locked && (
         <div className="border-border bg-surface flex flex-col gap-3 border-t p-4 sm:p-5">
           <h3 className="m-0 text-[0.95rem] font-bold">Add products</h3>
           <ProductPicker
@@ -413,6 +440,41 @@ export function CollectionProducts({
         <p className="border-border text-text-muted m-0 border-t px-4 py-2.5 text-[0.8rem] sm:px-5">
           {note}
         </p>
+      )}
+
+      {locked && (
+        <div
+          role="region"
+          aria-label="Unsaved order"
+          className="border-border bg-warning-bg sticky top-0 z-[3] flex flex-wrap items-center gap-2 border-t px-4 py-2 sm:px-5"
+        >
+          <p className="text-text m-0 mr-auto text-[0.8rem] font-semibold">
+            {pendingMoves === 1 ? '1 unsaved move' : `${pendingMoves} unsaved moves`}
+            <span className="text-text-muted font-medium">
+              {' '}
+              · Nothing is sent until you press Save order.
+            </span>
+          </p>
+          <button
+            type="button"
+            className={TOOL_SECONDARY}
+            disabled={details.isMoving}
+            onClick={() => {
+              onMoveNotice?.(null)
+              details.discardOrder()
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={TOOL_PRIMARY}
+            disabled={details.isMoving}
+            onClick={() => void save()}
+          >
+            {details.isMoving ? 'Saving…' : 'Save order'}
+          </button>
+        </div>
       )}
 
       <div className="border-border relative overflow-auto border-t">
@@ -575,7 +637,7 @@ export function CollectionProducts({
                                   height={ROW_ACTION_ICON}
                                 />
                               </Link>
-                              {editable && (
+                              {editable && !locked && (
                                 <button
                                   type="button"
                                   aria-label={`Remove ${product.title} from the collection`}
@@ -601,16 +663,18 @@ export function CollectionProducts({
       </div>
 
       {page && page.total > 0 && (
-        <PaginationFooter
-          compact
-          page={page.page}
-          pageSize={table.pageSize}
-          sizes={COLLECTION_PRODUCT_PAGE_SIZES}
-          total={page.total}
-          totalPages={page.total_pages}
-          onPageChange={(next) => details.setTable({ page: next })}
-          onPageSizeChange={(pageSize) => details.setTable({ pageSize })}
-        />
+        <div className="inert:opacity-50" inert={locked}>
+          <PaginationFooter
+            compact
+            page={page.page}
+            pageSize={table.pageSize}
+            sizes={COLLECTION_PRODUCT_PAGE_SIZES}
+            total={page.total}
+            totalPages={page.total_pages}
+            onPageChange={(next) => details.setTable({ page: next })}
+            onPageSizeChange={(pageSize) => details.setTable({ pageSize })}
+          />
+        </div>
       )}
 
       {confirmAdd && (

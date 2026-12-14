@@ -288,7 +288,9 @@ export function CollectionDetailsView({
               <button
                 type="button"
                 onClick={() => void refresh()}
-                disabled={details.isRefreshing || details.isMoving}
+                disabled={
+                  details.isRefreshing || details.isMoving || details.pendingMoves > 0
+                }
                 aria-label={details.isRefreshing ? 'Refreshing…' : 'Refresh from Shopify'}
                 title="Read the collection and its product order from Shopify again"
                 className={`${HEADER_BUTTON} hover:text-accent hover:border-accent`}

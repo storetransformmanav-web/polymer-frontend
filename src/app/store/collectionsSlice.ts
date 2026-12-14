@@ -1,4 +1,9 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import type {
+  CollectionProduct,
+  CollectionProductMove,
+  CollectionProductSort,
+} from '../../lib/api/endpoints.ts'
 import { shopSelected } from './shopSlice.ts'
 
 /**
@@ -25,16 +30,53 @@ export const DEFAULT_COLLECTION_FILTERS: CollectionFilters = {
   pageSize: 50,
 }
 
-interface CollectionsState {
-  filters: CollectionFilters
+/** The product table's own state on a collection's page. */
+export interface CollectionProductsState {
+  search: string
+  sort: CollectionProductSort
+  order: 'asc' | 'desc'
+  page: number
+  pageSize: number
+  /** A product status (`active`, `draft`…), or '' for every status. */
+  status: string
+  /** A product type, or '' for every type. */
+  productType: string
 }
 
-const initialState: CollectionsState = { filters: DEFAULT_COLLECTION_FILTERS }
+/** A collection's products dragged into a new order but not saved yet. */
+export interface PendingOrder {
+  /** The view they were dragged in. */
+  table: CollectionProductsState
+  /** That page's products, as they now stand on screen. */
+  rows: CollectionProduct[]
+  /** The moves to send, in the order they were made. */
+  moves: CollectionProductMove[]
+}
+
+interface CollectionsState {
+  filters: CollectionFilters
+  /** Unsaved product orders, by collection. */
+  pendingOrders: Record<string, PendingOrder>
+}
+
+const initialState: CollectionsState = {
+  filters: DEFAULT_COLLECTION_FILTERS,
+  pendingOrders: {},
+}
 
 const collectionsSlice = createSlice({
   name: 'collections',
   initialState,
   reducers: {
+    /** Keeps a collection's unsaved order; `null` forgets it (saved or cancelled). */
+    pendingOrderSet(
+      state,
+      action: PayloadAction<{ collectionId: string; value: PendingOrder | null }>,
+    ) {
+      const { collectionId, value } = action.payload
+      if (value) state.pendingOrders[collectionId] = value
+      else delete state.pendingOrders[collectionId]
+    },
     /** Anything but an explicit page change goes back to page 1. */
     collectionFiltersChanged(state, action: PayloadAction<Partial<CollectionFilters>>) {
       const changes = action.payload
@@ -62,6 +104,6 @@ const collectionsSlice = createSlice({
   },
 })
 
-export const { collectionFiltersChanged, collectionFiltersReset } =
+export const { collectionFiltersChanged, collectionFiltersReset, pendingOrderSet } =
   collectionsSlice.actions
 export const collectionsReducer = collectionsSlice.reducer

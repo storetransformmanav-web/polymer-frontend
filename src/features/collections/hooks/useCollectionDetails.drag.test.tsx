@@ -10,6 +10,7 @@ import {
   type CollectionProduct,
 } from '../../../lib/api/endpoints.ts'
 import { useCollectionDetails } from './useCollections.ts'
+import { ApiError } from '../../../lib/api/ApiError.ts'
 
 vi.mock('../../../lib/api/endpoints.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../lib/api/endpoints.ts')>()
@@ -95,18 +96,22 @@ describe('dragging a product while the Products tab is sorted by Title', () => {
     await waitFor(() => expect(titles()).toEqual(['Apple Tray', 'Bag', 'Cake Box']))
     await waitFor(() => expect(result.current.canDrag).toBe(true))
 
-    // Drag Apple Tray (row 0) onto Cake Box (row 2).
+    // Drag Apple Tray (row 0) onto Cake Box (row 2): nothing is sent until the order is saved.
+    act(() => {
+      result.current.moveProduct(0, 2)
+    })
+    expect(api.collections.reorder).not.toHaveBeenCalled()
+    expect(result.current.pendingMoves).toBe(1)
     let message: string | null = null
     await act(async () => {
-      message = await result.current.moveProduct(0, 2)
+      message = await result.current.saveOrder()
     })
 
     expect(message).toBe('Order saved.')
-    // Saved in Shopify as one move: Apple Tray takes Cake Box's place (3); the products between
-    // shift up by one (Bag 2 → 1, Cake Box 3 → 2).
+    // Saved in Shopify as one move: Apple Tray takes Cake Box's place in the collection (1).
     expect(api.collections.reorder).toHaveBeenCalledWith(
       'col1',
-      [{ product: 'pa', position: 3 }],
+      [{ product: 'pa', position: 1 }],
       expect.objectContaining({ page: 1, page_size: 36 }),
     )
     // The sort stays on Title and Apple Tray was inserted at row 3 (Bag and Cake Box shifted up),
@@ -137,5 +142,65 @@ describe('dragging a product while the Products tab is sorted by Title', () => {
         'Apple Tray',
       ]),
     )
+  })
+})
+
+describe('several drags, one Save', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+
+  const titlesOf = (items: CollectionProduct[]) => items.map((item) => item.title)
+
+  async function dragTwice() {
+    vi.mocked(api.collections.detail).mockResolvedValue(collection)
+    const hook = renderHook(() => useCollectionDetails('col1', 'polymer-uk'), {
+      wrapper,
+    })
+    await waitFor(() => expect(hook.result.current.canDrag).toBe(true))
+    act(() => {
+      hook.result.current.moveProduct(2, 0) // Bag to the top
+    })
+    act(() => {
+      hook.result.current.moveProduct(2, 1) // Apple Tray to second
+    })
+    return hook
+  }
+
+  it('sends every move in one request, in the order made', async () => {
+    vi.mocked(api.collections.reorder).mockResolvedValue({
+      message: 'Order saved.',
+      collection,
+    })
+    const { result } = await dragTwice()
+    expect(titlesOf(result.current.products)).toEqual(['Bag', 'Apple Tray', 'Cake Box'])
+    expect(result.current.products.map((item) => item.position)).toEqual([1, 2, 3])
+
+    await act(async () => {
+      await result.current.saveOrder()
+    })
+    expect(api.collections.reorder).toHaveBeenCalledExactlyOnceWith(
+      'col1',
+      [
+        { product: 'pb', position: 1 },
+        { product: 'pa', position: 2 },
+      ],
+      expect.anything(),
+    )
+    expect(result.current.pendingMoves).toBe(0)
+  })
+
+  it('keeps the new order after a refusal, and Cancel puts the old one back', async () => {
+    vi.mocked(api.collections.reorder).mockRejectedValue(
+      new ApiError('Shopify is busy.', { status: 409 }),
+    )
+    const { result } = await dragTwice()
+    await act(async () => {
+      await expect(result.current.saveOrder()).rejects.toThrow('Shopify is busy.')
+    })
+    expect(result.current.pendingMoves).toBe(2)
+    act(() => result.current.discardOrder())
+    expect(titlesOf(result.current.products)).toEqual(['Cake Box', 'Apple Tray', 'Bag'])
   })
 })
