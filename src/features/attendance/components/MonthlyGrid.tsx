@@ -20,7 +20,9 @@ import {
   CELL_LEGEND,
   CELL_STYLES,
   cellKind,
+  isOnLeave,
   isWeekOff,
+  leaveName,
   monthLabel,
   WEEK_OFF,
   weekOffLabel,
@@ -53,6 +55,10 @@ function cellSummary(cell: MonthCell, day: MonthDay): string {
   const lines = [formatDayLongName(cell.date)]
   if (day.holiday_name) lines.push(day.holiday_name)
   if (cell.status) lines.push(cell.status_label?.trim() || humanize(cell.status))
+  if (isOnLeave(cell)) {
+    const name = leaveName(cell)
+    lines.push(name ? `On leave: ${name}` : 'On leave')
+  }
   if (cell.check_in_time) lines.push(`In ${formatClock(null, cell.check_in_time, true)}`)
   if (cell.check_out_time)
     lines.push(`Out ${formatClock(null, cell.check_out_time, true)}`)
@@ -77,7 +83,9 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
   const hasHours = (cell.worked_minutes ?? 0) > 0
   const holiday = day.holiday_name?.trim()
   // What makes it a day off: the holiday's name, else the member's own week off.
-  const dayOff = holiday || (isWeekOff(cell) ? weekOffLabel(cell) : '')
+  const onLeave = isOnLeave(cell)
+  const dayOff =
+    holiday || (isWeekOff(cell) ? weekOffLabel(cell) : onLeave ? 'On leave' : '')
   if (holiday && !hasHours && ['holiday', WEEK_OFF, 'blank'].includes(kind)) {
     return (
       <span
@@ -108,13 +116,17 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
       ? weekOffLabel(cell)
       : kind === 'on_break'
         ? 'On break'
-        : humanize(kind === 'live' ? 'working' : kind)
+        : kind === 'leave'
+          ? 'On leave'
+          : humanize(kind === 'live' ? 'working' : kind)
   const under =
     kind === 'on_break' && hasHours
       ? 'On break'
-      : cell.check_in_time
-        ? `${cell.is_late ? 'Late' : 'In'} ${formatClock(null, cell.check_in_time, true)}`
-        : null
+      : kind === 'leave'
+        ? leaveName(cell) || null
+        : cell.check_in_time
+          ? `${cell.is_late ? 'Late' : 'In'} ${formatClock(null, cell.check_in_time, true)}`
+          : null
   return (
     <span
       title={summary}

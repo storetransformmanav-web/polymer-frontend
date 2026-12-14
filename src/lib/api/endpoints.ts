@@ -1179,6 +1179,10 @@ const monthCellSchema = z.object({
   check_out_time: z.string().nullish(),
   is_late: z.boolean().nullish(),
   tags: z.array(z.string()).nullish(),
+  // Approved leave on the day. The shape isn't documented, so it is read as it comes.
+  leave: z.unknown().optional(),
+  leave_name: z.unknown().optional(),
+  leave_type: z.unknown().optional(),
 })
 
 const monthRowSchema = z.object({

@@ -57,6 +57,7 @@ export type CellKind =
   | 'incomplete'
   | 'live'
   | 'on_break'
+  | 'leave'
   | 'absent'
   | 'holiday'
   | 'week_off'
@@ -95,9 +96,47 @@ export const isOnBreak = (cell: MonthCell) =>
     (word) => word === 'on_break' || word === 'break',
   )
 
+const LEAVE_WORD = /(^|_)leave($|_)/i
+
+const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+
+/** The day's `leave` as an object, when the backend sends one. */
+const leaveObject = (cell: MonthCell) =>
+  typeof cell.leave === 'object' && cell.leave !== null
+    ? (cell.leave as Record<string, unknown>)
+    : null
+
+/**
+ * The member is on leave that day: the backend says so in the status, day type, tone, state or a
+ * tag, or sends the leave itself (one still waiting, refused or cancelled doesn't count).
+ */
+export function isOnLeave(cell: MonthCell): boolean {
+  const words = [cell.status, cell.day_type, cell.tone, cell.state, ...(cell.tags ?? [])]
+  if (words.some((word) => LEAVE_WORD.test(word ?? ''))) return true
+  const leave = leaveObject(cell)
+  if (leave) return !/pending|reject|cancel/i.test(textOf(leave.status))
+  return Boolean(textOf(cell.leave) || textOf(cell.leave_name) || textOf(cell.leave_type))
+}
+
+/** The kind of leave ("Annual leave"), or '' when the backend doesn't name it. */
+export function leaveName(cell: MonthCell): string {
+  const leave = leaveObject(cell)
+  return (
+    textOf(cell.leave_name) ||
+    textOf(leave?.name) ||
+    textOf(leave?.leave_name) ||
+    textOf(leave?.leave_type) ||
+    textOf(cell.leave_type) ||
+    textOf(cell.leave) ||
+    (LEAVE_WORD.test(cell.status ?? '') ? textOf(cell.status_label) : '')
+  )
+}
+
 export function cellKind(cell: MonthCell): CellKind {
   const worked = cell.worked_minutes ?? 0
   if (isOnBreak(cell)) return 'on_break'
+  // Hours worked on a half day of leave keep their own colour; the box still says "On leave".
+  if (worked <= 0 && isOnLeave(cell)) return 'leave'
   switch (cell.tone) {
     case 'short':
     case 'incomplete':
@@ -119,6 +158,7 @@ export const CELL_STYLES: Record<Exclude<CellKind, 'blank'>, string> = {
   live: 'border-info/40 bg-info-bg text-info',
   on_break: 'border-warning/60 bg-warning-bg text-warning ring-2 ring-warning/40',
   absent: 'border-danger/40 border-dashed bg-transparent text-danger',
+  leave: 'border-violet/40 bg-violet-bg text-violet',
   // Days off share the design of an absence (a dashed, unfilled box), in grey.
   holiday: 'border-day-off/40 border-dashed bg-transparent text-day-off',
   week_off: 'border-day-off/40 border-dashed bg-transparent text-day-off',
@@ -132,5 +172,6 @@ export const CELL_LEGEND: { kind: Exclude<CellKind, 'blank'>; label: string }[] 
   { kind: 'live', label: 'Working now' },
   { kind: 'on_break', label: 'On break' },
   { kind: 'absent', label: 'Absent' },
+  { kind: 'leave', label: 'On leave' },
   { kind: 'holiday', label: 'Holiday / Week off' },
 ]
