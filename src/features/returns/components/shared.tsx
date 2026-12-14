@@ -46,6 +46,7 @@ const PILL_TONES: Record<PillTone, string> = {
   danger: 'bg-danger-bg text-danger',
   neutral: 'bg-surface text-text-muted',
   info: 'bg-info-bg text-info',
+  violet: 'bg-violet-bg text-violet',
 }
 
 /** The design's status pill: a soft box, small spaced capitals. */

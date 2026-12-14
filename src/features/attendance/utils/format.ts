@@ -126,6 +126,9 @@ export function tagTone(tag: string): BadgeTone {
       return 'warning'
     case 'short_hours':
       return 'danger'
+    case 'on_leave':
+    case 'worked_on_leave':
+      return 'violet'
     default:
       return 'neutral'
   }

@@ -55,6 +55,8 @@ const PILL_TONES: Record<BadgeTone, string> = {
   warning: 'bg-warning-bg text-warning',
   danger: 'bg-danger-bg text-danger',
   neutral: 'bg-surface text-text-muted',
+  info: 'bg-info-bg text-info',
+  violet: 'bg-violet-bg text-violet',
 }
 
 /** The record's state as a pill with a dot: Open (amber), Active / Completed (green), red… */

@@ -22,9 +22,9 @@ import {
   formatDayLongName,
   formatMinutes,
   humanize,
-  statusTone,
   tagTone,
 } from '../utils/format.ts'
+import { dayStatus } from '../utils/dayStatus.ts'
 
 const TH_BASE =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3.5 py-3 text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
@@ -61,9 +61,10 @@ function Message({ children }: { children: ReactNode }) {
 }
 
 function StatusPill({ item }: { item: AttendanceItem }) {
+  const { tone, label } = dayStatus(item)
   return (
-    <Badge tone={statusTone(item.status)} className="min-w-32 px-2.5">
-      {item.status_label || humanize(item.status)}
+    <Badge tone={tone} className="min-w-32 px-2.5">
+      {label}
     </Badge>
   )
 }

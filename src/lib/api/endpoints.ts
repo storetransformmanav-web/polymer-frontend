@@ -1068,6 +1068,8 @@ const attendanceItemSchema = z.object({
   is_short_hours: z.boolean().nullish(),
   /** late, overtime, short_hours, incomplete, worked_on_week_off, worked_on_holiday. */
   tags: z.array(z.string()).nullish(),
+  /** Approved leave on the day, read as it comes (as in the monthly grid). */
+  leave: z.unknown().optional(),
   log: z.array(attendanceLogSchema).nullish(),
   problems: z.array(z.string()).nullish(),
   employee: attendanceEmployeeSchema.nullish(),

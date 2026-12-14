@@ -1,4 +1,5 @@
-export type BadgeTone = 'default' | 'success' | 'warning' | 'danger' | 'neutral'
+export type BadgeTone =
+  'default' | 'success' | 'warning' | 'danger' | 'neutral' | 'info' | 'violet'
 
 /** The colours of each tone — shared by the Badge pill and controls styled like one. */
 export const BADGE_TONE_CLASSES: Record<BadgeTone, string> = {
@@ -7,6 +8,8 @@ export const BADGE_TONE_CLASSES: Record<BadgeTone, string> = {
   warning: 'bg-warning-bg text-warning',
   danger: 'bg-danger-bg text-danger',
   neutral: 'bg-surface text-text-muted border border-border',
+  info: 'bg-info-bg text-info',
+  violet: 'bg-violet-bg text-violet',
 }
 
 /**
@@ -20,6 +23,8 @@ export const BADGE_OUTLINE_CLASSES: Record<BadgeTone, string> = {
   warning: 'bg-warning-bg text-warning border-warning/30',
   danger: 'bg-danger-bg text-danger border-danger/30',
   neutral: 'bg-surface text-text-muted border-border',
+  info: 'bg-info-bg text-info border-info/30',
+  violet: 'bg-violet-bg text-violet border-violet/30',
 }
 
 /** The shape and type of a status pill: a small rounded box, bold capitals, spaced out. */
