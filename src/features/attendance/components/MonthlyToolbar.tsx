@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   ArrowUpDownIcon,
   CalendarIcon,
@@ -134,6 +135,8 @@ interface MonthlyToolbarProps {
   hasFilters: boolean
   onChange: (changes: Partial<MonthlyFilters>) => void
   onReset: () => void
+  /** Buttons at the end of the search row (Add user). */
+  actions?: ReactNode
 }
 
 /**
@@ -149,6 +152,7 @@ export function MonthlyToolbar({
   hasFilters,
   onChange,
   onReset,
+  actions,
 }: MonthlyToolbarProps) {
   // Collapsed by default on every screen size; the Filters button reveals the grid.
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -231,6 +235,7 @@ export function MonthlyToolbar({
             <XIcon width={14} height={14} />
             Clear All
           </button>
+          {actions}
         </div>
       </div>
 

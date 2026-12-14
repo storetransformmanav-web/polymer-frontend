@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
-import { AlertTriangleIcon, SearchIcon } from '../../../components/ui/icons.tsx'
+import {
+  AlertTriangleIcon,
+  SearchIcon,
+  TrashIcon,
+} from '../../../components/ui/icons.tsx'
+import {
+  ROW_ACTION_DANGER,
+  ROW_ACTION_ICON,
+  ROW_ACTIONS,
+} from '../../../components/ui/rowActions.ts'
 import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import type {
   MonthCell,
@@ -32,6 +41,7 @@ import {
 const MEMBER_REM = 15
 const DAY_REM = 5.9
 const TOTAL_REM = 8.5
+const ACTIONS_REM = 5
 const SKELETON_ROWS = 8
 
 const TH =
@@ -39,6 +49,8 @@ const TH =
 // The member column stays at the left while the days scroll; the total stays at the right from `sm`.
 const STICKY_MEMBER = 'sticky left-0 border-r'
 const STICKY_TOTAL = 'sm:sticky sm:right-0 sm:border-l'
+// With an Actions column (5rem) after it, the total stops short of the edge.
+const STICKY_TOTAL_BEFORE_ACTIONS = 'sm:sticky sm:right-[5rem] sm:border-l'
 const MESSAGE_BUTTON =
   'border-border bg-bg text-text hover:border-accent cursor-pointer rounded-lg border px-4 py-2 text-[0.82rem] font-semibold transition-colors'
 
@@ -246,6 +258,8 @@ interface MonthlyGridProps {
   onOpen: (row: MonthRow) => void
   onRetry: () => void
   onClearFilters: () => void
+  /** Draws the Actions column with a delete button; left out for someone who may not manage users. */
+  onDelete?: (row: MonthRow) => void
 }
 
 /**
@@ -266,7 +280,9 @@ export function MonthlyGrid({
   onOpen,
   onRetry,
   onClearFilters,
+  onDelete,
 }: MonthlyGridProps) {
+  const stickyTotal = onDelete ? STICKY_TOTAL_BEFORE_ACTIONS : STICKY_TOTAL
   const title = (
     <div className="border-border flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2.5">
       <h2 className="m-0 text-[0.82rem] font-bold tracking-wide uppercase">
@@ -331,8 +347,8 @@ export function MonthlyGrid({
     )
   }
 
-  // The member, the days, the spare column and the total.
-  const columns = days.length + 3
+  // The member, the days, the spare column, the total and (when allowed) the actions.
+  const columns = days.length + (onDelete ? 4 : 3)
 
   return (
     <>
@@ -342,7 +358,9 @@ export function MonthlyGrid({
         className="relative max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
       >
         <table
-          style={{ minWidth: `${MEMBER_REM + TOTAL_REM + days.length * DAY_REM}rem` }}
+          style={{
+            minWidth: `${MEMBER_REM + TOTAL_REM + (onDelete ? ACTIONS_REM : 0) + days.length * DAY_REM}rem`,
+          }}
           className={`w-full table-fixed border-separate border-spacing-0 transition-opacity duration-150 ${
             isStale ? 'opacity-60' : ''
           }`}
@@ -389,7 +407,7 @@ export function MonthlyGrid({
                 scope="col"
                 aria-sort={ariaSort(sort === 'total', order)}
                 style={{ width: `${TOTAL_REM}rem` }}
-                className={`${TH} ${STICKY_TOTAL} z-[3] text-center`}
+                className={`${TH} ${stickyTotal} z-[3] text-center`}
               >
                 <SortButton
                   label="Total hours"
@@ -398,6 +416,15 @@ export function MonthlyGrid({
                   onClick={() => onSort('total')}
                 />
               </th>
+              {onDelete && (
+                <th
+                  scope="col"
+                  style={{ width: `${ACTIONS_REM}rem` }}
+                  className={`${TH} ${STICKY_TOTAL} z-[3] text-center`}
+                >
+                  Actions
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -435,10 +462,32 @@ export function MonthlyGrid({
                         className="border-border group-hover:bg-accent-tint/60 border-b"
                       />
                       <td
-                        className={`${STICKY_TOTAL} border-border bg-bg group-hover:bg-accent-tint z-[1] border-b px-2 py-1.5 text-center`}
+                        className={`${stickyTotal} border-border bg-bg group-hover:bg-accent-tint z-[1] border-b px-2 py-1.5 text-center`}
                       >
                         <Total row={row} />
                       </td>
+                      {onDelete && (
+                        <td
+                          className={`${STICKY_TOTAL} border-border bg-bg group-hover:bg-accent-tint z-[1] border-b px-2 py-1.5 text-center`}
+                        >
+                          {row.employee.user_id && (
+                            <span className={ROW_ACTIONS}>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${employeeName(row.employee)}`}
+                                title="Delete"
+                                onClick={() => onDelete(row)}
+                                className={ROW_ACTION_DANGER}
+                              >
+                                <TrashIcon
+                                  width={ROW_ACTION_ICON}
+                                  height={ROW_ACTION_ICON}
+                                />
+                              </button>
+                            </span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   )
                 })}

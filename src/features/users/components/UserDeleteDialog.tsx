@@ -68,8 +68,8 @@ export function UserDeleteDialog({ user, onClose, onDone }: UserDeleteDialogProp
       }
     >
       <p>
-        {user.email} will be deactivated and hidden from the list, and can no longer sign
-        in. Their activity history is kept.
+        {user.email || user.name} will be deactivated and hidden from the list, and can no
+        longer sign in. Their activity history is kept.
       </p>
       <p>Are you sure you want to delete this user?</p>
       {error && <FormMessage tone="error">{error}</FormMessage>}
