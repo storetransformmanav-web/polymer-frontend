@@ -79,6 +79,9 @@ function TypeCell({ item }: { item: LeaveItem }) {
 /** The status pill: one size, so the column lines up. */
 const PILL_SIZE = 'h-6 w-36 justify-center'
 
+/** The outline of an action button on the All employees tab (over the shared borderless look). */
+const OUTLINE = 'border! border-solid!'
+
 /**
  * The Action cell: **View** (opens the details window) always, then — only when the backend allows
  * it — **Cancel** for an employee's own request, or **Approve** and **Reject** for HR / administrators
@@ -97,6 +100,7 @@ function ActionCell({
 }) {
   const who = item.employeeName || 'employee'
   const canCancel = item.canCancel && !decideOnly
+  const outline = (tone: string) => (decideOnly ? `${OUTLINE} ${tone}` : '')
   return (
     <span className={ROW_ACTIONS}>
       <button
@@ -104,7 +108,7 @@ function ActionCell({
         aria-label={`View leave of ${who}`}
         title="View"
         onClick={() => onView(item)}
-        className={ROW_ACTION}
+        className={`${ROW_ACTION} ${outline('border-border-strong')}`}
       >
         <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
       </button>
@@ -115,7 +119,7 @@ function ActionCell({
             aria-label={`Approve leave of ${who}`}
             title="Approve"
             onClick={() => onAction(item, 'approve')}
-            className={ROW_ACTION}
+            className={`${ROW_ACTION} ${outline('border-accent/40')}`}
           >
             <CheckIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
           </button>
@@ -124,7 +128,7 @@ function ActionCell({
             aria-label={`Reject leave of ${who}`}
             title="Reject"
             onClick={() => onAction(item, 'reject')}
-            className={ROW_ACTION_DANGER}
+            className={`${ROW_ACTION_DANGER} ${outline('border-danger/40')}`}
           >
             <XIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
           </button>

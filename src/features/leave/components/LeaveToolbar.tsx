@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import {
+  CalendarIcon,
   ChevronDownIcon,
   ListChecksIcon,
   SearchIcon,
@@ -32,7 +33,7 @@ interface LeaveToolbarProps {
 
 /**
  * Search, the Filters button and Clear All in one row, with the collapsible grid under it: the
- * **Status** (each choice with its count from the answer), **Leave type** and the request dates.
+ * **Status** (each choice with its count from the answer) and **Leave type**; the dates are in the row.
  * Typing is instant locally and sent after a pause (`useDebouncedField`); the dropdowns apply at once.
  */
 export function LeaveToolbar({
@@ -92,6 +93,19 @@ export function LeaveToolbar({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {/* The dates sit in the search row, left of the Filters button (as on Orders). */}
+          <span className="text-text flex items-center gap-1.5 text-[0.82rem] font-semibold whitespace-nowrap">
+            <CalendarIcon width={16} height={16} className="text-text-muted" />
+            Leave dates
+          </span>
+          <div className="min-w-0">
+            <DateRangePicker
+              label="Leave dates"
+              from={filters.from}
+              to={filters.to}
+              onChange={({ from, to }) => onChange({ from, to })}
+            />
+          </div>
           <button
             type="button"
             aria-expanded={filtersOpen}
@@ -150,15 +164,6 @@ export function LeaveToolbar({
               options={typeOptions}
               onChange={(leaveType) => onChange({ leaveType })}
             />
-            <div className="col-span-2 md:col-span-2">
-              <DateRangePicker
-                compact
-                label="Leave dates"
-                from={filters.from}
-                to={filters.to}
-                onChange={({ from, to }) => onChange({ from, to })}
-              />
-            </div>
           </div>
         </div>
       </div>
