@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
@@ -17,10 +19,14 @@ import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
 import { PayrollSettingsDialog } from '../components/PayrollSettingsDialog.tsx'
 import { PayrollTable } from '../components/PayrollTable.tsx'
 import { PayrollToolbar } from '../components/PayrollToolbar.tsx'
+import { useEmployeeTabs } from '../hooks/useEmployeeTabs.ts'
 import { toPayrollFilterParams, usePayroll } from '../hooks/usePayroll.ts'
+import { PayrollEmployeePage } from './PayrollEmployeePage.tsx'
 import { periodQuery } from '../utils/format.ts'
 
 const NOTICE_MS = 8000
+const LIST_PATH = '/hrms/payroll'
+const employeePath = (id: string) => `${LIST_PATH}/${encodeURIComponent(id)}`
 const CARD =
   'border-border bg-bg relative flex flex-col overflow-hidden rounded-2xl border lg:min-h-0 lg:flex-1'
 const SMALL_BUTTON =
@@ -31,12 +37,44 @@ const SMALL_BUTTON =
  * Figure cards from the answer's `totals`, the period bar (Month / Week, arrows, the backend's label),
  * the Orders-style filter card and a table with a row per employee. All hours, days and pay are
  * worked out by the backend; nothing is calculated here.
+ *
+ * An employee opens in this same page (`/hrms/payroll/:ref`) as a tab of their own; the list stays
+ * mounted, hidden, so it keeps its period, filters and page.
  */
 export function PayrollPage() {
   const payroll = usePayroll()
   const { filters, data } = payroll
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const { '*': splat } = useParams()
+  const { search } = useLocation()
+  const activeRef = splat?.split('/')[0] || null
+  const { tabs, openTab, nameTab, closeTab, clearTabs } = useEmployeeTabs()
+
+  // Every opened employee gets a tab, also one reached by a bare address.
+  useEffect(() => {
+    if (activeRef) openTab(activeRef, search)
+  }, [activeRef, search, openTab])
+
+  const showEmployee = (id: string) => {
+    const tab = tabs.find((item) => item.id === id)
+    void navigate(`${employeePath(id)}${tab?.search ?? ''}`)
+  }
+
+  function closeEmployee(id: string) {
+    const index = tabs.findIndex((tab) => tab.id === id)
+    const neighbour = tabs[index + 1] ?? tabs[index - 1]
+    closeTab(id)
+    if (id !== activeRef) return
+    if (neighbour) showEmployee(neighbour.id)
+    else void navigate(LIST_PATH)
+  }
+
+  /** The name on a tab: from the employee's page, else the list's own row. */
+  const tabName = (id: string) =>
+    data?.items.find((row) => (row.employee.user_id || row.employee.employee_code) === id)
+      ?.employee.full_name
 
   useEffect(() => {
     if (!notice) return undefined
@@ -85,97 +123,128 @@ export function PayrollPage() {
 
   return (
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
-      <HeaderRefresh visible refreshing={payroll.isFetching} onRefresh={payroll.retry} />
-      <h1 className="sr-only">Payroll</h1>
-      {settings && !settings.salaries_ready && (
-        <div
-          role="status"
-          className="bg-warning-bg text-warning border-warning flex items-center gap-2.5 border px-3.5 py-2.5 text-[0.82rem]"
-        >
-          <AlertTriangleIcon width={18} height={18} className="shrink-0" />
-          Salaries are not set up yet, so nobody has pay. Add each employee’s salary and
-          salary type on their record.
-        </div>
+      <HeaderRefresh
+        visible={!activeRef}
+        refreshing={payroll.isFetching}
+        onRefresh={payroll.retry}
+      />
+      <OpenTabsBar
+        tabs={tabs.map((tab) => ({
+          id: tab.id,
+          label: tab.name ?? tabName(tab.id) ?? `${tab.id.slice(0, 8)}…`,
+        }))}
+        activeId={activeRef}
+        navLabel="Open employees"
+        listLabel="All Employees"
+        kind="Employee"
+        historyLabel="Opened employees"
+        icon={UsersIcon}
+        onShowList={() => void navigate(LIST_PATH)}
+        onSelect={showEmployee}
+        onClose={closeEmployee}
+        onClear={() => {
+          clearTabs()
+          if (activeRef) void navigate(LIST_PATH)
+        }}
+      />
+
+      {activeRef && (
+        <PayrollEmployeePage key={activeRef} employeeRef={activeRef} onName={nameTab} />
       )}
-      {notice && <FormMessage tone="success">{notice}</FormMessage>}
 
-      <KpiCards compact items={cards} />
-
-      <PayrollExport
-        params={toPayrollFilterParams(filters)}
-        label={period?.label || 'payroll'}
-        total={data?.total ?? 0}
-      />
-
-      <PayrollToolbar
-        beforeFilters={
-          <PayrollPeriodPicker
-            kind={filters.period}
-            label={period?.label ?? ''}
-            dateFrom={period?.date_from ?? ''}
-            onApply={(choice) => payroll.change(choice)}
-          />
-        }
-        afterFilters={
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            disabled={!settings}
-            onClick={() => {
-              setNotice(null)
-              setSettingsOpen(true)
-            }}
-            className={`${SMALL_BUTTON} border-accent text-accent`}
+      <div className={activeRef ? 'hidden' : 'flex flex-col gap-4 lg:min-h-0 lg:flex-1'}>
+        {!activeRef && <h1 className="sr-only">Payroll</h1>}
+        {settings && !settings.salaries_ready && (
+          <div
+            role="status"
+            className="bg-warning-bg text-warning border-warning flex items-center gap-2.5 border px-3.5 py-2.5 text-[0.82rem]"
           >
-            <FileTextIcon width={16} height={16} />
-            Payroll Rules &amp; Settings
-          </button>
-        }
-        filters={filters}
-        hasFilters={
-          payroll.hasFilters || (filters.anchor !== '' && period?.is_current === false)
-        }
-        onChange={payroll.change}
-        onReset={payroll.reset}
-      />
-
-      <section aria-label="Payroll" className={CARD}>
-        <div
-          aria-hidden="true"
-          className={`bg-accent absolute inset-x-0 top-0 z-[2] h-0.5 transition-opacity duration-200 ${
-            payroll.isFetching && !payroll.isPending
-              ? 'animate-pulse opacity-100'
-              : 'opacity-0'
-          }`}
-        />
-        <HighlightQuery query={filters.search}>
-          <PayrollTable
-            items={data?.items ?? []}
-            currency={settings?.currency || 'GBP'}
-            isPending={payroll.isPending}
-            error={payroll.error}
-            hasFilters={payroll.hasFilters}
-            isStale={payroll.isShowingPrevious}
-            detailQuery={periodQuery(period)}
-            sort={filters.sort}
-            order={filters.order}
-            onSort={(sort, order) => payroll.change({ sort, order })}
-            onRetry={payroll.retry}
-            onClearFilters={payroll.reset}
-          />
-        </HighlightQuery>
-        {data && data.total > 0 && (
-          <PaginationFooter
-            page={data.page || filters.page}
-            pageSize={filters.pageSize}
-            total={data.total}
-            totalPages={data.total_pages}
-            sizes={[25, 50, 100, PAYROLL_MAX_PAGE_SIZE]}
-            onPageChange={(page) => payroll.change({ page })}
-            onPageSizeChange={(pageSize) => payroll.change({ pageSize })}
-          />
+            <AlertTriangleIcon width={18} height={18} className="shrink-0" />
+            Salaries are not set up yet, so nobody has pay. Add each employee’s salary and
+            salary type on their record.
+          </div>
         )}
-      </section>
+        {notice && <FormMessage tone="success">{notice}</FormMessage>}
+
+        <KpiCards compact items={cards} />
+
+        <PayrollExport
+          params={toPayrollFilterParams(filters)}
+          label={period?.label || 'payroll'}
+          total={data?.total ?? 0}
+          visible={!activeRef}
+        />
+
+        <PayrollToolbar
+          beforeFilters={
+            <PayrollPeriodPicker
+              kind={filters.period}
+              label={period?.label ?? ''}
+              dateFrom={period?.date_from ?? ''}
+              onApply={(choice) => payroll.change(choice)}
+            />
+          }
+          afterFilters={
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              disabled={!settings}
+              onClick={() => {
+                setNotice(null)
+                setSettingsOpen(true)
+              }}
+              className={`${SMALL_BUTTON} border-accent text-accent`}
+            >
+              <FileTextIcon width={16} height={16} />
+              Payroll Rules &amp; Settings
+            </button>
+          }
+          filters={filters}
+          hasFilters={
+            payroll.hasFilters || (filters.anchor !== '' && period?.is_current === false)
+          }
+          onChange={payroll.change}
+          onReset={payroll.reset}
+        />
+
+        <section aria-label="Payroll" className={CARD}>
+          <div
+            aria-hidden="true"
+            className={`bg-accent absolute inset-x-0 top-0 z-[2] h-0.5 transition-opacity duration-200 ${
+              payroll.isFetching && !payroll.isPending
+                ? 'animate-pulse opacity-100'
+                : 'opacity-0'
+            }`}
+          />
+          <HighlightQuery query={filters.search}>
+            <PayrollTable
+              items={data?.items ?? []}
+              currency={settings?.currency || 'GBP'}
+              isPending={payroll.isPending}
+              error={payroll.error}
+              hasFilters={payroll.hasFilters}
+              isStale={payroll.isShowingPrevious}
+              detailQuery={periodQuery(period)}
+              sort={filters.sort}
+              order={filters.order}
+              onSort={(sort, order) => payroll.change({ sort, order })}
+              onRetry={payroll.retry}
+              onClearFilters={payroll.reset}
+            />
+          </HighlightQuery>
+          {data && data.total > 0 && (
+            <PaginationFooter
+              page={data.page || filters.page}
+              pageSize={filters.pageSize}
+              total={data.total}
+              totalPages={data.total_pages}
+              sizes={[25, 50, 100, PAYROLL_MAX_PAGE_SIZE]}
+              onPageChange={(page) => payroll.change({ page })}
+              onPageSizeChange={(pageSize) => payroll.change({ pageSize })}
+            />
+          )}
+        </section>
+      </div>
 
       {settingsOpen && settings && (
         <PayrollSettingsDialog

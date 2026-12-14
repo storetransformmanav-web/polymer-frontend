@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   DetailsHeader,
   HeaderChip,
@@ -84,8 +84,15 @@ function InfoRow({
  * rules on the right. The period lives in the address (`?period=month&month=2026-12`), so Back and
  * a reload keep it. Every figure and word is the backend's.
  */
-export function PayrollEmployeePage() {
-  const { ref = '' } = useParams()
+export function PayrollEmployeePage({
+  employeeRef: ref,
+  onName,
+}: {
+  /** The CRM user id, else the employee code. */
+  employeeRef: string
+  /** Told the person's name once it is known, for their tab. */
+  onName: (ref: string, name: string) => void
+}) {
   const navigate = useNavigate()
   const [search, setSearch] = useSearchParams()
   const kind: PayrollPeriodKind =
@@ -104,6 +111,11 @@ export function PayrollEmployeePage() {
   const settings = data?.settings
   const currency = settings?.currency || 'GBP'
   const csv = useCsvExport()
+  const fullName = row?.employee.full_name
+
+  useEffect(() => {
+    if (fullName) onName(ref, fullName)
+  }, [ref, fullName, onName])
 
   const exportEmployee = () =>
     void csv.start({

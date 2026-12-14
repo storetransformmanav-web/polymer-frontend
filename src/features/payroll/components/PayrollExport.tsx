@@ -10,6 +10,8 @@ interface PayrollExportProps {
   params: PayrollParams
   label: string
   total: number
+  /** False while an employee's page is open; a running export carries on. */
+  visible?: boolean
 }
 
 const stamp = () => {
@@ -23,27 +25,37 @@ const stamp = () => {
  * no paging; the backend builds the CSV and the browser saves it (Excel-friendly). Progress with
  * Cancel stays beside the button; a refusal shows the backend's message and nothing is saved.
  */
-export function PayrollExport({ params, label, total }: PayrollExportProps) {
+export function PayrollExport({
+  params,
+  label,
+  total,
+  visible = true,
+}: PayrollExportProps) {
   const { state, start, cancel, dismiss } = useCsvExport()
   return (
     <InAppBar>
-      <div className="max-w-[16rem] min-w-0">
-        <ExportStatus state={state} onCancel={cancel} onDismiss={dismiss} />
+      <div className={visible ? 'contents' : 'hidden'}>
+        <div className="max-w-[16rem] min-w-0">
+          <ExportStatus state={state} onCancel={cancel} onDismiss={dismiss} />
+        </div>
+        <ExportButton
+          opensDialog={false}
+          disabled={state.status === 'running' || total === 0}
+          onClick={() =>
+            void start({
+              read: async (signal) =>
+                withoutSummaryRows(
+                  await api.hr.exportPayroll(params, signal),
+                  'Employee',
+                ),
+              filename: () =>
+                `payroll_${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}_${stamp()}.csv`,
+              format: 'excel',
+              summary: `payroll for ${label}`,
+            })
+          }
+        />
       </div>
-      <ExportButton
-        opensDialog={false}
-        disabled={state.status === 'running' || total === 0}
-        onClick={() =>
-          void start({
-            read: async (signal) =>
-              withoutSummaryRows(await api.hr.exportPayroll(params, signal), 'Employee'),
-            filename: () =>
-              `payroll_${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}_${stamp()}.csv`,
-            format: 'excel',
-            summary: `payroll for ${label}`,
-          })
-        }
-      />
     </InAppBar>
   )
 }
