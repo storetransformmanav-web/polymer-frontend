@@ -26,7 +26,7 @@ import { yearOptions } from '../utils/format.ts'
 
 const NOTICE_MS = 8000
 const CARD =
-  'border-border bg-bg relative flex flex-col overflow-hidden rounded-2xl border lg:min-h-0 lg:flex-1'
+  'border-border bg-bg relative flex flex-col overflow-hidden rounded-2xl border lg:flex-1'
 
 type Tab = 'mine' | 'all'
 
@@ -151,7 +151,7 @@ export function LeavePage() {
         <div
           role="tablist"
           aria-label="Leave sections"
-          className="border-border flex gap-1 overflow-x-auto overflow-y-hidden border-b"
+          className="border-border flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b"
         >
           {tabs.map((item) => {
             const selected = item.id === showing
@@ -184,13 +184,14 @@ export function LeavePage() {
         id="leave-tabpanel"
         role={canReview ? 'tabpanel' : undefined}
         aria-labelledby={canReview ? `leave-tab-${showing}` : undefined}
-        className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
+        // On a window too short for the table this area scrolls, rather than squashing the table.
+        className="relative flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
       >
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
 
         {showing === 'mine' ? (
           <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
-            <section aria-label="My leave" className={`${CARD} lg:min-w-0`}>
+            <section aria-label="My leave" className={`${CARD} lg:min-h-0 lg:min-w-0`}>
               <ActivityBar active={mine.isFetching && !mine.isPending} />
               <div className="border-border flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
                 <h1 className="m-0 text-[1rem] font-semibold">My leave</h1>
@@ -247,7 +248,11 @@ export function LeavePage() {
               onChange={requests.setFilters}
               onReset={requests.resetFilters}
             />
-            <section aria-label="All employees' leave requests" className={CARD}>
+            <section
+              aria-label="All employees' leave requests"
+              // Never shorter than a few rows, even with the Filters grid open.
+              className={`${CARD} lg:min-h-72`}
+            >
               <ActivityBar active={requests.isFetching && !requests.isPending} />
               <HighlightQuery query={filters.search}>
                 <LeaveList

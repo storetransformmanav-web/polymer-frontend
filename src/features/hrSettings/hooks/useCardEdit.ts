@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import type { FieldErrors, SettingChange } from '../utils/draft.ts'
+
+/** How long the "saved" line stays on a card. */
+const SAVED_MS = 1000
 
 /**
  * Editing one card: view → fields → "Are you sure?" → saved. The draft is compared with the
@@ -26,6 +29,12 @@ export function useCardEdit<TSource, TDraft>({
   const [confirming, setConfirming] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!saved) return undefined
+    const timer = window.setTimeout(() => setSaved(null), SAVED_MS)
+    return () => window.clearTimeout(timer)
+  }, [saved])
 
   const errors = session ? errorsOf(session.draft) : {}
   const changes = session ? changesOf(session.draft, session.source) : []

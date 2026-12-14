@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { CalendarIcon, PlusIcon } from '../../../components/ui/icons.tsx'
+import { CalendarIcon, ChevronDownIcon, PlusIcon } from '../../../components/ui/icons.tsx'
+import { SELECT_THEME } from '../../../components/ui/SelectField.tsx'
 import {
   HR_SETTINGS_YEAR_MAX,
   HR_SETTINGS_YEAR_MIN,
@@ -67,14 +68,14 @@ export function HolidaysCard({
           </div>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <label className="border-border-strong bg-bg text-text focus-within:outline-accent relative flex h-9 items-center gap-2 rounded-lg border pr-2 pl-3 text-[13px] font-semibold focus-within:outline-2">
-            <CalendarIcon width={15} height={15} className="text-hr-muted shrink-0" />
+          {/* The select is the whole control, so its themed list opens under it. */}
+          <label className="relative block">
             <span className="sr-only">Year</span>
             <select
               aria-live="polite"
               value={year}
               onChange={(event) => showYear(Number(event.target.value))}
-              className="text-text cursor-pointer appearance-none border-none bg-transparent pr-1 font-bold tabular-nums outline-none"
+              className={`border-border-strong bg-bg text-text focus-visible:outline-accent h-9 w-28 cursor-pointer appearance-none rounded-lg border pr-8 pl-9 text-[13px] font-bold tabular-nums outline-none focus-visible:outline-2 ${SELECT_THEME}`}
             >
               {YEARS.map((value) => (
                 <option key={value} value={value}>
@@ -82,6 +83,16 @@ export function HolidaysCard({
                 </option>
               ))}
             </select>
+            <CalendarIcon
+              width={15}
+              height={15}
+              className="text-hr-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+            />
+            <ChevronDownIcon
+              width={14}
+              height={14}
+              className="text-text-muted pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2"
+            />
           </label>
           <button
             type="button"
