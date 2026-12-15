@@ -15,6 +15,7 @@ import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { PAYROLL_MAX_PAGE_SIZE } from '../../../lib/api/payroll.ts'
 import { PayrollExport } from '../components/PayrollExport.tsx'
+import { StaffImport } from '../components/StaffImport.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
 import { PayrollSettingsDialog } from '../components/PayrollSettingsDialog.tsx'
 import { PayrollTable } from '../components/PayrollTable.tsx'
@@ -171,6 +172,8 @@ export function PayrollPage() {
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
 
         <KpiCards compact items={cards} />
+
+        <StaffImport visible={!activeRef} />
 
         <PayrollExport
           params={toPayrollFilterParams(filters)}

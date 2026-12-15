@@ -111,6 +111,12 @@ import {
   type ProductImportProgress,
 } from './productImport.ts'
 import {
+  buildStaffImportForm,
+  readStaffImport,
+  type StaffImportAnswer,
+  type StaffImportOptions,
+} from './staffImport.ts'
+import {
   readSalesOverview,
   type SalesOverview,
   type SalesExportParams,
@@ -203,6 +209,8 @@ export const ENDPOINTS = {
     payroll: '/hr/payroll',
     /** `GET` the same payroll as a CSV file. */
     payrollExport: '/hr/payroll/export',
+    /** `POST` a staff CSV (multipart) — checked with `dry_run=true`, imported with `false`. */
+    importEmployees: '/hr/import/employees',
     /** `GET` one employee's payroll and every day of the period (`ref` = employee ID or CRM user ID). */
     payrollEmployee: (ref: string) => `/hr/payroll/employees/${encodeURIComponent(ref)}`,
     /** `GET` one employee's payroll as a CSV file (same period words, no paging). */
@@ -6080,6 +6088,23 @@ export const api = {
       signal?: AbortSignal,
     ): Promise<string> {
       return readCsvFile(ENDPOINTS.hr.payrollEmployeeExport(ref), params, signal)
+    },
+
+    /**
+     * Checks or imports a staff CSV (`POST /hr/import/employees`: `file`, `dry_run`, `existing`,
+     * `store`, `send_welcome`). With `dryRun` nothing is saved. Never retried — a repeat could
+     * create people twice.
+     */
+    async importEmployees(
+      file: File,
+      options: StaffImportOptions,
+    ): Promise<StaffImportAnswer> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.hr.importEmployees,
+        buildStaffImportForm(file, options),
+        { timeout: PRODUCT_IMPORT_TIMEOUT_MS },
+      )
+      return readStaffImport(data)
     },
 
     /** The payroll as the text of a CSV file (`GET /hr/payroll/export`, same filters, no paging). */
