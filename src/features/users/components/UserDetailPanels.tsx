@@ -2,14 +2,8 @@ import type { ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { CopyButton } from '../../../components/ui/CopyButton.tsx'
 import type { Shop } from '../../../lib/api/endpoints.ts'
+import { DetailSection, DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
 import {
-  DETAIL_TD as TD,
-  DETAIL_TH as TH,
-  DetailSection,
-  DetailSkeleton,
-} from '../../../components/ui/DetailSection.tsx'
-import {
-  ListChecksIcon,
   PhoneIcon,
   LockIcon,
   ShieldCheckIcon,
@@ -17,7 +11,9 @@ import {
 } from '../../../components/ui/icons.tsx'
 import type { UserDetail } from '../../../lib/api/endpoints.ts'
 import { formatDateTime } from '../../../lib/format.ts'
-import { areaLabel } from '../utils/format.ts'
+import { isAdminRole } from '../utils/format.ts'
+import { useIsAdmin } from '../../../hooks/useAccess.ts'
+import { UserPermissionsCard } from './UserPermissionsCard.tsx'
 import { type EmployeeField, type ProfileField } from '../utils/profileDraft.ts'
 import { buildUserEmployeeBody } from '../utils/userEdit.ts'
 import { UserProfileInput, type ProfileEditor } from './UserProfileInput.tsx'
@@ -229,13 +225,6 @@ interface SecurityAccessProps {
   onAsk: (request: UserUpdateRequest, onSaved?: () => void) => void
 }
 
-const yesNoBadge = (value: boolean | undefined) =>
-  value === undefined ? (
-    <span className="text-text-muted">—</span>
-  ) : (
-    <Badge tone={value ? 'success' : 'neutral'}>{value ? 'Yes' : 'No'}</Badge>
-  )
-
 /**
  * The security PIN (full width, laid out like My profile's, the pencil beside the dots changes it), then store access
  * and reminder emails side by side, then the permissions. Role and status are in the header, so
@@ -247,14 +236,14 @@ export function UserSecurityAccessPanel({
   shopNames,
   onAsk,
 }: SecurityAccessProps) {
+  const signedInIsAdmin = useIsAdmin()
   if (!user) return <DetailSkeleton />
+  // Only an administrator edits permissions, and not those of another administrator.
+  const canEditPermissions = signedInIsAdmin && !isAdminRole(user.role)
 
   const pin = user.employee?.security_pin
   // Only a PIN the backend reports as locked (failed attempts, or a "locked until" time) can be unlocked.
   const isLocked = Boolean(pin?.locked_until) || (pin?.failed_attempts ?? 0) > 0
-  const areas = Object.entries(user.permissions ?? {}).sort(([a], [b]) =>
-    a.localeCompare(b),
-  )
 
   return (
     <div className="flex flex-col gap-3">
@@ -317,45 +306,7 @@ export function UserSecurityAccessPanel({
       <div className="grid items-stretch gap-3 md:grid-cols-2 [&>section]:h-full [&>section[data-state=closed]]:h-auto [&>section[data-state=closed]]:self-start">
         <UserStoreAccess user={user} shops={shops} shopNames={shopNames} onAsk={onAsk} />
 
-        <DetailSection
-          title="Permissions"
-          count={areas.length > 0 ? areas.length : undefined}
-          icon={ListChecksIcon}
-          compact
-          tinted
-        >
-          {areas.length === 0 ? (
-            <p className="text-text-muted m-0 flex items-center justify-center gap-2 py-2 text-[0.85rem]">
-              <ListChecksIcon width={18} height={18} />
-              No permissions listed for this user.
-            </p>
-          ) : (
-            /* A plain table: the card around it already has the border. */
-            <div className="border-border-strong max-h-80 overflow-auto rounded-lg border">
-              <table className="w-full min-w-[320px] border-collapse">
-                <thead className="sticky top-0 z-[1]">
-                  <tr>
-                    <th className={TH}>Area</th>
-                    <th className={TH}>Can view</th>
-                    <th className={TH}>Can manage</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {areas.map(([area, access]) => (
-                    <tr
-                      key={area}
-                      className="border-border even:bg-surface border-b last:border-b-0"
-                    >
-                      <td className={`${TD} font-semibold`}>{areaLabel(area)}</td>
-                      <td className={TD}>{yesNoBadge(access.view)}</td>
-                      <td className={TD}>{yesNoBadge(access.manage)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </DetailSection>
+        <UserPermissionsCard user={user} canEdit={canEditPermissions} />
       </div>
     </div>
   )

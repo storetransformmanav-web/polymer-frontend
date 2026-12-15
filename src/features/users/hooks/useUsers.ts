@@ -55,13 +55,10 @@ export function hasActiveUserFilters(filters: UserFilters): boolean {
  */
 export function useUsers(scopedRoles?: string[] | null) {
   const [chosen, setFilters] = useState(DEFAULT_USER_FILTERS)
-  // An `hr` user sees only some roles: the list is always asked for one of them (the chosen one,
-  // else the first), never for every role, and waits until those roles are known.
-  const role = scopedRoles
-    ? scopedRoles.includes(chosen.role)
-      ? chosen.role
-      : (scopedRoles[0] ?? '')
-    : chosen.role
+  // An `hr` user sees only some roles: nothing is preselected (All Roles), a chosen role must be
+  // one of theirs, and the list waits until those roles are known so the page can drop any row of
+  // another role.
+  const role = scopedRoles && !scopedRoles.includes(chosen.role) ? '' : chosen.role
   const filters = { ...chosen, role }
   const params = toUserParams(filters)
 

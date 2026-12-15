@@ -264,7 +264,6 @@ export function UsersPage() {
         }
       >
         <UsersToolbar
-          allRoles={!isHr}
           filters={filters}
           roles={roles.roles}
           total={data?.total ?? null}

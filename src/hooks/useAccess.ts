@@ -114,6 +114,11 @@ export function useIsHr(): boolean {
   return isHrRole(useRole())
 }
 
+/** True when the signed-in user is an administrator (the role `admin`, any letter case). */
+export function useIsAdmin(): boolean {
+  return useRole()?.trim().toLowerCase() === 'admin'
+}
+
 /** True for the `admin` and `hr` roles: the Leave page then also shows every employee's requests. */
 export function useIsAdminOrHr(): boolean {
   const role = useRole()?.trim().toLowerCase()

@@ -2,6 +2,13 @@ import { schemaDetail } from '../errorDetail.ts'
 import { z } from 'zod'
 import { authUserSchema, featureAccessSchema, switchedBySchema } from './authSchemas.ts'
 import { ApiError } from './ApiError.ts'
+import {
+  readAreaAccess,
+  readRoleFeatures,
+  readRoleSave,
+  type AreaAccess,
+  type RoleFeature,
+} from './rolePermissions.ts'
 import { apiClient, refreshCsrfSession } from './client.ts'
 import { CSRF_PATH, setCsrfToken } from './csrf.ts'
 import { readInvoiceDetail, type InvoiceDetail } from './invoiceDetail.ts'
@@ -156,6 +163,8 @@ export const ENDPOINTS = {
   },
   roles: {
     list: '/roles',
+    /** `PUT` — saves a role's permissions (`{ permissions: { area: { view, manage } } }`). */
+    detail: (role: string) => `/roles/${encodeURIComponent(role)}`,
   },
   hr: {
     /** `GET` the signed-in person's own profile (account, employment, tax, emergency contact, PIN status). */
@@ -700,6 +709,10 @@ const roleSchema = z.object({
   description: z.string().nullish(),
   is_system: z.boolean().default(false),
   users_count: z.number().default(0),
+  /** What the role may do, area by area (`GET /roles`); read by `readAreaAccess`. */
+  permissions: z.unknown().nullish().catch(undefined),
+  /** `false`: the switches must not be shown for this role. */
+  can_edit: z.boolean().nullish().catch(undefined),
 })
 
 const roleListResponseSchema = z.object({ items: z.array(roleSchema) })
@@ -6362,6 +6375,37 @@ export const api = {
     async list(): Promise<Role[]> {
       const data = await apiClient.get(ENDPOINTS.roles.list)
       return roleListResponseSchema.parse(data).items
+    },
+
+    /** Every role with its permissions, plus the areas (`features`) — for the Permissions editor. */
+    async catalog(): Promise<{
+      roles: (Role & { access: Record<string, AreaAccess> })[]
+      features: RoleFeature[]
+    }> {
+      const data = await apiClient.get(ENDPOINTS.roles.list)
+      const parsed = roleListResponseSchema.parse(data)
+      const features =
+        typeof data === 'object' && data !== null
+          ? readRoleFeatures((data as Record<string, unknown>).features)
+          : []
+      return {
+        roles: parsed.items.map((role) => ({
+          ...role,
+          access: readAreaAccess(role.permissions),
+        })),
+        features,
+      }
+    },
+
+    /** Saves a role's permissions (`PUT /roles/{role}`). Never retried; changes every user with the role. */
+    async savePermissions(
+      role: string,
+      permissions: Record<string, Partial<AreaAccess>>,
+    ) {
+      const data = await apiClient.put<unknown>(ENDPOINTS.roles.detail(role), {
+        permissions,
+      })
+      return readRoleSave(data)
     },
   },
 
