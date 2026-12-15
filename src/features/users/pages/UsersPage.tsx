@@ -7,7 +7,7 @@ import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { PlusIcon, UsersIcon } from '../../../components/ui/icons.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
-import { useAccess } from '../../../hooks/useAccess.ts'
+import { useAccess, useIsHr } from '../../../hooks/useAccess.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import type { UserCreateBody, UserItem } from '../../../lib/api/endpoints.ts'
 import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.tsx'
@@ -46,8 +46,17 @@ const detailsPath = (id: string) => `${LIST_PATH}/${encodeURIComponent(id)}`
  * appears as soon as the list refetches.
  */
 export function UsersPage() {
-  const users = useUsers()
+  const isHr = useIsHr()
   const roles = useRoles()
+  // An `hr` user sees only the roles they may manage (Driver, Office, Warehouse Staff).
+  const roleNames = useMemo(() => roles.roles.map((role) => role.name), [roles.roles])
+  const users = useUsers(isHr ? roleNames : null)
+  // A guard on top of the request: an `hr` user never sees a row of another role.
+  const shownItems = useMemo(
+    () =>
+      isHr ? users.items.filter((item) => roleNames.includes(item.role)) : users.items,
+    [isHr, roleNames, users.items],
+  )
   const { shops } = useShops()
   const createUser = useCreateUser()
   const userTabs = useUserTabs()
@@ -255,6 +264,7 @@ export function UsersPage() {
         }
       >
         <UsersToolbar
+          allRoles={!isHr}
           filters={filters}
           roles={roles.roles}
           total={data?.total ?? null}
@@ -291,7 +301,7 @@ export function UsersPage() {
 
           <HighlightQuery query={filters.search}>
             <UsersList
-              items={users.items}
+              items={shownItems}
               isPending={users.isPending}
               error={users.error}
               hasFilters={users.hasFilters}

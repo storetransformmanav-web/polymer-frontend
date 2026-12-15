@@ -53,8 +53,16 @@ export function hasActiveUserFilters(filters: UserFilters): boolean {
  * query is cached (TanStack Query), and while a new page or filter loads the
  * previous rows stay on screen instead of blanking the table.
  */
-export function useUsers() {
-  const [filters, setFilters] = useState(DEFAULT_USER_FILTERS)
+export function useUsers(scopedRoles?: string[] | null) {
+  const [chosen, setFilters] = useState(DEFAULT_USER_FILTERS)
+  // An `hr` user sees only some roles: the list is always asked for one of them (the chosen one,
+  // else the first), never for every role, and waits until those roles are known.
+  const role = scopedRoles
+    ? scopedRoles.includes(chosen.role)
+      ? chosen.role
+      : (scopedRoles[0] ?? '')
+    : chosen.role
+  const filters = { ...chosen, role }
   const params = toUserParams(filters)
 
   const query = useQuery({
@@ -62,6 +70,7 @@ export function useUsers() {
     queryFn: () => api.users.list(params),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
+    enabled: !scopedRoles || scopedRoles.length > 0,
   })
 
   return {
@@ -75,7 +84,7 @@ export function useUsers() {
     /** The rows on screen belong to the previous query while the new one loads. */
     isShowingPrevious: query.isPlaceholderData,
     error: query.isError && !query.data ? toUserMessage(query.error) : null,
-    hasFilters: hasActiveUserFilters(filters),
+    hasFilters: hasActiveUserFilters(chosen),
 
     /** Anything other than an explicit page change sends the user back to page 1. */
     setFilters: (changes: Partial<UserFilters>) =>

@@ -124,15 +124,18 @@ export function PayrollEmployeePage({
 
   const exportEmployee = () =>
     void csv.start({
-      // The daily table only, without the backend's Note column.
+      // The daily table only, without the backend's Note and Day columns.
       read: async (signal) =>
         withoutColumn(
-          withoutFooterRows(
-            withoutSummaryRows(
-              await api.hr.exportEmployeePayroll(ref, queryParams, signal),
+          withoutColumn(
+            withoutFooterRows(
+              withoutSummaryRows(
+                await api.hr.exportEmployeePayroll(ref, queryParams, signal),
+              ),
             ),
+            'Note',
           ),
-          'Note',
+          'Day',
         ),
       filename: () => {
         const p = (n: number) => String(n).padStart(2, '0')

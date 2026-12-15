@@ -1,23 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAppSelector } from '../../../app/store/hooks.ts'
-import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.tsx'
 import { DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
-import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
-import { CalendarIcon, PlusIcon } from '../../../components/ui/icons.tsx'
+import { CalendarIcon } from '../../../components/ui/icons.tsx'
 import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
-import { useAccess } from '../../../hooks/useAccess.ts'
 import type { AttendanceEmployee, MonthRow } from '../../../lib/api/endpoints.ts'
-import {
-  AddUserPanel,
-  UserDeleteDialog,
-  userName,
-  type UserToDelete,
-} from '../../users/index.ts'
 import { AttendanceDetailsView } from '../components/AttendanceDetailsView.tsx'
 import { MonthlyGrid } from '../components/MonthlyGrid.tsx'
 import { MonthlyKpis } from '../components/MonthlyKpis.tsx'
@@ -31,11 +21,6 @@ import { visibleDays } from '../utils/month.ts'
 
 const LIST_PATH = '/hrms/attendance'
 const MAX_TABS = 10
-const NEW_PATH = `${LIST_PATH}/new`
-// The tab of the form being filled in (not a user id).
-const NEW_TAB = '__new-user__'
-/** How long the "user added / deleted" line stays on screen. */
-const NOTICE_MS = 8000
 const SCROLL_VIEW = 'relative flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto'
 
 /**
@@ -66,9 +51,6 @@ interface EmployeeTab {
  * their days (`GET /hr/attendance?employee=`) in this same
  * page as a tab of its own (`/hrms/attendance/<user id>`); the grid stays mounted behind it, so
  * Back finds the month, filters and page as they were.
- *
- * Someone who may manage users can also **add** one (the User Management form, opened in place at
- * `/hrms/attendance/new` as a tab) and **delete** one from a row (the same question and soft delete).
  */
 export function AttendancePage() {
   const role = useAppSelector((state) => state.auth.session?.user.role)
@@ -85,37 +67,7 @@ export function AttendancePage() {
   const navigate = useNavigate()
   const { '*': splat } = useParams()
   const activeId = splat && splat !== 'new' ? splat : null
-  const queryClient = useQueryClient()
-  const { canManage } = useAccess('users')
-
-  // The Add user form stays mounted, with what was typed, while the grid is shown.
   const creatingRoute = splat === 'new'
-  const [adding, setAdding] = useState(creatingRoute)
-  const formOpen = adding || creatingRoute
-  const [dirty, setDirty] = useState(false)
-  const [confirmingClose, setConfirmingClose] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState<UserToDelete | null>(null)
-
-  useEffect(() => {
-    if (!notice) return undefined
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS)
-    return () => window.clearTimeout(timer)
-  }, [notice])
-
-  const closeForm = () => {
-    setConfirmingClose(false)
-    setAdding(false)
-    setDirty(false)
-    navigate(LIST_PATH)
-  }
-  /** Back / Cancel / the tab's close: ask first when something was entered. */
-  const requestClose = () => {
-    if (dirty) setConfirmingClose(true)
-    else closeForm()
-  }
-  const rereadAttendance = () =>
-    void queryClient.invalidateQueries({ queryKey: ['attendance'] })
 
   const [tabs, setTabs] = useState<EmployeeTab[]>([])
   // A tab is opened **when the address arrives at an employee** (not whenever its tab is missing:
@@ -158,13 +110,13 @@ export function AttendancePage() {
     if (id === activeId) navigate(neighbour ? employeePath(neighbour.id) : LIST_PATH)
   }
 
-  // The form is only for someone who may manage users.
-  if (creatingRoute && !canManage) return <Navigate to={LIST_PATH} replace />
+  // There is no Add user form on this page any more: its old address leads back to the grid.
+  if (creatingRoute) return <Navigate to={LIST_PATH} replace />
 
   // Not a team role: only the signed-in user's own attendance is asked for (no monthly call).
   if (!teamRole) {
     // Another employee's address leads back to their own page.
-    if (activeId || creatingRoute) return <Navigate to={LIST_PATH} replace />
+    if (activeId) return <Navigate to={LIST_PATH} replace />
     const ownId = userId ?? ''
     return (
       <div className={SCROLL_VIEW}>
@@ -190,7 +142,7 @@ export function AttendancePage() {
 
   if (data && !isTeam) {
     // Another employee's address leads back to their own page.
-    if (activeId || creatingRoute) return <Navigate to={LIST_PATH} replace />
+    if (activeId) return <Navigate to={LIST_PATH} replace />
     const own = rows[0]?.employee ?? null
     const ownId = employeeKey(own) || userId || ''
     return (
@@ -209,13 +161,13 @@ export function AttendancePage() {
   return (
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
       <HeaderRefresh
-        visible={!activeId && !creatingRoute}
+        visible={!activeId}
         refreshing={attendance.isFetching}
         onRefresh={attendance.retry}
       />
 
       {/* The figures belong to the grid: an employee's page has its own. */}
-      <div className={activeId || creatingRoute ? 'hidden' : undefined}>
+      <div className={activeId ? 'hidden' : undefined}>
         <MonthlyKpis totals={data?.totals ?? null} />
       </div>
 
@@ -228,44 +180,21 @@ export function AttendancePage() {
             const label = known ? employeeName(known) : 'Employee'
             return { id: tab.id, label, title: known?.employee_code ?? label }
           }),
-          ...(formOpen ? [{ id: NEW_TAB, label: 'New user', kind: 'User' }] : []),
         ]}
-        activeId={creatingRoute ? NEW_TAB : activeId}
+        activeId={activeId}
         navLabel="Open employees"
         listLabel="All Attendance"
         kind="Employee"
         historyLabel="Opened employees"
         icon={CalendarIcon}
         onShowList={() => navigate(LIST_PATH)}
-        onSelect={(id) => navigate(id === NEW_TAB ? NEW_PATH : employeePath(id))}
-        onClose={(id) => {
-          if (id === NEW_TAB) requestClose()
-          else closeTab(id)
-        }}
+        onSelect={(id) => navigate(employeePath(id))}
+        onClose={closeTab}
         onClear={() => {
           setTabs([])
           if (activeId) navigate(LIST_PATH)
-          if (formOpen) requestClose()
         }}
       />
-
-      {notice && <FormMessage tone="success">{notice}</FormMessage>}
-
-      {formOpen && canManage && (
-        <div className={creatingRoute ? SCROLL_VIEW : 'hidden'}>
-          <AddUserPanel
-            onBack={requestClose}
-            onDirtyChange={setDirty}
-            onAdded={(user) => {
-              closeForm()
-              setNotice(
-                `${userName(user)} (${user.email}) was added. They can now sign in.`,
-              )
-              rereadAttendance()
-            }}
-          />
-        </div>
-      )}
 
       {activeId && (
         <div className={SCROLL_VIEW}>
@@ -280,13 +209,7 @@ export function AttendancePage() {
       )}
 
       {/* Kept mounted but hidden while an employee is open. */}
-      <div
-        className={
-          activeId || creatingRoute
-            ? 'hidden'
-            : 'flex flex-col gap-4 lg:min-h-0 lg:flex-1'
-        }
-      >
+      <div className={activeId ? 'hidden' : 'flex flex-col gap-4 lg:min-h-0 lg:flex-1'}>
         <MonthlyToolbar
           filters={filters}
           rows={rows}
@@ -294,22 +217,6 @@ export function AttendancePage() {
           hasFilters={attendance.hasFilters}
           onChange={attendance.setFilters}
           onReset={attendance.resetFilters}
-          actions={
-            canManage && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNotice(null)
-                  setAdding(true)
-                  navigate(NEW_PATH)
-                }}
-                className="bg-accent text-accent-contrast hover:bg-accent-hover inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border-none px-4 text-[0.85rem] font-semibold shadow-sm transition-colors"
-              >
-                <PlusIcon width={16} height={16} />
-                Add user
-              </button>
-            )
-          }
         />
 
         <section
@@ -347,19 +254,6 @@ export function AttendancePage() {
                 )
               }
               onOpen={open}
-              onDelete={
-                canManage
-                  ? (row) => {
-                      setNotice(null)
-                      setDeleting({
-                        id: row.employee.user_id ?? '',
-                        name: employeeName(row.employee),
-                        // The grid carries no email; the question names the person.
-                        email: '',
-                      })
-                    }
-                  : undefined
-              }
               onRetry={attendance.retry}
               onClearFilters={attendance.resetFilters}
             />
@@ -377,34 +271,6 @@ export function AttendancePage() {
           )}
         </section>
       </div>
-
-      {deleting && (
-        <UserDeleteDialog
-          key={deleting.id}
-          user={deleting}
-          onClose={() => setDeleting(null)}
-          onDone={(message) => {
-            setDeleting(null)
-            setTabs((current) => current.filter((tab) => tab.id !== deleting.id))
-            setNotice(
-              `Deleted “${deleting.name}”. ${message || 'The account is deactivated; its activity history is kept.'}`,
-            )
-            // That was the last row of a later page: step back to the one before.
-            if (rows.length === 1 && filters.page > 1) {
-              attendance.setFilters({ page: filters.page - 1 })
-            }
-            rereadAttendance()
-          }}
-        />
-      )}
-
-      {confirmingClose && (
-        <ConfirmCancelDialog
-          lose="what you entered for the new user"
-          onConfirm={closeForm}
-          onKeep={() => setConfirmingClose(false)}
-        />
-      )}
     </div>
   )
 }

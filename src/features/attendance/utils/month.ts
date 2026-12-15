@@ -161,9 +161,9 @@ export const CELL_STYLES: Record<Exclude<CellKind, 'blank'>, string> = {
   on_break: 'border-warning/60 bg-warning-bg text-warning ring-2 ring-warning/40',
   absent: 'border-danger/40 border-dashed bg-transparent text-danger',
   leave: 'border-violet/40 bg-violet-bg text-violet',
-  // Days off share the design of an absence (a dashed, unfilled box), in grey.
-  holiday: 'border-day-off/40 border-dashed bg-transparent text-day-off',
-  week_off: 'border-day-off/40 border-dashed bg-transparent text-day-off',
+  // Days off are filled, coloured boxes: a holiday in teal, a week off in grey.
+  holiday: 'border-holiday/40 bg-holiday-bg text-holiday',
+  week_off: 'border-day-off/40 bg-day-off-bg text-day-off',
 }
 
 /** The key to the colours, shown above the grid. */
@@ -175,5 +175,6 @@ export const CELL_LEGEND: { kind: Exclude<CellKind, 'blank'>; label: string }[] 
   { kind: 'on_break', label: 'On break' },
   { kind: 'absent', label: 'Absent' },
   { kind: 'leave', label: 'On leave' },
-  { kind: 'holiday', label: 'Holiday / Week off' },
+  { kind: 'holiday', label: 'Holiday' },
+  { kind: 'week_off', label: 'Week off' },
 ]

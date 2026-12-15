@@ -11,8 +11,12 @@ import type { AuthUser } from '../lib/api/endpoints.ts'
 
 type Permissions = AuthUser['permissions']
 
-const mayView = (permissions: Permissions, area?: string) =>
-  !area || permissions?.[area]?.view !== false
+/** The `hr` role always gets User Management (the backend's permissions may leave it out). */
+const hrOpensUsers = (role: string | null | undefined, area?: string) =>
+  area === 'users' && role?.trim().toLowerCase() === 'hr'
+
+const mayView = (permissions: Permissions, area?: string, role?: string | null) =>
+  !area || hrOpensUsers(role, area) || permissions?.[area]?.view !== false
 
 /** The role that only sees the Shopify Management pages (Orders, Products, Customers, Inventory, Lock Management). */
 const OFFICE_ROLE = 'office'
@@ -44,10 +48,12 @@ export function visibleNavEntries(
 ): NavEntry[] {
   return entries.flatMap((entry): NavEntry[] => {
     if (!isNavGroup(entry)) {
-      return roleAllows(role, entry) && mayView(permissions, entry.area) ? [entry] : []
+      return roleAllows(role, entry) && mayView(permissions, entry.area, role)
+        ? [entry]
+        : []
     }
     const items = entry.items.filter(
-      (item: NavItem) => roleAllows(role, item) && mayView(permissions, item.area),
+      (item: NavItem) => roleAllows(role, item) && mayView(permissions, item.area, role),
     )
     return items.length > 0 ? [{ ...entry, items }] : []
   })
@@ -76,7 +82,7 @@ export function useCanOpen(item?: NavItem): boolean {
   const permissions = usePermissions()
   const role = useRole()
   if (!item) return true
-  return roleAllows(role, item) && mayView(permissions, item.area)
+  return roleAllows(role, item) && mayView(permissions, item.area, role)
 }
 
 /** True when the signed-in user has the "office" role. */
@@ -84,6 +90,28 @@ export function useCanOpen(item?: NavItem): boolean {
 export function useCanManagePin(): boolean {
   const role = useRole()?.trim().toLowerCase()
   return role === 'admin' || role === 'hr'
+}
+
+/**
+ * The roles an `hr` user may see and add on User Management. A role is matched by its name or its
+ * label with everything but letters and digits dropped, so "warehouse_staff" and "Warehouse Staff"
+ * are the same. Like everything here this only tidies the screen — the backend must refuse the rest.
+ */
+const HR_USER_ROLES = new Set(['driver', 'office', 'warehousestaff'])
+
+const roleKey = (value?: string | null) =>
+  (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/** True for the `hr` role (any letter case). */
+export const isHrRole = (role?: string | null) => role?.trim().toLowerCase() === 'hr'
+
+/** Whether an `hr` user may see / add this role (by its name or its label). */
+export const isHrUserRole = (role: { name: string; label?: string | null }) =>
+  HR_USER_ROLES.has(roleKey(role.name)) || HR_USER_ROLES.has(roleKey(role.label))
+
+/** True when the signed-in user is `hr`: User Management then shows only Driver, Office and Warehouse Staff. */
+export function useIsHr(): boolean {
+  return isHrRole(useRole())
 }
 
 /** True for the `admin` and `hr` roles: the Leave page then also shows every employee's requests. */
@@ -104,8 +132,9 @@ export function useIsOffice(): boolean {
  */
 export function useAccess(area?: string): { canView: boolean; canManage: boolean } {
   const permissions = usePermissions()
+  const role = useRole()
   return {
-    canView: mayView(permissions, area),
-    canManage: !area || permissions?.[area]?.manage !== false,
+    canView: mayView(permissions, area, role),
+    canManage: !area || hrOpensUsers(role, area) || permissions?.[area]?.manage !== false,
   }
 }

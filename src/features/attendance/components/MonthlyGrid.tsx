@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
 import {
   AlertTriangleIcon,
@@ -283,6 +283,21 @@ export function MonthlyGrid({
   onDelete,
 }: MonthlyGridProps) {
   const stickyTotal = onDelete ? STICKY_TOTAL_BEFORE_ACTIONS : STICKY_TOTAL
+  // On opening a month, scroll the days so today is the first one beside the member column; the
+  // days then scroll freely. Done once per month, so a re-read never moves the person's own scroll.
+  const scrollBox = useRef<HTMLDivElement>(null)
+  const scrolledMonth = useRef<string | null>(null)
+  const hasRows = rows.length > 0
+  useLayoutEffect(() => {
+    const box = scrollBox.current
+    if (!box || !hasRows || scrolledMonth.current === month) return
+    scrolledMonth.current = month
+    const today = box.querySelector<HTMLElement>('th[data-today="true"]')
+    const member = box.querySelector<HTMLElement>('th')
+    if (!today || !member) return
+    const gap = today.getBoundingClientRect().left - member.getBoundingClientRect().right
+    box.scrollLeft += gap
+  }, [month, hasRows])
   const title = (
     <div className="border-border flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2.5">
       <h2 className="m-0 text-[0.82rem] font-bold tracking-wide uppercase">
@@ -354,6 +369,7 @@ export function MonthlyGrid({
     <>
       {title}
       <div
+        ref={scrollBox}
         aria-busy={isPending || isStale}
         className="relative max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
       >
@@ -390,6 +406,7 @@ export function MonthlyGrid({
                       : formatDayLongName(day.date)
                   }
                   className={`${TH} z-[2] text-center ${day.is_today ? '!bg-accent-tint shadow-[inset_0_-3px_0_var(--color-accent)]' : ''}`}
+                  data-today={day.is_today ? 'true' : undefined}
                 >
                   <span
                     className={`block text-[0.92rem] leading-tight ${day.is_today ? 'text-accent' : ''}`}

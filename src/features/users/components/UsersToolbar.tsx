@@ -24,6 +24,8 @@ const STATUS_VALUES = STATUS_CHOICES.map((choice) => choice.value)
 interface UsersToolbarProps {
   filters: UserFilters
   roles: Role[]
+  /** Offer "All Roles" (an `hr` user has none: they always see one of their roles). */
+  allRoles?: boolean
   total: number | null
   hasFilters: boolean
   onChange: (changes: Partial<UserFilters>) => void
@@ -41,6 +43,7 @@ interface UsersToolbarProps {
 export function UsersToolbar({
   filters,
   roles,
+  allRoles = true,
   total,
   hasFilters,
   onChange,
@@ -70,7 +73,7 @@ export function UsersToolbar({
 
   // "All roles" plus every role the backend knows; the selected one is always listed.
   const roleOptions: SelectOption[] = [
-    { value: '', label: 'All Roles' },
+    ...(allRoles ? [{ value: '', label: 'All Roles' }] : []),
     ...roles.map((role) => ({ value: role.name, label: role.label })),
   ]
   if (filters.role && !roles.some((role) => role.name === filters.role)) {

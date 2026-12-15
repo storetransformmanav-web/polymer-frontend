@@ -331,9 +331,9 @@ export function UserSecurityAccessPanel({
             </p>
           ) : (
             /* A plain table: the card around it already has the border. */
-            <div className="border-border-strong overflow-x-auto rounded-lg border">
+            <div className="border-border-strong max-h-80 overflow-auto rounded-lg border">
               <table className="w-full min-w-[320px] border-collapse">
-                <thead>
+                <thead className="sticky top-0 z-[1]">
                   <tr>
                     <th className={TH}>Area</th>
                     <th className={TH}>Can view</th>
