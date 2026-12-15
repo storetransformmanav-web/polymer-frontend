@@ -41,7 +41,8 @@ export function LeaveApplyDialog({ leaveTypes, onClose, onDone }: LeaveApplyDial
     return {
       leave_type: type,
       start_date: start,
-      ...(end && end !== start ? { end_date: end } : {}),
+      // The backend wants an end date every time: the start day again for a one-day request.
+      end_date: end || start,
       ...(singleDay && half ? { half_day: half } : {}),
     }
   }, [type, start, end, half, singleDay, rangeBackwards])

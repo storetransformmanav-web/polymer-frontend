@@ -1,6 +1,7 @@
 import { Badge } from '../../../components/ui/Badge.tsx'
 import type { BadgeTone } from '../../../components/ui/badgeTones.ts'
 import { PillSelect } from '../../../components/ui/PillSelect.tsx'
+import { StatusSelect } from '../../../components/ui/StatusSelect.tsx'
 import type { OrderListItem } from '../../../lib/api/endpoints.ts'
 import { orderLabel } from '../utils/format.ts'
 import {
@@ -30,6 +31,7 @@ export function OrderStatusCell({
   tone,
   onChange,
   widthClass = WIDTH,
+  productStyle = false,
 }: {
   order: OrderListItem
   field: StatusField
@@ -39,6 +41,8 @@ export function OrderStatusCell({
   onChange?: OnStatusChange
   /** The pill's width; the default lines the list's columns up. */
   widthClass?: string
+  /** Draw the dropdown exactly as a product's status in its page header (the shared `StatusSelect`). */
+  productStyle?: boolean
 }) {
   const allowed = onChange ? allowedStatuses(order, field) : []
   if (allowed.length === 0) {
@@ -54,6 +58,21 @@ export function OrderStatusCell({
   const value =
     choices.options.find((option) => option.value.toUpperCase() === choices.value)
       ?.value ?? choices.value
+  if (productStyle) {
+    return (
+      <StatusSelect
+        title={name}
+        label={`${name}: ${label}`}
+        menuLabel={name}
+        widthClass={`${widthClass} px-3`}
+        value={value}
+        valueLabel={label}
+        valueTone={tone}
+        options={choices.options}
+        onChange={(next) => onChange?.(order, field, next)}
+      />
+    )
+  }
   return (
     <PillSelect
       label={`${name}: ${label}`}

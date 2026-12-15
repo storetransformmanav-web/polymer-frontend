@@ -184,6 +184,8 @@ export const ENDPOINTS = {
     leave: '/hr/leave',
     /** `GET` the signed-in person's own balances and requests (`?year=`). */
     leaveMe: '/hr/leave/me',
+    /** `GET` one employee's balances and requests (`ref` = employee code or CRM user id; HR / administrators). */
+    leaveEmployee: (ref: string) => `/hr/leave/employees/${encodeURIComponent(ref)}`,
     /** `POST` (or `PUT`) adds a leave type in HRMS settings; it answers 405 to a `GET`. */
     leaveTypes: '/hr/settings/leave-types',
     /** `PUT` — edits one leave type; only the fields sent change, the code never does. */
@@ -6170,6 +6172,14 @@ export const api = {
     /** The signed-in person's balances and requests (`GET /hr/leave/me`). */
     async myLeave(year?: number): Promise<MyLeave> {
       const data = await apiClient.get(ENDPOINTS.hr.leaveMe, {
+        params: year ? { year } : undefined,
+      })
+      return readMyLeave(data)
+    },
+
+    /** One employee's balances and requests (`GET /hr/leave/employees/{ref}`): HR and administrators. */
+    async employeeLeave(ref: string, year?: number): Promise<MyLeave> {
+      const data = await apiClient.get(ENDPOINTS.hr.leaveEmployee(ref), {
         params: year ? { year } : undefined,
       })
       return readMyLeave(data)

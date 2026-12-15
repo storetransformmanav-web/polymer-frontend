@@ -229,6 +229,7 @@ export function OrderDetailsView({
                 tone={orderStatusTone(known.order_status)}
                 onChange={askStatusChange}
                 widthClass="w-auto"
+                productStyle
               />
             )}
             {known?.financial_status && (
@@ -239,6 +240,7 @@ export function OrderDetailsView({
                 tone={financialTone(known.financial_status)}
                 onChange={askStatusChange}
                 widthClass="w-auto"
+                productStyle
               />
             )}
             {known?.fulfillment_status && (
@@ -249,6 +251,7 @@ export function OrderDetailsView({
                 tone={fulfillmentTone(known.fulfillment_status)}
                 onChange={askStatusChange}
                 widthClass="w-auto"
+                productStyle
               />
             )}
             {returnStatus && (

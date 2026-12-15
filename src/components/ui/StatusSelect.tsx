@@ -24,6 +24,12 @@ interface StatusSelectProps {
   /** The backend's message when the last change failed. */
   error?: string
   onChange: (value: string) => void
+  /** The pill's width (a Tailwind class); the products' size by default. */
+  widthClass?: string
+  /** The control's accessible name, when it should not read "Status of <title>: <value>". */
+  label?: string
+  /** The listbox's accessible name, when it should not read "Status of <title>". */
+  menuLabel?: string
 }
 
 /** Room the menu needs below the button (three rows and padding), to decide whether to open upward. */
@@ -49,6 +55,9 @@ export function StatusSelect({
   saving = false,
   error,
   onChange,
+  widthClass = 'w-[5.5rem]',
+  label,
+  menuLabel,
 }: StatusSelectProps) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -149,7 +158,7 @@ export function StatusSelect({
         ref={button}
         type="button"
         disabled={saving}
-        aria-label={`Status of ${title}: ${valueLabel}`}
+        aria-label={label ?? `Status of ${title}: ${valueLabel}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -161,7 +170,7 @@ export function StatusSelect({
             if (!open) openMenu()
           }
         }}
-        className={`${PILL} focus-visible:outline-accent w-[5.5rem] cursor-pointer justify-center gap-1.5 focus-visible:outline-2 disabled:cursor-progress disabled:opacity-70 ${BADGE_OUTLINE_CLASSES[valueTone]}`}
+        className={`${PILL} focus-visible:outline-accent ${widthClass} cursor-pointer justify-center gap-1.5 focus-visible:outline-2 disabled:cursor-progress disabled:opacity-70 ${BADGE_OUTLINE_CLASSES[valueTone]}`}
       >
         {valueLabel}
         {saving ? (
@@ -192,7 +201,7 @@ export function StatusSelect({
             id={menuId}
             role="listbox"
             tabIndex={-1}
-            aria-label={`Status of ${title}`}
+            aria-label={menuLabel ?? `Status of ${title}`}
             aria-activedescendant={`${menuId}-${options[active]?.value}`}
             onKeyDown={onMenuKeyDown}
             style={{

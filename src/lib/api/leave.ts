@@ -128,7 +128,7 @@ export interface LeavePreview {
 export interface LeaveApplyBody {
   leave_type: string
   start_date: string
-  /** Left out for a single day. */
+  /** Always sent: the start day again for a one-day request. */
   end_date?: string
   /** `am` or `pm`, only for a one-day request. */
   half_day?: 'am' | 'pm' | null

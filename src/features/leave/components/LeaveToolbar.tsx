@@ -4,6 +4,7 @@ import {
   CalendarIcon,
   ChevronDownIcon,
   ListChecksIcon,
+  PlusIcon,
   SearchIcon,
   SlidersIcon,
   TagIcon,
@@ -29,6 +30,8 @@ interface LeaveToolbarProps {
   hasFilters: boolean
   onChange: (changes: Partial<LeaveRequestFilters>) => void
   onReset: () => void
+  /** Opens the Assign leave window (HR / administrators); the button is left of Filters. */
+  onAssign?: () => void
 }
 
 /**
@@ -43,6 +46,7 @@ export function LeaveToolbar({
   hasFilters,
   onChange,
   onReset,
+  onAssign,
 }: LeaveToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [search, setSearch] = useDebouncedField(filters.search, (value) =>
@@ -106,6 +110,16 @@ export function LeaveToolbar({
               onChange={({ from, to }) => onChange({ from, to })}
             />
           </div>
+          {onAssign && (
+            <button
+              type="button"
+              onClick={onAssign}
+              className="bg-accent text-accent-contrast hover:bg-accent-hover inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border-none px-4 text-[0.82rem] font-semibold shadow-sm transition-colors"
+            >
+              <PlusIcon width={16} height={16} />
+              Assign leave
+            </button>
+          )}
           <button
             type="button"
             aria-expanded={filtersOpen}

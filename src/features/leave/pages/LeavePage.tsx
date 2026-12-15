@@ -16,6 +16,7 @@ import { useIsAdminOrHr } from '../../../hooks/useAccess.ts'
 import type { LeaveItem } from '../../../lib/api/leave.ts'
 import { LeaveActionDialog } from '../components/LeaveActionDialog.tsx'
 import { LeaveApplyDialog } from '../components/LeaveApplyDialog.tsx'
+import { LeaveAssignDialog } from '../components/LeaveAssignDialog.tsx'
 import { LeaveBalanceCard } from '../components/LeaveBalanceCard.tsx'
 import { LeaveList } from '../components/LeaveList.tsx'
 import { LeaveToolbar } from '../components/LeaveToolbar.tsx'
@@ -62,6 +63,7 @@ export function LeavePage() {
   const mine = useMyLeave(year)
   const requests = useLeaveRequests(canReview)
   const [applying, setApplying] = useState(false)
+  const [assigning, setAssigning] = useState(false)
   const [acting, setActing] = useState<{ item: LeaveItem; action: LeaveAction } | null>(
     null,
   )
@@ -247,6 +249,10 @@ export function LeavePage() {
               hasFilters={requests.hasFilters}
               onChange={requests.setFilters}
               onReset={requests.resetFilters}
+              onAssign={() => {
+                setNotice(null)
+                setAssigning(true)
+              }}
             />
             <section
               aria-label="All employees' leave requests"
@@ -288,6 +294,16 @@ export function LeavePage() {
           onClose={() => setApplying(false)}
           onDone={(message) => {
             setApplying(false)
+            setNotice(message)
+          }}
+        />
+      )}
+      {assigning && (
+        <LeaveAssignDialog
+          leaveTypes={requests.data?.leaveTypes ?? mine.data?.leaveTypes ?? []}
+          onClose={() => setAssigning(false)}
+          onDone={(message) => {
+            setAssigning(false)
             setNotice(message)
           }}
         />
