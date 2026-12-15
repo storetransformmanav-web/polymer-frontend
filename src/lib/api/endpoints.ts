@@ -1649,7 +1649,24 @@ const orderListItemSchema = z.object({
   /** "open", "archived" or "cancelled", and the backend's wording of it. */
   order_status: z.string().nullish(),
   order_status_label: z.string().nullish(),
+  /** The statuses this order may be changed to, per status (read by `allowedStatuses`). */
+  status_options: z.unknown().nullish(),
 })
+
+/** What a status change can alter in a list row. */
+const orderStatusPatchSchema = orderListItemSchema
+  .pick({
+    order_status: true,
+    order_status_label: true,
+    financial_status: true,
+    fulfillment_status: true,
+    is_cancelled: true,
+    cancelled_at: true,
+    cancel_reason_label: true,
+    status_options: true,
+  })
+  .partial()
+export type OrderStatusPatch = z.infer<typeof orderStatusPatchSchema>
 
 const orderListResponseSchema = z.object({
   items: z.array(orderListItemSchema),
@@ -1858,6 +1875,23 @@ export interface OrderUpdateBody {
   line_items_update?: { line_item_id: string; quantity: number }[]
   shipping?: { title: string; price: string }
   staff_note?: string
+  /** Replaces the order's note. */
+  note?: string
+  // Status changes: `order_status` in lower case, the other two in capitals.
+  order_status?: string
+  cancel?: {
+    reason: string
+    refund: boolean
+    restock: boolean
+    notify_customer: boolean
+    staff_note?: string
+  }
+  financial_status?: string
+  payment_method?: string
+  fulfillment_status?: string
+  tracking?: { number?: string; company?: string; url?: string }
+  notify_customer?: boolean
+  hold?: { reason: string }
 }
 
 /** What the app keeps of an update answer: what to say, and whether it was applied. */
@@ -1867,6 +1901,8 @@ export interface OrderUpdateAnswer {
   applied?: boolean
   /** The backend's warnings, when it sends any. */
   warnings?: string[]
+  /** The statuses of the updated order, when the answer carries it. */
+  order?: OrderStatusPatch
 }
 
 /** What the app keeps of a create answer: enough to open the new order and say so. */
@@ -1885,8 +1921,8 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
     : null
 
 /**
- * Reads the update answer (`{ code, status, message, result: { applied, warnings, … } }`). The
- * order in it is not used: the page reads the order again.
+ * Reads the update answer (`{ code, status, message, result: { applied, warnings, order, … } }`).
+ * Only the order's statuses are kept, for its list row; the page reads the order again.
  */
 export function readOrderUpdate(data: unknown): OrderUpdateAnswer {
   const root = asRecord(data) ?? {}
@@ -1897,10 +1933,12 @@ export function readOrderUpdate(data: unknown): OrderUpdateAnswer {
         (warning): warning is string => typeof warning === 'string' && warning !== '',
       )
     : []
+  const order = orderStatusPatchSchema.safeParse(result?.order ?? root.order)
   return {
     message,
     ...(typeof result?.applied === 'boolean' ? { applied: result.applied } : {}),
     ...(warnings.length > 0 ? { warnings } : {}),
+    ...(order.success ? { order: order.data } : {}),
   }
 }
 

@@ -29,7 +29,12 @@ import { formatCurrency } from '../../../lib/format.ts'
 import { PayrollDaysTable } from '../components/PayrollDaysTable.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
 import { useEmployeePayroll } from '../hooks/useEmployeePayroll.ts'
-import { stampText, withoutFooterRows, withoutSummaryRows } from '../utils/format.ts'
+import {
+  stampText,
+  withoutColumn,
+  withoutFooterRows,
+  withoutSummaryRows,
+} from '../utils/format.ts'
 
 const CARD = 'border-border bg-bg flex flex-col overflow-hidden rounded-2xl border'
 const NAV_BUTTON =
@@ -119,11 +124,15 @@ export function PayrollEmployeePage({
 
   const exportEmployee = () =>
     void csv.start({
+      // The daily table only, without the backend's Note column.
       read: async (signal) =>
-        withoutFooterRows(
-          withoutSummaryRows(
-            await api.hr.exportEmployeePayroll(ref, queryParams, signal),
+        withoutColumn(
+          withoutFooterRows(
+            withoutSummaryRows(
+              await api.hr.exportEmployeePayroll(ref, queryParams, signal),
+            ),
           ),
+          'Note',
         ),
       filename: () => {
         const p = (n: number) => String(n).padStart(2, '0')

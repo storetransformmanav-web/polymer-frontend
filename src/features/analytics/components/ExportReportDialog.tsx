@@ -35,7 +35,10 @@ export function ExportReportDialog({
         </>
       }
     >
-      <p>You get an Excel file with all the details and a tab for each product list.</p>
+      <p>
+        You get an Excel file with a summary, the sales date by date and a tab for each
+        product list.
+      </p>
       <p>
         It holds the business&rsquo;s sales and revenue figures. Keep the file somewhere
         safe and share it only with people allowed to see them.

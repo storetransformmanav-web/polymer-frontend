@@ -28,8 +28,8 @@ export interface OrderNoteCardProps {
 /**
  * The **Order note** card. Its pencil turns the note into a box with ✓ Save and ✕ Discard
  * (Escape too). ✓ asks first, because the change also goes to Shopify, and only "Yes, update"
- * sends one `PATCH /orders/{id}` with the note as `staff_note` — the only note the update API
- * takes. The card then shows whatever the API answers when the order is read again.
+ * sends one `PATCH /orders/{id}` with the new `note`, which replaces the order's note. The card
+ * then shows whatever the API answers when the order is read again.
  */
 export function OrderNoteCard({ order, reference, shop }: OrderNoteCardProps) {
   const { canManage } = useAccess('orders')
@@ -67,7 +67,7 @@ export function OrderNoteCard({ order, reference, shop }: OrderNoteCardProps) {
     if (!changed || isUpdating) return
     setRefused(null)
     try {
-      const answer = await update({ staff_note: next })
+      const answer = await update({ note: next })
       const warnings = answer.warnings ?? []
       if (answer.applied === false) {
         setRefused(

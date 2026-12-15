@@ -15,6 +15,7 @@ import {
   type OrderListResponse,
   type OrderSort,
   type OrderStatusFilter,
+  type OrderStatusPatch,
 } from '../../lib/api/endpoints.ts'
 import { RANGE_PRESETS } from '../../components/ui/dateRange.ts'
 import { sessionCleared } from './authSlice.ts'
@@ -395,6 +396,24 @@ const ordersSlice = createSlice({
     tabsCleared(state) {
       state.tabs = []
     },
+    /** An order's statuses changed: patch every cached copy, and mark its details stale. */
+    orderRowPatched(
+      state,
+      action: PayloadAction<{ id: string; patch: OrderStatusPatch }>,
+    ) {
+      const { id, patch } = action.payload
+      const lists = [state.lastData, ...Object.values(state.entries).map((e) => e.data)]
+      for (const list of lists) {
+        const row = list?.items.find((item) => item.id === id)
+        if (row) Object.assign(row, patch)
+      }
+      for (const entry of Object.values(state.details)) {
+        if (entry.data?.id === id) {
+          Object.assign(entry.data, patch)
+          entry.fetchedAt = 0
+        }
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -490,6 +509,7 @@ export const {
   tabOpened: orderTabOpened,
   tabClosed: orderTabClosed,
   tabsCleared: orderTabsCleared,
+  orderRowPatched,
 } = ordersSlice.actions
 export const ordersReducer = ordersSlice.reducer
 

@@ -5,6 +5,7 @@ import type {
   SalesOverview,
   SalesOverviewParams,
 } from '../../../lib/api/salesOverview.ts'
+import { api } from '../../../lib/api/endpoints.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { SalesLists } from './SalesLists.tsx'
 
@@ -212,5 +213,62 @@ describe('the four product cards', () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(['nope', 'low_products', 7]))
     renderLists()
     expect(order()[0]).toBe('Low sellers')
+  })
+})
+
+describe('searching a product list', () => {
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => vi.restoreAllMocks())
+
+  const box = (title: string) =>
+    screen.getByRole('searchbox', { name: `Search ${title}` })
+  const names = (title: string) =>
+    [...cardOf(title).querySelectorAll('tbody tr td:first-child button')].map(
+      (button) => button.textContent,
+    )
+
+  const longer = () =>
+    vi.spyOn(api.products, 'salesOverview').mockResolvedValue({
+      ...OVERVIEW,
+      top_products: [product('p-top', 'Top Box'), product('p-far', 'Faraway Red Jar')],
+    } as unknown as SalesOverview)
+
+  it('has a box on each card and asks for nothing until something is typed', () => {
+    const request = longer()
+    renderLists()
+    for (const title of DEFAULT) expect(box(title)).toBeInTheDocument()
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('finds a product beyond the rows on screen, in that card only, and clears back', async () => {
+    const user = userEvent.setup()
+    const request = longer()
+    renderLists()
+
+    await user.type(box('Top sellers'), 'jar red')
+    expect(
+      await within(cardOf('Top sellers')).findByTitle('Faraway Red Jar'),
+    ).toBeVisible()
+    expect(names('Top sellers')).toEqual(['Faraway Red Jar'])
+    expect(names('Low sellers')).toEqual(['Low Bag'])
+    expect(request).toHaveBeenCalledTimes(1)
+
+    await user.clear(box('Top sellers'))
+    expect(names('Top sellers')).toEqual(['Top Box'])
+  })
+
+  it('says so when nothing matches, and Escape clears the box', async () => {
+    const user = userEvent.setup()
+    longer()
+    renderLists()
+
+    await user.type(box('Top sellers'), 'zzz')
+    expect(
+      await within(cardOf('Top sellers')).findByText('No products match “zzz”.'),
+    ).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(box('Top sellers')).toHaveValue('')
+    expect(names('Top sellers')).toEqual(['Top Box'])
   })
 })

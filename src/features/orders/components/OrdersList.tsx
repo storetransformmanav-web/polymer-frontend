@@ -34,6 +34,7 @@ import {
   orderLabel,
   shopifyAdminOrderUrl,
 } from '../utils/format.ts'
+import { OrderStatusCell, type OnStatusChange } from './OrderStatusCell.tsx'
 
 const TH_BASE =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-3 text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
@@ -43,8 +44,6 @@ const TH_CENTER = `${TH_BASE} text-center`
 // No alignment here: each cell says its own (a `text-left` here would beat `text-center`).
 const TD = 'overflow-hidden px-3 py-3 align-middle'
 const SKELETON_ROWS = 8
-// The payment pills: one width, centred in their column, so they line up.
-const PILL = 'w-[9.5rem]'
 // A cancelled order's text: grey with a line through it, links too. The status pills are left as
 // they are, and so are the copy and View buttons.
 const STRUCK = 'text-text-muted line-through [&_a]:text-text-muted'
@@ -68,6 +67,8 @@ interface OrdersListProps {
   order: 'asc' | 'desc'
   /** A sortable header was clicked: sort by the column (or reverse its direction). */
   onSort: (sort: OrderSort) => void
+  /** Turns the status pills into dropdowns (the Orders page, for those who may change orders). */
+  onStatusChange?: OnStatusChange
 }
 
 const dateOrDash = (value: string | null | undefined) =>
@@ -117,10 +118,12 @@ function ColumnCell({
   column,
   order,
   linkedState,
+  onStatusChange,
 }: {
   column: OrderColumnDef
   order: OrderListItem
   linkedState: ReturnType<typeof useLinkedState>
+  onStatusChange?: OnStatusChange
 }) {
   const name = order.customer?.full_name?.trim() ?? ''
   const email = order.customer?.email?.trim() ?? ''
@@ -169,15 +172,23 @@ function ColumnCell({
       return <TextCell value={email} highlight />
     case 'payment_status':
       return (
-        <Badge tone={financialTone(order.financial_status)} className={PILL}>
-          {humanize(order.financial_status) || '—'}
-        </Badge>
+        <OrderStatusCell
+          order={order}
+          field="payment"
+          label={humanize(order.financial_status) || '—'}
+          tone={financialTone(order.financial_status)}
+          onChange={onStatusChange}
+        />
       )
     case 'fulfillment_status':
       return (
-        <Badge tone={fulfillmentTone(order.fulfillment_status)} className={PILL}>
-          {humanize(order.fulfillment_status) || '—'}
-        </Badge>
+        <OrderStatusCell
+          order={order}
+          field="fulfillment"
+          label={humanize(order.fulfillment_status) || '—'}
+          tone={fulfillmentTone(order.fulfillment_status)}
+          onChange={onStatusChange}
+        />
       )
     case 'items':
       return <>{order.items_count.toLocaleString('en-GB')}</>
@@ -191,9 +202,13 @@ function ColumnCell({
       // The backend's wording of it ("Open"); its raw value only when it sends no label.
       const label = order.order_status_label || humanize(order.order_status)
       return label ? (
-        <Badge tone={orderStatusTone(order.order_status)} className={PILL}>
-          {label}
-        </Badge>
+        <OrderStatusCell
+          order={order}
+          field="order"
+          label={label}
+          tone={orderStatusTone(order.order_status)}
+          onChange={onStatusChange}
+        />
       ) : (
         DASH
       )
@@ -300,6 +315,7 @@ export function OrdersList({
   sort,
   order,
   onSort,
+  onStatusChange,
 }: OrdersListProps) {
   const linkedState = useLinkedState()
   const isTable = useMediaQuery('(min-width: 1024px)')
@@ -538,6 +554,7 @@ export function OrdersList({
                         column={column}
                         order={order}
                         linkedState={linkedState}
+                        onStatusChange={onStatusChange}
                       />
                     </td>
                   ))}

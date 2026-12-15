@@ -7,6 +7,8 @@ export interface PillOption {
   value: string
   label: string
   tone: BadgeTone
+  /** Listed but can't be picked. */
+  disabled?: boolean
 }
 
 interface PillSelectProps {
@@ -23,10 +25,15 @@ interface PillSelectProps {
   onChange: (value: string) => void
   /** Width of the pill button (a Tailwind class). */
   widthClass?: string
+  /** What the pill says, when it differs from the chosen option's label in the menu. */
+  valueLabel?: string
+  /** A small line under the options. */
+  note?: string
 }
 
-/** Room the menu needs below the button, to decide whether to open upward. */
-const MENU_HEIGHT = 150
+/** One option's height and the menu's padding, to decide whether it opens upward. */
+const OPTION_HEIGHT = 34
+const MENU_PADDING = 16
 const PILL = BADGE_PILL_BASE
 
 /**
@@ -46,6 +53,8 @@ export function PillSelect({
   error,
   onChange,
   widthClass = 'w-24',
+  valueLabel,
+  note,
 }: PillSelectProps) {
   const current = options.find((option) => option.value === value)
   const [open, setOpen] = useState(false)
@@ -55,6 +64,7 @@ export function PillSelect({
     top?: number
     bottom?: number
     minWidth: number
+    maxHeight: number
   } | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -71,13 +81,17 @@ export function PillSelect({
       const target = event.target as Node
       if (!menu.current?.contains(target) && !button.current?.contains(target)) close()
     }
+    function onScroll(event: Event) {
+      // A long menu scrolls inside itself; only the page or table moving closes it.
+      if (!menu.current?.contains(event.target as Node)) close()
+    }
     document.addEventListener('pointerdown', onPointerDown)
     // A menu fixed to the screen would drift from its row, so any scroll or resize closes it.
-    window.addEventListener('scroll', close, true)
+    window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', close)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', close)
     }
   }, [open])
@@ -85,9 +99,11 @@ export function PillSelect({
   function openMenu() {
     const rect = button.current?.getBoundingClientRect()
     if (!rect) return
-    const upward =
-      window.innerHeight - rect.bottom < MENU_HEIGHT && rect.top > MENU_HEIGHT
+    const needed = options.length * OPTION_HEIGHT + MENU_PADDING + (note ? 28 : 0)
+    const below = window.innerHeight - rect.bottom - 12
+    const upward = below < needed && rect.top - 12 > below
     setPlace({
+      maxHeight: upward ? rect.top - 12 : below,
       left: rect.left,
       minWidth: Math.max(rect.width, 140),
       ...(upward
@@ -109,6 +125,7 @@ export function PillSelect({
   }
 
   function pick(option: PillOption) {
+    if (option.disabled) return
     closeMenu()
     if (option.value !== value) onChange(option.value)
   }
@@ -159,7 +176,7 @@ export function PillSelect({
         }}
         className={`${PILL} focus-visible:outline-accent ${widthClass} cursor-pointer justify-center gap-1.5 focus-visible:outline-2 disabled:cursor-progress disabled:opacity-70 ${BADGE_OUTLINE_CLASSES[current?.tone ?? 'neutral']}`}
       >
-        {current?.label ?? value}
+        {valueLabel ?? current?.label ?? value}
         {saving ? (
           <SpinnerIcon width={12} height={12} className="animate-spin" />
         ) : (
@@ -196,8 +213,9 @@ export function PillSelect({
               top: place.top,
               bottom: place.bottom,
               minWidth: place.minWidth,
+              maxHeight: place.maxHeight,
             }}
-            className="border-border bg-bg fixed z-50 flex flex-col gap-0.5 rounded-xl border p-1.5 shadow-lg outline-none"
+            className="border-border bg-bg fixed z-50 flex flex-col gap-0.5 overflow-y-auto rounded-xl border p-1.5 shadow-lg outline-none"
           >
             {options.map((option, index) => (
               <div
@@ -205,11 +223,12 @@ export function PillSelect({
                 id={`${menuId}-${option.value}`}
                 role="option"
                 aria-selected={option.value === value}
+                aria-disabled={option.disabled || undefined}
                 onMouseEnter={() => setActive(index)}
                 onClick={() => pick(option)}
-                className={`flex cursor-pointer items-center justify-between gap-4 rounded-lg px-2 py-1.5 ${
-                  index === active ? 'bg-surface' : ''
-                }`}
+                className={`flex shrink-0 items-center justify-between gap-4 rounded-lg px-2 py-1.5 ${
+                  option.disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'
+                } ${index === active ? 'bg-surface' : ''}`}
               >
                 <span className={`${PILL} ${BADGE_OUTLINE_CLASSES[option.tone]}`}>
                   {option.label}
@@ -219,6 +238,11 @@ export function PillSelect({
                 )}
               </div>
             ))}
+            {note && (
+              <p className="text-text-muted border-border m-0 mt-1 shrink-0 border-t px-2 pt-1.5 text-[0.68rem] font-normal tracking-normal whitespace-nowrap normal-case">
+                {note}
+              </p>
+            )}
           </div>,
           document.body,
         )}

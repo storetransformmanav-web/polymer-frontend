@@ -15,6 +15,7 @@ import {
   CalendarIcon,
   ClockIcon,
   GripIcon,
+  SearchIcon,
   type IconProps,
 } from '../../../components/ui/icons.tsx'
 import type { ProductOrdersTarget } from '../../orders/index.ts'
@@ -26,6 +27,8 @@ import type {
   UnsoldProduct,
 } from '../../../lib/api/salesOverview.ts'
 import { formatPrice } from '../../../lib/format.ts'
+import { Highlight, HighlightQuery } from '../../../components/ui/Highlight.tsx'
+import { MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useCardOrder } from '../hooks/useCardOrder.ts'
 import { useFullSalesLists } from '../hooks/useFullSalesLists.ts'
 import { moveCard } from '../utils/cardOrder.ts'
@@ -142,7 +145,7 @@ function ProductCell({
           title={product.title}
           className="text-text hover:text-accent block max-w-full cursor-pointer truncate border-none bg-transparent p-0 text-left text-[0.88rem] leading-snug font-semibold hover:underline"
         >
-          {product.title}
+          <Highlight text={product.title} />
         </button>
         {(outOfStock || label || product.is_new) && (
           <span className="mt-0.5 flex flex-wrap gap-1.5">
@@ -227,6 +230,11 @@ interface ListState<T> {
   /** The rows to draw. */
   rows: T[]
   open: boolean
+  /** What is typed in this list's search box. */
+  term: string
+  /** Something is searched for: `rows` are the matches. */
+  searching: boolean
+  search: (term: string) => void
   /** The longer list is still on its way. */
   loading: boolean
   error: string | null
@@ -237,21 +245,35 @@ interface ListState<T> {
 /**
  * One list's rows: those of the page's answer, or — after "View all" — as many as the
  * report gives (asked for then). The short rows stay on screen while that loads.
+ * Searching asks for the longer list too, so a product beyond the first rows is found.
  */
-function useList<T>(
+function useList<T extends { title: string }>(
   params: SalesOverviewParams,
   short: T[],
   pick: (overview: SalesOverview) => T[],
   wanted: number,
 ): ListState<T> {
   const [open, setOpen] = useState(false)
-  const full = useFullSalesLists(params, open, wanted)
-  const longer = open && full.overview ? pick(full.overview) : null
+  const [term, setTerm] = useState('')
+  const words = term.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const searching = words.length > 0
+  const wantsAll = open || searching
+  const full = useFullSalesLists(params, wantsAll, wanted)
+  const longer = wantsAll && full.overview ? pick(full.overview) : null
+  const all = longer ?? short
   return {
-    rows: longer ?? short,
+    rows: searching
+      ? all.filter((product) => {
+          const title = product.title.toLowerCase()
+          return words.every((word) => title.includes(word))
+        })
+      : all,
     open,
-    loading: open && !full.overview && !full.error,
-    error: open ? full.error : null,
+    term,
+    searching,
+    search: setTerm,
+    loading: wantsAll && !full.overview && !full.error,
+    error: wantsAll ? full.error : null,
     retry: full.retry,
     toggle: () => setOpen((current) => !current),
   }
@@ -291,6 +313,15 @@ function ListCard({
 }) {
   const { icon: Icon, tone } = LISTS[listKey]
   const shown = list.rows.length
+  let countLine =
+    shown > 0 ? `Showing ${formatCount(shown)} of ${formatCount(total)}` : ' '
+  let emptyLine = empty
+  if (list.searching) {
+    countLine = list.loading
+      ? 'Searching…'
+      : `${formatCount(shown)} ${shown === 1 ? 'match' : 'matches'} of ${formatCount(total)}`
+    emptyLine = list.loading ? 'Searching…' : `No products match “${list.term.trim()}”.`
+  }
 
   return (
     <section
@@ -305,7 +336,7 @@ function ListCard({
         >
           <Icon width={20} height={20} />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[11rem] flex-1">
           <h2 className="text-text m-0 flex items-center gap-2 text-[1.02rem] leading-tight font-bold">
             {title}
             {info && <InfoTip label={title} text={info} />}
@@ -315,25 +346,44 @@ function ListCard({
               {formatCount(total)}
             </span>
           </h2>
-          <p className="text-text-muted m-0 mt-0.5 text-[0.78rem]">
-            {shown > 0 ? `Showing ${formatCount(shown)} of ${formatCount(total)}` : ' '}
-          </p>
+          <p className="text-text-muted m-0 mt-0.5 text-[0.78rem]">{countLine}</p>
         </div>
-        {(list.open || total > shown) && (
-          <button
-            type="button"
-            aria-expanded={list.open}
-            onClick={list.toggle}
-            className="border-border-strong text-accent-hover hover:border-accent hover:bg-accent-tint/60 bg-bg cursor-pointer rounded-lg border px-3.5 py-1.5 text-[0.84rem] font-semibold transition-colors"
-          >
-            {list.open ? 'Show less' : `View All ${formatCount(total)}`}
-          </button>
-        )}
+        <div className="ml-auto flex max-w-full items-center gap-2">
+          <label className="relative block w-48 min-w-0">
+            <span className="sr-only">Search {title}</span>
+            <SearchIcon
+              width={15}
+              height={15}
+              className="text-text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
+            />
+            <input
+              type="search"
+              value={list.term}
+              maxLength={MAX_TEXT}
+              placeholder="Search products"
+              onChange={(event) => list.search(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') list.search('')
+              }}
+              className="border-border-strong bg-bg text-text focus:border-accent w-full rounded-lg border py-1.5 pr-2 pl-8 text-[0.84rem] outline-none"
+            />
+          </label>
+          {!list.searching && (list.open || total > shown) && (
+            <button
+              type="button"
+              aria-expanded={list.open}
+              onClick={list.toggle}
+              className="border-border-strong text-accent-hover hover:border-accent hover:bg-accent-tint/60 bg-bg shrink-0 cursor-pointer rounded-lg border px-3.5 py-1.5 text-[0.84rem] font-semibold transition-colors"
+            >
+              {list.open ? 'Show less' : `View All ${formatCount(total)}`}
+            </button>
+          )}
+        </div>
       </header>
 
       {shown === 0 ? (
         <p className="text-text-muted border-border m-0 border-t px-4 py-10 text-center text-[0.9rem]">
-          {empty}
+          {emptyLine}
         </p>
       ) : (
         <div
@@ -580,6 +630,13 @@ export function SalesLists({
     </tr>
   )
 
+  const lists: Record<ListKey, ListState<RowProduct>> = {
+    top_products: top,
+    out_of_stock_products: outOfStock,
+    unsold_products: unsold,
+    low_products: low,
+  }
+
   const card = (key: ListKey) => {
     const common = {
       handle: gripFor(key),
@@ -658,7 +715,7 @@ export function SalesLists({
                 : ''
             }`}
           >
-            {card(key)}
+            <HighlightQuery query={lists[key].term}>{card(key)}</HighlightQuery>
           </div>
         ))}
         <p role="status" className="sr-only">

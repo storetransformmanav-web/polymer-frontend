@@ -20,6 +20,7 @@ import {
   StoreIcon,
   UsersIcon,
 } from '../../../components/ui/icons.tsx'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { useAccess } from '../../../hooks/useAccess.ts'
 import { formatDateTime } from '../../../lib/format.ts'
 import {
@@ -39,13 +40,17 @@ import {
   orderLabel,
   financialTone,
   fulfillmentTone,
+  orderStatusTone,
   shopifyAdminOrderUrl,
 } from '../utils/format.ts'
 import { returnOrderOf } from '../utils/returnOrder.ts'
+import type { StatusField } from '../utils/statusChange.ts'
 import { notesCount } from '../utils/tracking.ts'
 import { OrderDetailsPanel } from './OrderDetailsPanel.tsx'
 import { OrderItemsSummary } from './OrderItemsPanel.tsx'
 import { OrderNotesPanel } from './OrderNotesPanel.tsx'
+import { OrderStatusCell, type OnStatusChange } from './OrderStatusCell.tsx'
+import { OrderStatusDialog } from './OrderStatusDialog.tsx'
 import { OrderActivityPanel } from './OrderActivityPanel.tsx'
 import { OrderTimelinePanel } from './OrderTimelinePanel.tsx'
 
@@ -105,6 +110,19 @@ export function OrderDetailsView({
     void queryClient.invalidateQueries({ queryKey: ['order-summary'] })
   }
   const known = order ?? preview
+  // A status chosen in the header, waiting for "Yes, update", and what the backend said.
+  const canManageOrders = useAccess('orders').canManage
+  const [statusChange, setStatusChange] = useState<{
+    field: StatusField
+    value: string
+  } | null>(null)
+  const [statusNotice, setStatusNotice] = useState('')
+  const askStatusChange: OnStatusChange | undefined = canManageOrders
+    ? (_order, field, value) => {
+        setStatusNotice('')
+        setStatusChange({ field, value })
+      }
+    : undefined
   const returnStatus = orderReturnStatus(known?.return_status)
   const title = known ? orderLabel(known) : reference
   const created = known?.shopify_created_at
@@ -200,20 +218,37 @@ export function OrderDetailsView({
         title={<>Order #{title}</>}
         status={
           <>
-            {known && isCancelled(known) && (
+            {known && isCancelled(known) && !known.order_status && (
               <StatusPill label="Cancelled" tone="danger" />
             )}
-            {known?.financial_status && (
-              <StatusPill
-                label={`Payment: ${humanize(known.financial_status)}`}
-                tone={financialTone(known.financial_status)}
+            {known?.order_status && (
+              <OrderStatusCell
+                order={known}
+                field="order"
+                label={`Order: ${known.order_status_label || humanize(known.order_status)}`}
+                tone={orderStatusTone(known.order_status)}
+                onChange={askStatusChange}
+                widthClass="w-auto"
               />
             )}
-
+            {known?.financial_status && (
+              <OrderStatusCell
+                order={known}
+                field="payment"
+                label={`Payment: ${humanize(known.financial_status)}`}
+                tone={financialTone(known.financial_status)}
+                onChange={askStatusChange}
+                widthClass="w-auto"
+              />
+            )}
             {known?.fulfillment_status && (
-              <StatusPill
+              <OrderStatusCell
+                order={known}
+                field="fulfillment"
                 label={`Fulfillment: ${humanize(known.fulfillment_status)}`}
                 tone={fulfillmentTone(known.fulfillment_status)}
+                onChange={askStatusChange}
+                widthClass="w-auto"
               />
             )}
             {returnStatus && (
@@ -329,6 +364,25 @@ export function OrderDetailsView({
         onBack={onBack}
         backLabel={backLabel}
       />
+
+      {statusNotice && (
+        <div className="shrink-0 px-4 pb-3 sm:px-6">
+          <FormMessage tone="success">{statusNotice}</FormMessage>
+        </div>
+      )}
+      {statusChange && known && (
+        <OrderStatusDialog
+          order={known}
+          {...statusChange}
+          onClose={() => setStatusChange(null)}
+          onDone={(message) => {
+            setStatusChange(null)
+            setStatusNotice(message)
+            // Read the order again: its totals, items and timeline may have changed too.
+            details.retry()
+          }}
+        />
+      )}
 
       <div
         role="tablist"

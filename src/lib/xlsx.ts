@@ -161,18 +161,42 @@ function columnName(index: number): string {
 }
 
 /** Cell styles (positions in `cellXfs` below). */
-const STYLE = { header: 1, integer: 2, decimal: 3 } as const
+const STYLE = {
+  header: 1,
+  integer: 2,
+  decimal: 3,
+  // The mixed sheet: boxed cells, wrapped text, a large title.
+  title: 4,
+  label: 5,
+  boxText: 6,
+  heading: 7,
+  boxInteger: 8,
+  boxDecimal: 9,
+  boxChange: 10,
+} as const
+
+/** A bordered cell aligned to the top; `extra` turns on a font, fill or number format. */
+const boxed = (extra: string, wrap = true) =>
+  `<xf ${extra} borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"${wrap ? ' wrapText="1"' : ''}/></xf>`
 
 const STYLES_XML = `${XML_HEAD}<styleSheet xmlns="${MAIN_NS}">
-<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F0E8"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<numFmts count="1"><numFmt numFmtId="164" formatCode="[Color10]+0.00&quot;%&quot;;[Red]\\-0.00&quot;%&quot;;0.00&quot;%&quot;"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FF2F5D43"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F0E8"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD3E5D7"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB4C9B8"/></left><right style="thin"><color rgb="FFB4C9B8"/></right><top style="thin"><color rgb="FFB4C9B8"/></top><bottom style="thin"><color rgb="FFB4C9B8"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4">
+<cellXfs count="11">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
 <xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+${boxed('numFmtId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"')}
+${boxed('numFmtId="0" fontId="0" fillId="0"')}
+${boxed('numFmtId="0" fontId="1" fillId="3" applyFont="1" applyFill="1"')}
+${boxed('numFmtId="3" fontId="0" fillId="0" applyNumberFormat="1"', false)}
+${boxed('numFmtId="4" fontId="0" fillId="0" applyNumberFormat="1"', false)}
+${boxed('numFmtId="164" fontId="0" fillId="0" applyNumberFormat="1"', false)}
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`
@@ -231,15 +255,20 @@ const FROZEN_HEADER =
 function worksheetXml(
   widths: readonly number[],
   rowsXml: string,
-  { dimension, filter }: { dimension: string; filter?: string },
+  {
+    dimension,
+    filter,
+    merges = [],
+  }: { dimension: string; filter?: string; merges?: readonly string[] },
 ): string {
   return `${XML_HEAD}<worksheet xmlns="${MAIN_NS}">
 <dimension ref="${dimension}"/>
-${filter ? FROZEN_HEADER : '<sheetViews><sheetView workbookViewId="0"/></sheetViews>'}
+${filter ? FROZEN_HEADER : '<sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>'}
 <sheetFormatPr defaultRowHeight="15"/>
 ${colsXml(widths)}
 <sheetData>${rowsXml}</sheetData>
 ${filter ? `<autoFilter ref="${filter}"/>` : ''}
+${merges.length > 0 ? `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>` : ''}
 </worksheet>`
 }
 
@@ -323,11 +352,33 @@ export interface XlsxTable {
   footerRows?: number
 }
 
-/** A sheet of mixed blocks (labels, small tables): the rows to bold are named. */
+/** How a cell of the mixed sheet looks; `change` is a percentage, green up and red down. */
+export type XlsxBlockStyle =
+  'title' | 'label' | 'text' | 'heading' | 'integer' | 'decimal' | 'change'
+
+export interface XlsxBlockCell {
+  value: XlsxCell
+  style: XlsxBlockStyle
+  /** How many columns the cell covers (default 1). */
+  span?: number
+}
+
+/** A sheet of mixed blocks (a title, labels, small tables), each cell with its own look. */
 export interface XlsxBlocks {
   name: string
   widths: readonly number[]
-  rows: readonly { cells: readonly XlsxCell[]; heading?: boolean }[]
+  /** `height` in points, for wrapped text (Excel does not size a merged cell by itself). */
+  rows: readonly { cells: readonly XlsxBlockCell[]; height?: number }[]
+}
+
+const BLOCK_STYLE: Record<XlsxBlockStyle, number> = {
+  title: STYLE.title,
+  label: STYLE.label,
+  text: STYLE.boxText,
+  heading: STYLE.heading,
+  integer: STYLE.boxInteger,
+  decimal: STYLE.boxDecimal,
+  change: STYLE.boxChange,
 }
 
 function tableSheet({ name, columns, rows, footerRows = 0 }: XlsxTable): SheetXml {
@@ -366,25 +417,41 @@ function tableSheet({ name, columns, rows, footerRows = 0 }: XlsxTable): SheetXm
 
 function blocksSheet({ name, widths, rows }: XlsxBlocks): SheetXml {
   const lastColumn = columnName(Math.max(widths.length, 1))
+  const merges: string[] = []
   const rowsXml = rows
     .map((row, rowIndex) => {
       const r = rowIndex + 1
+      let column = 1
       const cells = row.cells
-        .map((value, index) => {
-          const ref = `${columnName(index + 1)}${r}`
-          if (value === null || value === undefined || value === '') return ''
-          if (row.heading) return textCell(ref, String(value), STYLE.header)
-          if (typeof value !== 'number') return textCell(ref, value)
-          return cellXml(ref, value, Number.isInteger(value) ? 'integer' : 'decimal')
+        .map(({ value, style, span = 1 }) => {
+          const ref = `${columnName(column)}${r}`
+          const s = BLOCK_STYLE[style]
+          const numeric = typeof value === 'number' && Number.isFinite(value)
+          let xml = numeric
+            ? `<c r="${ref}" s="${s}"><v>${value}</v></c>`
+            : value === null || value === undefined || value === ''
+              ? `<c r="${ref}" s="${s}"/>`
+              : textCell(ref, String(value), s)
+          if (span > 1) {
+            merges.push(`${ref}:${columnName(column + span - 1)}${r}`)
+            // The covered cells carry the style too, so the box has all its sides.
+            for (let n = 1; n < span; n += 1) {
+              xml += `<c r="${columnName(column + n)}${r}" s="${s}"/>`
+            }
+          }
+          column += span
+          return xml
         })
         .join('')
-      return `<row r="${r}">${cells}</row>`
+      const height = row.height ? ` ht="${row.height}" customHeight="1"` : ''
+      return `<row r="${r}"${height}>${cells}</row>`
     })
     .join('')
   return {
     name,
     xml: worksheetXml(widths, rowsXml, {
       dimension: `A1:${lastColumn}${Math.max(rows.length, 1)}`,
+      merges,
     }),
   }
 }

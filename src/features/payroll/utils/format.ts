@@ -1,3 +1,4 @@
+import { parseCsv } from '../../../lib/csv.ts'
 import { formatCurrency, formatDateTimeAmPm } from '../../../lib/format.ts'
 import type { PayrollPeriod } from '../../../lib/api/payroll.ts'
 
@@ -89,4 +90,25 @@ export function withoutFooterRows(csv: string): string {
   const lines = csv.split(/\r?\n/)
   const at = lines.findIndex((l) => l.replace(/[,;\t"\s]/g, '') === '')
   return at > 0 ? lines.slice(0, at).join('\r\n') : csv
+}
+
+/**
+ * Leaves one column (named by its heading) out of a CSV. Every other cell keeps its text;
+ * a file without that heading is returned as it is.
+ */
+export function withoutColumn(csv: string, heading: string): string {
+  const rows = parseCsv(csv)
+  const wanted = heading.toLowerCase()
+  const at = rows[0]?.findIndex((name) => name.trim().toLowerCase() === wanted) ?? -1
+  if (at < 0) return csv
+  const cell = (text: string) =>
+    /[",\r\n]/.test(text) || text !== text.trim() ? `"${text.replace(/"/g, '""')}"` : text
+  return rows
+    .map((row) =>
+      row
+        .filter((_, index) => index !== at)
+        .map(cell)
+        .join(','),
+    )
+    .join('\r\n')
 }

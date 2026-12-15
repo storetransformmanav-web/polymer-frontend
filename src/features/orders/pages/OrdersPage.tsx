@@ -10,7 +10,8 @@ import { ColumnsMenu } from '../../../components/ui/ColumnsMenu.tsx'
 import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { PlusIcon } from '../../../components/ui/icons.tsx'
-import type { OrderCreateResult } from '../../../lib/api/endpoints.ts'
+import type { OrderCreateResult, OrderListItem } from '../../../lib/api/endpoints.ts'
+import { useAccess } from '../../../hooks/useAccess.ts'
 import { OrderCreateView } from '../components/create/OrderCreateView.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { OrderDetailsView } from '../components/OrderDetailsView.tsx'
@@ -18,6 +19,7 @@ import { OrderTabsBar } from '../components/OrderTabsBar.tsx'
 import { OrdersExport } from '../components/OrdersExport.tsx'
 import { OrdersKpis } from '../components/OrdersKpis.tsx'
 import { OrdersList } from '../components/OrdersList.tsx'
+import { OrderStatusDialog } from '../components/OrderStatusDialog.tsx'
 import { OrdersToolbar } from '../components/OrdersToolbar.tsx'
 import { orderDetailsKey } from '../../../app/store/ordersSlice.ts'
 import { useOrderColumns } from '../hooks/useOrderColumns.ts'
@@ -33,6 +35,7 @@ import {
   orderPathFor,
   orderRef,
 } from '../utils/format.ts'
+import type { StatusField } from '../utils/statusChange.ts'
 import { describeStatusFilters } from '../utils/statusFilter.ts'
 
 const LIST_PATH = '/orders'
@@ -65,6 +68,14 @@ export function OrdersPage() {
   const { filters, data } = orders
   // Which columns the table shows (the Columns menu), remembered on this browser.
   const columnChoice = useOrderColumns()
+  // A status chosen in a row, waiting for "Yes, update", and what the backend said afterwards.
+  const canManage = useAccess('orders').canManage
+  const [statusChange, setStatusChange] = useState<{
+    order: OrderListItem
+    field: StatusField
+    value: string
+  } | null>(null)
+  const [statusNotice, setStatusNotice] = useState('')
 
   // `/orders/<number>[/…]` → the order's number; `/orders/new` → the Add order form; `/orders`
   // → null (the list).
@@ -378,6 +389,12 @@ export function OrdersPage() {
             </p>
           )}
 
+          {statusNotice && (
+            <div className="px-3 pt-3">
+              <FormMessage tone="success">{statusNotice}</FormMessage>
+            </div>
+          )}
+
           <HighlightQuery query={filters.search}>
             <OrdersList
               items={orders.items}
@@ -395,6 +412,14 @@ export function OrdersPage() {
                 })
                 navigate(orderPath(order))
               }}
+              onStatusChange={
+                canManage
+                  ? (order, field, value) => {
+                      setStatusNotice('')
+                      setStatusChange({ order, field, value })
+                    }
+                  : undefined
+              }
               onRetry={orders.retry}
               onClearFilters={orders.resetFilters}
               columns={columnChoice.columns}
@@ -409,6 +434,17 @@ export function OrdersPage() {
               }
             />
           </HighlightQuery>
+
+          {statusChange && (
+            <OrderStatusDialog
+              {...statusChange}
+              onClose={() => setStatusChange(null)}
+              onDone={(message) => {
+                setStatusChange(null)
+                setStatusNotice(message)
+              }}
+            />
+          )}
 
           {data && data.total > 0 && (
             <PaginationFooter
