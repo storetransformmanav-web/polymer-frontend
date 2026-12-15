@@ -18,6 +18,7 @@ export const SALES_RANGE_PRESETS: RangePreset[] = [
   preset('Today'),
   preset('Yesterday'),
   preset('Last 7 Days'),
+  lastDays(30),
   preset('Last 60 Days'),
   lastDays(90),
   lastDays(365),
