@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
-import { ChevronRightIcon, EyeIcon } from '../../../components/ui/icons.tsx'
+import { ChevronRightIcon, EyeIcon, PencilIcon } from '../../../components/ui/icons.tsx'
 import {
   ROW_ACTION,
   ROW_ACTION_ICON,
@@ -11,6 +11,7 @@ import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import { formatCurrency } from '../../../lib/format.ts'
 import type { PayrollRow, PayrollSort } from '../../../lib/api/payroll.ts'
 import { shortNote } from '../utils/format.ts'
+import { paymentTone, rowPayment } from '../utils/payslipView.ts'
 
 const TH =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-3 text-left text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
@@ -30,6 +31,12 @@ interface PayrollTableProps {
   sort: PayrollSort
   order: 'asc' | 'desc'
   onSort: (sort: PayrollSort, order: 'asc' | 'desc') => void
+  /** Opens the payslip editor for a row; when missing (a week, not a month) no pencil is drawn. */
+  onEditPayslip?: (row: PayrollRow) => void
+  /** Employee codes ticked for Mark as paid; the checkbox column shows only with `onToggle`. */
+  selected?: ReadonlySet<string>
+  onToggle?: (code: string) => void
+  onToggleAll?: (codes: string[], on: boolean) => void
   onRetry: () => void
   onClearFilters: () => void
 }
@@ -139,10 +146,18 @@ export function PayrollTable({
   sort,
   order,
   onSort,
+  onEditPayslip,
+  selected,
+  onToggle,
+  onToggleAll,
   onRetry,
   onClearFilters,
 }: PayrollTableProps) {
   const navigate = useNavigate()
+  const selectable = onToggle !== undefined
+  const columns = selectable ? 12 : 11
+  const codes = items.map((row) => row.employee.employee_code).filter(Boolean)
+  const allOn = codes.length > 0 && codes.every((code) => selected?.has(code))
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const toggle = (id: string) =>
     setOpen((current) => {
@@ -199,6 +214,18 @@ export function PayrollTable({
       <table className="w-full min-w-[1100px] border-collapse text-[0.85rem]">
         <thead>
           <tr>
+            {selectable && (
+              <th className={`${TH} w-10`}>
+                <input
+                  type="checkbox"
+                  aria-label="Select every employee on this page"
+                  checked={allOn}
+                  disabled={codes.length === 0}
+                  onChange={(event) => onToggleAll?.(codes, event.target.checked)}
+                  className="accent-accent h-4 w-4 cursor-pointer"
+                />
+              </th>
+            )}
             <th className={`${TH} w-10`}>
               <span className="sr-only">Details</span>
             </th>
@@ -215,6 +242,7 @@ export function PayrollTable({
             {sortable('worked', 'Worked')}
             <th className={TH}>Overtime</th>
             {sortable('total_pay', 'Total pay')}
+            <th className={`${TH} text-center`}>Payment</th>
             <th className={`${TH} text-center`}>Actions</th>
           </tr>
         </thead>
@@ -222,7 +250,7 @@ export function PayrollTable({
           {isPending
             ? Array.from({ length: SKELETON_ROWS }, (_, index) => (
                 <tr key={index} className="border-border border-b">
-                  <td colSpan={10} className="px-3 py-3">
+                  <td colSpan={columns} className="px-3 py-3">
                     <div className="bg-border h-5 animate-pulse rounded" />
                   </td>
                 </tr>
@@ -243,6 +271,19 @@ export function PayrollTable({
                       }}
                       className="border-border hover:bg-accent-tint/60 cursor-pointer border-b transition-colors"
                     >
+                      {selectable && (
+                        <td className={TD}>
+                          {row.employee.employee_code && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${row.employee.full_name}`}
+                              checked={selected?.has(row.employee.employee_code) ?? false}
+                              onChange={() => onToggle?.(row.employee.employee_code)}
+                              className="accent-accent h-4 w-4 cursor-pointer"
+                            />
+                          )}
+                        </td>
+                      )}
                       <td className={TD}>
                         <button
                           type="button"
@@ -318,6 +359,20 @@ export function PayrollTable({
                         </span>
                       </td>
                       <td className={`${TD} text-center`}>
+                        {(() => {
+                          const payment = rowPayment(row)
+                          return payment.status ? (
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold ${paymentTone(payment.status)}`}
+                            >
+                              {payment.label}
+                            </span>
+                          ) : (
+                            '—'
+                          )
+                        })()}
+                      </td>
+                      <td className={`${TD} text-center`}>
                         <span className={ROW_ACTIONS}>
                           <button
                             type="button"
@@ -332,12 +387,26 @@ export function PayrollTable({
                           >
                             <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
                           </button>
+                          {onEditPayslip && (
+                            <button
+                              type="button"
+                              aria-label={`Edit payslip for ${row.employee.full_name}`}
+                              title="Edit payslip"
+                              onClick={() => onEditPayslip(row)}
+                              className={ROW_ACTION}
+                            >
+                              <PencilIcon
+                                width={ROW_ACTION_ICON}
+                                height={ROW_ACTION_ICON}
+                              />
+                            </button>
+                          )}
                         </span>
                       </td>
                     </tr>
                     {expanded && (
                       <tr id={panel} className="border-border border-b">
-                        <td colSpan={10} className="p-0">
+                        <td colSpan={columns} className="p-0">
                           <PayrollBreakdown row={row} currency={currency} />
                         </td>
                       </tr>

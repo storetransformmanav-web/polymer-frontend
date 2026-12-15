@@ -8,6 +8,7 @@ import {
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import { useDebouncedField } from '../../../hooks/useDebouncedField.ts'
 import {
+  PAYROLL_PAYMENTS,
   PAYROLL_ROLES,
   PAYROLL_SALARY_TYPES,
   type PayrollSort,
@@ -146,7 +147,22 @@ export function PayrollToolbar({
             />
             <SelectField
               compact
+              id="payroll-filter-payment"
+              label="Payment"
+              value={filters.payment}
+              options={[
+                { value: '', label: 'All payments' },
+                ...PAYROLL_PAYMENTS.map((payment) => ({
+                  value: payment,
+                  label: cap(payment),
+                })),
+              ]}
+              onChange={(payment) => onChange({ payment })}
+            />
+            <SelectField
+              compact
               id="payroll-filter-sort"
+
               label="Sort by"
               value={filters.sort}
               options={SORTS}

@@ -129,6 +129,10 @@ const rowSchema = z.object({
     .transform((value) => value ?? true),
   salary_type: maybeWord,
   salary_text: maybeWord,
+  // Whether the month is paid. The list's field names are not documented, so the likely ones are read.
+  payment_status: word,
+  payment_status_label: word,
+  payslip_status: word,
   pay: paySchema.nullish().transform((value) => value ?? null),
   note: maybeWord,
 })
@@ -174,6 +178,7 @@ export type PayrollPeriodKind = (typeof PAYROLL_PERIODS)[number]
 export const PAYROLL_SORTS = ['name', 'employee_code', 'total_pay', 'worked'] as const
 export type PayrollSort = (typeof PAYROLL_SORTS)[number]
 export const PAYROLL_SALARY_TYPES = ['annual', 'monthly', 'hourly', 'none'] as const
+export const PAYROLL_PAYMENTS = ['paid', 'pending'] as const
 export const PAYROLL_ROLES = ['driver', 'warehouse', 'office', 'hr', 'admin'] as const
 
 /** The query of `GET /hr/payroll` and `GET /hr/payroll/export` (the export has no paging). */
@@ -186,6 +191,8 @@ export interface PayrollParams {
   search?: string
   role?: string
   salary_type?: string
+  /** `paid` or `pending`: only the employees whose month is in that state. */
+  payment?: string
   sort?: PayrollSort
   order?: 'asc' | 'desc'
   page?: number

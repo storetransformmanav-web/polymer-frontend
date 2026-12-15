@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   DetailsHeader,
@@ -14,6 +14,7 @@ import {
   CreditCardIcon,
   FileTextIcon,
   LayersIcon,
+  PencilIcon,
   PoundIcon,
   TagIcon,
   UserCogIcon,
@@ -28,6 +29,10 @@ import { PAYROLL_PERIODS, type PayrollPeriodKind } from '../../../lib/api/payrol
 import { formatCurrency } from '../../../lib/format.ts'
 import { PayrollDaysTable } from '../components/PayrollDaysTable.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
+import { SalaryDialog } from '../components/PayslipDialogs.tsx'
+import { PayslipPanel } from '../components/PayslipPanel.tsx'
+import { PayslipYearPanel } from '../components/PayslipYearPanel.tsx'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { useEmployeePayroll } from '../hooks/useEmployeePayroll.ts'
 import {
   stampText,
@@ -116,6 +121,15 @@ export function PayrollEmployeePage({
   const settings = data?.settings
   const currency = settings?.currency || 'GBP'
   const csv = useCsvExport()
+  const [view, setView] = useState<'daily' | 'payslip' | 'year'>('daily')
+  const [notice, setNotice] = useState<string | null>(null)
+  const [salaryOpen, setSalaryOpen] = useState(false)
+  // A payslip is for a calendar month; the answer's own first day names it (YYYY-MM).
+  const payslipMonth =
+    kind === 'month' && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
+      ? (period?.date_from ?? '').slice(0, 7)
+      : ''
+  const payslipRef = row?.employee.employee_code || row?.employee.user_id || ''
   const fullName = row?.employee.full_name
 
   useEffect(() => {
@@ -303,7 +317,23 @@ export function PayrollEmployeePage({
           </section>
 
           <section aria-label="Salary information" className={`${CARD} gap-2 p-4`}>
-            <CardTitle icon={CreditCardIcon} title="Salary Information" />
+            <div className="flex items-start justify-between gap-2">
+              <CardTitle icon={CreditCardIcon} title="Salary Information" />
+              {row && payslipRef && (
+                <button
+                  type="button"
+                  aria-label="Change salary"
+                  title="Change salary"
+                  onClick={() => {
+                    setNotice(null)
+                    setSalaryOpen(true)
+                  }}
+                  className="text-text-muted hover:text-accent cursor-pointer border-none bg-transparent p-1"
+                >
+                  <PencilIcon width={16} height={16} />
+                </button>
+              )}
+            </div>
             <div>
               {row?.pay && (
                 <InfoRow
@@ -356,20 +386,48 @@ export function PayrollEmployeePage({
             className={`${CARD} min-h-[26rem] lg:min-h-0 lg:flex-1`}
           >
             <div className="border-border flex shrink-0 items-center gap-1 border-b px-4 py-2">
-              <h2 className="m-0 text-[0.92rem] font-bold">Daily Details</h2>
+              <div role="tablist" aria-label="Payroll views" className="flex gap-1">
+                {(
+                  [
+                    ['daily', 'Daily Details'],
+                    ['payslip', 'Payslip'],
+                    ['year', 'Year'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === key}
+                    disabled={key !== 'daily' && !payslipRef}
+                    onClick={() => setView(key)}
+                    className={`cursor-pointer rounded-lg border-none px-3 py-1.5 text-[0.88rem] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+                      view === key
+                        ? 'bg-accent-tint text-accent'
+                        : 'text-text-muted hover:text-text bg-transparent'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                <div className="max-w-[14rem] min-w-0">
-                  <ExportStatus
-                    state={csv.state}
-                    onCancel={csv.cancel}
-                    onDismiss={csv.dismiss}
-                  />
-                </div>
-                <ExportButton
-                  opensDialog={false}
-                  disabled={!row || csv.state.status === 'running'}
-                  onClick={exportEmployee}
-                />
+                {view === 'daily' && (
+                  <>
+                    <div className="max-w-[14rem] min-w-0">
+                      <ExportStatus
+                        state={csv.state}
+                        onCancel={csv.cancel}
+                        onDismiss={csv.dismiss}
+                      />
+                    </div>
+                    <ExportButton
+                      opensDialog={false}
+                      disabled={!row || csv.state.status === 'running'}
+                      onClick={exportEmployee}
+                    />
+                  </>
+                )}
                 <PayrollPeriodPicker
                   kind={kind}
                   label={period?.label ?? ''}
@@ -379,7 +437,30 @@ export function PayrollEmployeePage({
                 />
               </div>
             </div>
-            {payroll.isPending ? (
+            {notice && (
+              <div className="px-4 pt-3">
+                <FormMessage tone="success">{notice}</FormMessage>
+              </div>
+            )}
+            {view === 'payslip' && row ? (
+              <PayslipPanel
+                row={row}
+                month={payslipMonth}
+                monthLabel={period?.label ?? ''}
+                currency={currency}
+                onNotice={setNotice}
+              />
+            ) : view === 'year' && payslipRef ? (
+              <PayslipYearPanel
+                employeeRef={payslipRef}
+                initialYear={Number(payslipMonth.slice(0, 4)) || 0}
+                currency={currency}
+                onOpenMonth={(month) => {
+                  goTo({ period: 'month', anchor: month })
+                  setView('payslip')
+                }}
+              />
+            ) : payroll.isPending ? (
               <div className="flex flex-col gap-2 p-4" aria-busy="true">
                 {Array.from({ length: 7 }, (_, i) => (
                   <div key={i} className="bg-border h-6 animate-pulse rounded" />
@@ -396,6 +477,18 @@ export function PayrollEmployeePage({
           </section>
         </div>
       </div>
+      {salaryOpen && row && payslipRef && (
+        <SalaryDialog
+          employeeRef={payslipRef}
+          who={row.employee.full_name}
+          currentType={row.salary_type ?? ''}
+          onClose={() => setSalaryOpen(false)}
+          onDone={(message) => {
+            setSalaryOpen(false)
+            setNotice(message)
+          }}
+        />
+      )}
     </article>
   )
 }

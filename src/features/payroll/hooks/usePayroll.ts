@@ -8,6 +8,12 @@ import { useState } from 'react'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import type {
+  EmployeeSalaryBody,
+  PayslipPayBody,
+  PayslipReopenBody,
+  PayslipSaveBody,
+} from '../../../lib/api/payslips.ts'
+import type {
   PayrollParams,
   PayrollPeriodKind,
   PayrollSort,
@@ -20,6 +26,8 @@ export interface PayrollFilters {
   search: string
   role: string
   salaryType: string
+  /** `paid` or `pending`; '' = every employee. */
+  payment: string
   sort: PayrollSort
   order: 'asc' | 'desc'
   page: number
@@ -32,6 +40,7 @@ export const DEFAULT_PAYROLL_FILTERS: PayrollFilters = {
   search: '',
   role: '',
   salaryType: '',
+  payment: '',
   sort: 'name',
   order: 'asc',
   page: 1,
@@ -53,6 +62,7 @@ export function toPayrollFilterParams(filters: PayrollFilters): PayrollParams {
   if (search) params.search = search
   if (filters.role) params.role = filters.role
   if (filters.salaryType) params.salary_type = filters.salaryType
+  if (filters.payment) params.payment = filters.payment
   return params
 }
 
@@ -69,6 +79,7 @@ export function hasActivePayrollFilters(filters: PayrollFilters): boolean {
     filters.search.trim() !== '' ||
     filters.role !== '' ||
     filters.salaryType !== '' ||
+    filters.payment !== '' ||
     filters.sort !== DEFAULT_PAYROLL_FILTERS.sort ||
     filters.order !== DEFAULT_PAYROLL_FILTERS.order
   )
@@ -130,4 +141,83 @@ export function useSavePayrollSettings() {
     error: mutation.isError ? toUserMessage(mutation.error) : null,
     reset: mutation.reset,
   }
+}
+
+/** One employee's payslip for a month (`GET /hr/payroll/payslips/{ref}`), asked for only when `enabled`. */
+export function usePayslip(ref: string, month: string, enabled = true) {
+  const on = enabled && ref !== '' && /^\d{4}-\d{2}$/.test(month)
+  const query = useQuery({
+    queryKey: ['payroll', 'payslip', ref, month],
+    queryFn: () => api.hr.payslip(ref, month),
+    enabled: on,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  })
+  return {
+    payslip: query.data?.payslip ?? null,
+    message: query.data?.message ?? '',
+    isPending: on && query.isPending,
+    isFetching: query.isFetching,
+    error: query.isError && !query.data ? toUserMessage(query.error) : null,
+    retry: () => void query.refetch(),
+  }
+}
+
+/** One employee's months for a year (`GET /hr/payroll/employees/{ref}/payslips`). */
+export function usePayslipYear(ref: string, year: number, enabled = true) {
+  const query = useQuery({
+    queryKey: ['payroll', 'payslip-year', ref, year],
+    queryFn: () => api.hr.employeePayslips(ref, year),
+    enabled: enabled && ref !== '',
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  })
+  return {
+    items: query.data?.items ?? [],
+    isPending: query.isPending,
+    error: query.isError && !query.data ? toUserMessage(query.error) : null,
+    retry: () => void query.refetch(),
+  }
+}
+
+/** Runs a payroll write (never retried) and re-reads everything under `['payroll']` after it. */
+function usePayrollWrite<Input, Answer extends { message: string }>(
+  write: (input: Input) => Promise<Answer>,
+) {
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: write,
+    retry: false,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['payroll'] }),
+  })
+  return {
+    save: mutation.mutateAsync,
+    isSaving: mutation.isPending,
+    error: mutation.isError ? toUserMessage(mutation.error) : null,
+    reset: mutation.reset,
+  }
+}
+
+/** Saves one employee's payslip amounts (`PUT /hr/payroll/payslips/{ref}`). */
+export function useSavePayslip() {
+  return usePayrollWrite((input: { ref: string; month: string; body: PayslipSaveBody }) =>
+    api.hr.savePayslip(input.ref, input.month, input.body),
+  )
+}
+
+/** Marks a month as paid for one or many employees (`POST …/payslips/pay`). */
+export function usePayPayslips() {
+  return usePayrollWrite((body: PayslipPayBody) => api.hr.payPayslips(body))
+}
+
+/** Reopens a paid month (`POST …/payslips/reopen`). */
+export function useReopenPayslip() {
+  return usePayrollWrite((body: PayslipReopenBody) => api.hr.reopenPayslip(body))
+}
+
+/** Saves the salary and pay type (`PUT /hr/employees/{ref}`). */
+export function useSaveEmployeeSalary() {
+  return usePayrollWrite((input: { ref: string; body: EmployeeSalaryBody }) =>
+    api.hr.saveEmployeeSalary(input.ref, input.body),
+  )
 }

@@ -13,10 +13,12 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
-import { PAYROLL_MAX_PAGE_SIZE } from '../../../lib/api/payroll.ts'
+import { PAYROLL_MAX_PAGE_SIZE, type PayrollRow } from '../../../lib/api/payroll.ts'
 import { PayrollExport } from '../components/PayrollExport.tsx'
 import { StaffImport } from '../components/StaffImport.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
+import { PayslipDialog } from '../components/PayslipDialog.tsx'
+import { PayDialog } from '../components/PayslipDialogs.tsx'
 import { PayrollSettingsDialog } from '../components/PayrollSettingsDialog.tsx'
 import { PayrollTable } from '../components/PayrollTable.tsx'
 import { PayrollToolbar } from '../components/PayrollToolbar.tsx'
@@ -51,6 +53,11 @@ export function PayrollPage() {
   const { filters, data } = payroll
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // The row whose payslip is being edited (months only: a payslip belongs to one month).
+  const [payslipRow, setPayslipRow] = useState<PayrollRow | null>(null)
+  // Employee codes ticked for Mark as paid, and the question that asks first.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const [paying, setPaying] = useState(false)
   const navigate = useNavigate()
   const { '*': splat } = useParams()
   const { search } = useLocation()
@@ -90,6 +97,26 @@ export function PayrollPage() {
   const totals = data?.totals
   const settings = data?.settings
   const period = data?.period
+  // A payslip is for one calendar month: the answer's own first day names it (YYYY-MM).
+  const payslipMonth =
+    filters.period === 'month' && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
+      ? (period?.date_from ?? '').slice(0, 7)
+      : ''
+  const toggleTick = (code: string) =>
+    setTicked((current) => {
+      const next = new Set(current)
+      if (!next.delete(code)) next.add(code)
+      return next
+    })
+  const toggleTicks = (codes: string[], on: boolean) =>
+    setTicked((current) => {
+      const next = new Set(current)
+      for (const code of codes) {
+        if (on) next.add(code)
+        else next.delete(code)
+      }
+      return next
+    })
   const dash = '—'
   const cards: Kpi[] = [
     {
@@ -193,19 +220,34 @@ export function PayrollPage() {
             />
           }
           afterFilters={
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              disabled={!settings}
-              onClick={() => {
-                setNotice(null)
-                setSettingsOpen(true)
-              }}
-              className={`${SMALL_BUTTON} border-accent text-accent`}
-            >
-              <FileTextIcon width={16} height={16} />
-              Payroll Rules &amp; Settings
-            </button>
+            <>
+              {payslipMonth && ticked.size > 0 && (
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setNotice(null)
+                    setPaying(true)
+                  }}
+                  className={`${SMALL_BUTTON} bg-accent text-accent-contrast border-transparent`}
+                >
+                  Mark as paid ({ticked.size})
+                </button>
+              )}
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                disabled={!settings}
+                onClick={() => {
+                  setNotice(null)
+                  setSettingsOpen(true)
+                }}
+                className={`${SMALL_BUTTON} border-accent text-accent`}
+              >
+                <FileTextIcon width={16} height={16} />
+                Payroll Rules &amp; Settings
+              </button>
+            </>
           }
           filters={filters}
           // Another week or month counts too: Clear All returns to this month.
@@ -239,6 +281,17 @@ export function PayrollPage() {
               sort={filters.sort}
               order={filters.order}
               onSort={(sort, order) => payroll.change({ sort, order })}
+              selected={payslipMonth ? ticked : undefined}
+              onToggle={payslipMonth ? toggleTick : undefined}
+              onToggleAll={payslipMonth ? toggleTicks : undefined}
+              onEditPayslip={
+                payslipMonth
+                  ? (row) => {
+                      setNotice(null)
+                      setPayslipRow(row)
+                    }
+                  : undefined
+              }
               onRetry={payroll.retry}
               onClearFilters={payroll.reset}
             />
@@ -256,6 +309,35 @@ export function PayrollPage() {
           )}
         </section>
       </div>
+
+      {paying && payslipMonth && (
+        <PayDialog
+          month={payslipMonth}
+          monthLabel={period?.label ?? ''}
+          employees={[...ticked]}
+          who={ticked.size === 1 ? 'the selected employee' : `${ticked.size} employees`}
+          onClose={() => setPaying(false)}
+          onDone={(message) => {
+            setPaying(false)
+            setTicked(new Set())
+            setNotice(message)
+          }}
+        />
+      )}
+
+      {payslipRow && payslipMonth && (
+        <PayslipDialog
+          row={payslipRow}
+          month={payslipMonth}
+          monthLabel={period?.label ?? ''}
+          currency={settings?.currency || 'GBP'}
+          onClose={() => setPayslipRow(null)}
+          onDone={(message) => {
+            setPayslipRow(null)
+            setNotice(message)
+          }}
+        />
+      )}
 
       {settingsOpen && settings && (
         <PayrollSettingsDialog

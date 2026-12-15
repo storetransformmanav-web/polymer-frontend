@@ -47,6 +47,18 @@ import {
   type PayrollSettingsAnswer,
 } from './payroll.ts'
 import {
+  payslipMessageSchema,
+  payslipResponseSchema,
+  payslipYearResponseSchema,
+  type EmployeeSalaryBody,
+  type PayslipAnswer,
+  type PayslipMessage,
+  type PayslipPayBody,
+  type PayslipReopenBody,
+  type PayslipSaveBody,
+  type PayslipYear,
+} from './payslips.ts'
+import {
   readCalculation,
   readOrderReturns,
   readReturn,
@@ -226,6 +238,19 @@ export const ENDPOINTS = {
     /** `GET` one employee's payroll as a CSV file (same period words, no paging). */
     payrollEmployeeExport: (ref: string) =>
       `/hr/payroll/employees/${encodeURIComponent(ref)}/export`,
+    /** `GET` / `PUT` one employee's payslip for a month (`ref` = employee ID). */
+    payslip: (ref: string) => `/hr/payroll/payslips/${encodeURIComponent(ref)}`,
+    /** `GET` the payslip as a PDF file (a draft until the month is paid). */
+    payslipPdf: (ref: string) => `/hr/payroll/payslips/${encodeURIComponent(ref)}/pdf`,
+    /** `POST` marks a month as paid, for one or many employees. */
+    payslipsPay: '/hr/payroll/payslips/pay',
+    /** `POST` reopens a paid month (a reason is needed). */
+    payslipsReopen: '/hr/payroll/payslips/reopen',
+    /** `GET` one employee's months for a year. */
+    employeePayslips: (ref: string) =>
+      `/hr/payroll/employees/${encodeURIComponent(ref)}/payslips`,
+    /** `PUT` the employee record (salary and pay type are sent from Payroll). */
+    employee: (ref: string) => `/hr/employees/${encodeURIComponent(ref)}`,
     /** `GET` / `PUT` the payroll settings (the overtime rate). */
     payrollSettings: '/hr/payroll/settings',
     /** `GET` everyone's manual-hours requests (HR) / `POST` a new request. */
@@ -6135,6 +6160,70 @@ export const api = {
     /** The payroll as the text of a CSV file (`GET /hr/payroll/export`, same filters, no paging). */
     async exportPayroll(params: PayrollParams, signal?: AbortSignal): Promise<string> {
       return readCsvFile(ENDPOINTS.hr.payrollExport, params, signal)
+    },
+
+    /** Saves HR's amounts for one month (`PUT /hr/payroll/payslips/{ref}?month=`). Never retried. */
+    async savePayslip(
+      ref: string,
+      month: string,
+      body: PayslipSaveBody,
+    ): Promise<PayslipAnswer> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.hr.payslip(ref), body, {
+        params: { month },
+      })
+      return payslipResponseSchema.parse(data)
+    },
+
+    /** One month's payslip (`GET /hr/payroll/payslips/{ref}?month=`). */
+    async payslip(ref: string, month: string): Promise<PayslipAnswer> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.hr.payslip(ref), {
+        params: { month },
+      })
+      return payslipResponseSchema.parse(data)
+    },
+
+    /** The payslip as a PDF file (`GET …/pdf?month=`). */
+    async payslipPdf(
+      ref: string,
+      month: string,
+    ): Promise<{ blob: Blob; filename: string }> {
+      const file = await apiClient.getFile(ENDPOINTS.hr.payslipPdf(ref), {
+        params: { month },
+        headers: { Accept: 'application/pdf, application/json;q=0.5' },
+      })
+      if (file.blob.size === 0 || file.blob.type.includes('json')) {
+        throw new ApiError('The server did not send a file. Nothing was downloaded.', {})
+      }
+      return { blob: file.blob, filename: dispositionFilename(file.disposition) }
+    },
+
+    /** Marks a month as paid for one or many employees (`POST …/payslips/pay`). Never retried. */
+    async payPayslips(body: PayslipPayBody): Promise<PayslipMessage> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.hr.payslipsPay, body)
+      return payslipMessageSchema.parse(data)
+    },
+
+    /** Reopens a paid month (`POST …/payslips/reopen`). Never retried. */
+    async reopenPayslip(body: PayslipReopenBody): Promise<PayslipMessage> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.hr.payslipsReopen, body)
+      return payslipMessageSchema.parse(data)
+    },
+
+    /** One employee's months for a year (`GET …/employees/{ref}/payslips?year=`). */
+    async employeePayslips(ref: string, year: number): Promise<PayslipYear> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.hr.employeePayslips(ref), {
+        params: { year },
+      })
+      return payslipYearResponseSchema.parse(data)
+    },
+
+    /** Saves the salary and pay type (`PUT /hr/employees/{ref}`). Never retried. */
+    async saveEmployeeSalary(
+      ref: string,
+      body: EmployeeSalaryBody,
+    ): Promise<PayslipMessage> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.hr.employee(ref), body)
+      return payslipMessageSchema.parse(data)
     },
 
     /** The payroll settings (`GET /hr/payroll/settings`). */

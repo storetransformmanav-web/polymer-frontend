@@ -1,0 +1,400 @@
+import { useState } from 'react'
+import { Dialog } from '../../../components/ui/Dialog.tsx'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
+import { FileTextIcon, PlusIcon, TrashIcon } from '../../../components/ui/icons.tsx'
+import { currencySymbol } from '../../../lib/format.ts'
+import type { PayrollRow } from '../../../lib/api/payroll.ts'
+import type { Payslip } from '../../../lib/api/payslips.ts'
+import { usePayslip, useSavePayslip } from '../hooks/usePayroll.ts'
+import {
+  PAYSLIP_AMOUNTS,
+  PAYSLIP_LABEL_MAX,
+  PAYSLIP_LINES_MAX,
+  PAYSLIP_NOTE_MAX,
+  buildPayslipBody,
+  hasPayslipErrors,
+  startPayslipDraft,
+  validatePayslipDraft,
+  type PayslipDraft,
+  type PayslipLineDraft,
+} from '../utils/payslipDraft.ts'
+
+interface PayslipDialogProps {
+  row: PayrollRow
+  /** `YYYY-MM` — the payroll month the amounts belong to. */
+  month: string
+  monthLabel: string
+  currency: string
+  onClose: () => void
+  onDone: (message: string) => void
+}
+
+const BUTTON =
+  'cursor-pointer rounded-lg border px-4 py-2 text-[0.85rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
+const INPUT =
+  'border-border bg-bg text-text focus:border-accent h-9 w-full rounded-lg border px-3 text-[0.85rem] outline-none'
+const LABEL =
+  'text-text-muted mb-1 block text-[0.72rem] font-bold tracking-wide uppercase'
+
+function LinesEditor({
+  title,
+  lines,
+  symbol,
+  onChange,
+}: {
+  title: string
+  lines: PayslipLineDraft[]
+  symbol: string
+  onChange: (lines: PayslipLineDraft[]) => void
+}) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="m-0 text-[0.9rem] font-bold">{title}</h3>
+        <button
+          type="button"
+          disabled={lines.length >= PAYSLIP_LINES_MAX}
+          onClick={() => onChange([...lines, { label: '', amount: '' }])}
+          className="text-accent inline-flex cursor-pointer items-center gap-1 border-none bg-transparent p-0 text-[0.8rem] font-semibold disabled:opacity-50"
+        >
+          <PlusIcon width={14} height={14} />
+          Add
+        </button>
+      </div>
+      {lines.map((line, index) => (
+        <div key={index} className="flex items-center gap-2">
+          <input
+            aria-label={`${title}: name ${index + 1}`}
+            placeholder="Name, e.g. Bonus"
+            maxLength={PAYSLIP_LABEL_MAX}
+            value={line.label}
+            onChange={(event) =>
+              onChange(
+                lines.map((entry, at) =>
+                  at === index ? { ...entry, label: event.target.value } : entry,
+                ),
+              )
+            }
+            className={INPUT}
+          />
+          <div className="relative w-36 shrink-0">
+            <span className="text-text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[0.85rem]">
+              {symbol}
+            </span>
+            <input
+              aria-label={`${title}: amount ${index + 1}`}
+              inputMode="decimal"
+              maxLength={12}
+              value={line.amount}
+              onChange={(event) =>
+                onChange(
+                  lines.map((entry, at) =>
+                    at === index ? { ...entry, amount: event.target.value } : entry,
+                  ),
+                )
+              }
+              className={`${INPUT} pl-7`}
+            />
+          </div>
+          <button
+            type="button"
+            aria-label={`Remove ${title.toLowerCase()} line ${index + 1}`}
+            onClick={() => onChange(lines.filter((_, at) => at !== index))}
+            className="text-text-muted hover:text-danger cursor-pointer border-none bg-transparent p-1"
+          >
+            <TrashIcon width={16} height={16} />
+          </button>
+        </div>
+      ))}
+      {lines.length === 0 && (
+        <p className="text-text-muted m-0 text-[0.78rem]">None added here.</p>
+      )}
+    </section>
+  )
+}
+
+/**
+ * Save Payslip: HR's amounts for one month. Save checks the numbers, then asks once; only
+ * "Yes, update" sends `PUT /hr/payroll/payslips/{ref}?month=` with just what changed. A refusal
+ * (a paid month has to be reopened first…) shows the backend's own message and the question
+ * stays open. The new net pay is the backend's.
+ */
+export function PayslipDialog(props: PayslipDialogProps) {
+  const { row, month, onClose } = props
+  const ref = row.employee.employee_code || row.employee.user_id
+  const loaded = usePayslip(ref, month)
+  // The saved amounts come first, so the form opens with what HR already entered. If they can't
+  // be read the form still opens, from what the list row shows.
+  if (loaded.isPending) {
+    return (
+      <Dialog
+        title={`Payslip for ${row.employee.full_name}`}
+        role="dialog"
+        wide
+        onClose={onClose}
+        footer={
+          <button
+            type="button"
+            data-autofocus
+            onClick={onClose}
+            className={`${BUTTON} border-border bg-bg text-text hover:border-accent`}
+          >
+            Close
+          </button>
+        }
+      >
+        <div aria-busy="true" className="flex flex-col gap-2">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="bg-border h-8 animate-pulse rounded" />
+          ))}
+        </div>
+      </Dialog>
+    )
+  }
+  return <PayslipForm {...props} payslip={loaded.payslip} />
+}
+
+function PayslipForm({
+  row,
+  month,
+  monthLabel,
+  currency,
+  payslip,
+  onClose,
+  onDone,
+}: PayslipDialogProps & { payslip: Payslip | null }) {
+  const { save, isSaving, error, reset } = useSavePayslip()
+  const [start] = useState(() => startPayslipDraft(row, payslip))
+  const [draft, setDraft] = useState<PayslipDraft>(start)
+  const [asking, setAsking] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
+
+  const symbol = currencySymbol(currency || 'GBP')
+  const errors = validatePayslipDraft(draft)
+  const body = buildPayslipBody(start, draft)
+  const changed = Object.keys(body).length > 0
+  const ref = row.employee.employee_code || row.employee.user_id
+  // A paid month has to be reopened first; only an explicit `false` hides the way in.
+  const locked = payslip?.can_edit === false
+
+  function check() {
+    setShowErrors(true)
+    if (hasPayslipErrors(errors) || !changed) return
+    reset()
+    setAsking(true)
+  }
+
+  async function confirm() {
+    try {
+      const answer = await save({ ref, month, body })
+      const net = answer.payslip?.pay?.net_pay_text
+      onDone(
+        answer.message
+          ? net
+            ? `${answer.message} · Net pay ${net}`
+            : answer.message
+          : 'Payslip saved.',
+      )
+    } catch {
+      // The backend's message shows below; the question stays open.
+    }
+  }
+
+  const summary = (
+    <ul className="border-border bg-surface m-0 flex list-none flex-col gap-1.5 border p-3 text-[0.85rem]">
+      {[...PAYSLIP_AMOUNTS, ['absence_deduction', 'Absence deduction'] as const]
+        .filter(([key]) => key in body)
+        .map(([key, label]) => (
+          <li key={key} className="flex justify-between gap-4">
+            <span>{label}</span>
+            <strong>
+              {draft.amounts[key].trim() === ''
+                ? key === 'absence_deduction'
+                  ? 'Automatic'
+                  : 'Empty'
+                : `${symbol}${draft.amounts[key].trim()}`}
+            </strong>
+          </li>
+        ))}
+      {'note' in body && (
+        <li className="flex justify-between gap-4">
+          <span>Note</span>
+          <strong>{body.note ? 'Changed' : 'Removed'}</strong>
+        </li>
+      )}
+      {body.other_payments && (
+        <li className="flex justify-between gap-4">
+          <span>Other payments</span>
+          <strong>{body.other_payments.length} (replaces the saved list)</strong>
+        </li>
+      )}
+      {body.other_deductions && (
+        <li className="flex justify-between gap-4">
+          <span>Other deductions</span>
+          <strong>{body.other_deductions.length} (replaces the saved list)</strong>
+        </li>
+      )}
+    </ul>
+  )
+
+  return (
+    <Dialog
+      title={`Payslip for ${row.employee.full_name}`}
+      role="dialog"
+      wide
+      banded
+      icon={
+        <span className="bg-accent-tint text-accent inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
+          <FileTextIcon width={18} height={18} />
+        </span>
+      }
+      subtitle={
+        asking
+          ? 'Are you sure you want to update this?'
+          : `${row.employee.full_name} · ${monthLabel || month}`
+      }
+      onClose={onClose}
+      closeDisabled={isSaving}
+      footer={
+        asking ? (
+          <>
+            <button
+              type="button"
+              data-autofocus
+              disabled={isSaving}
+              onClick={() => setAsking(false)}
+              className={`${BUTTON} border-border bg-bg text-text hover:border-accent`}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => void confirm()}
+              className={`${BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
+            >
+              {isSaving ? 'Updating…' : 'Yes, update'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={onClose}
+              className={`${BUTTON} border-border bg-bg text-text hover:border-accent`}
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              disabled={!changed || locked}
+              onClick={check}
+              className={`${BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
+            >
+              Save payslip
+            </button>
+          </>
+        )
+      }
+    >
+      {asking ? (
+        <div className="flex flex-col gap-3">
+          <p className="m-0 text-[0.85rem]">
+            These changes are saved for {monthLabel || month}. The backend works out the
+            new net pay.
+          </p>
+          {summary}
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-5">
+          {locked && (
+            <FormMessage tone="info">
+              {`${payslip?.status_label || 'This month is paid'}. Reopen the month to change its amounts.`}
+            </FormMessage>
+          )}
+          {payslip?.problem && <FormMessage tone="info">{payslip.problem}</FormMessage>}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {[
+              ...PAYSLIP_AMOUNTS,
+              ['absence_deduction', 'Absence deduction'] as const,
+            ].map(([key, label]) => (
+              <div key={key}>
+                <label className={LABEL} htmlFor={`payslip-${key}`}>
+                  {label}
+                </label>
+                <div className="relative">
+                  <span className="text-text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[0.85rem]">
+                    {symbol}
+                  </span>
+                  <input
+                    id={`payslip-${key}`}
+                    inputMode="decimal"
+                    maxLength={12}
+                    // An empty box is a saved null; for absence that means "worked out automatically".
+                    placeholder={
+                      key === 'absence_deduction' ? 'null (automatic)' : 'null'
+                    }
+                    value={draft.amounts[key]}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        amounts: { ...draft.amounts, [key]: event.target.value },
+                      })
+                    }
+                    aria-invalid={showErrors && !!errors.amounts[key]}
+                    className={`${INPUT} pl-7`}
+                  />
+                </div>
+                {showErrors && errors.amounts[key] && (
+                  <p className="text-danger m-0 mt-1 text-[0.75rem]">
+                    {errors.amounts[key]}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+          <LinesEditor
+            title="Other payments"
+            lines={draft.otherPayments}
+            symbol={symbol}
+            onChange={(lines) =>
+              setDraft({ ...draft, otherPayments: lines, paymentsTouched: true })
+            }
+          />
+          <LinesEditor
+            title="Other deductions"
+            lines={draft.otherDeductions}
+            symbol={symbol}
+            onChange={(lines) =>
+              setDraft({ ...draft, otherDeductions: lines, deductionsTouched: true })
+            }
+          />
+          <p className="text-text-muted m-0 text-[0.76rem]">
+            An extra payment or deduction list replaces the one already saved for this
+            month, so list every line you want to keep.
+          </p>
+          <div>
+            <label className={LABEL} htmlFor="payslip-note">
+              Note on the payslip
+            </label>
+            <textarea
+              id="payslip-note"
+              rows={2}
+              maxLength={PAYSLIP_NOTE_MAX}
+              value={draft.note}
+              onChange={(event) => setDraft({ ...draft, note: event.target.value })}
+              className="border-border bg-bg text-text focus:border-accent w-full rounded-lg border px-3 py-2 text-[0.85rem] outline-none"
+            />
+            {showErrors && errors.note && (
+              <p className="text-danger m-0 mt-1 text-[0.75rem]">{errors.note}</p>
+            )}
+          </div>
+          {showErrors && errors.lines && (
+            <FormMessage tone="error">{errors.lines}</FormMessage>
+          )}
+        </div>
+      )}
+    </Dialog>
+  )
+}
