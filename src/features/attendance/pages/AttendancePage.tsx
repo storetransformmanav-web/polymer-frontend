@@ -4,10 +4,11 @@ import { useAppSelector } from '../../../app/store/hooks.ts'
 import { DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
-import { CalendarIcon } from '../../../components/ui/icons.tsx'
+import { CalendarIcon, ClockIcon } from '../../../components/ui/icons.tsx'
 import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import type { AttendanceEmployee, MonthRow } from '../../../lib/api/endpoints.ts'
+import { TimeRequestsPage } from '../../timeRequests/index.ts'
 import { AttendanceDetailsView } from '../components/AttendanceDetailsView.tsx'
 import { MonthlyGrid } from '../components/MonthlyGrid.tsx'
 import { MonthlyKpis } from '../components/MonthlyKpis.tsx'
@@ -31,6 +32,11 @@ const SCROLL_VIEW = 'relative flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-a
 const TEAM_ROLES = new Set(['admin', 'hr'])
 const isTeamRole = (role?: string | null) =>
   TEAM_ROLES.has(role?.trim().toLowerCase() ?? '')
+
+const REQUESTS_SEGMENT = 'requests'
+const REQUESTS_PATH = `${LIST_PATH}/${REQUESTS_SEGMENT}`
+/** The id of the requests tab in the strip (never an employee's id). */
+const REQUESTS_TAB = '__manual-requests'
 
 const employeePath = (id: string) => `${LIST_PATH}/${encodeURIComponent(id)}`
 
@@ -66,7 +72,9 @@ export function AttendancePage() {
 
   const navigate = useNavigate()
   const { '*': splat } = useParams()
-  const activeId = splat && splat !== 'new' ? splat : null
+  // `/hrms/attendance/requests` is the manual-hours requests, drawn in place of the attendance.
+  const requestsRoute = splat === REQUESTS_SEGMENT
+  const activeId = splat && splat !== 'new' && !requestsRoute ? splat : null
   const creatingRoute = splat === 'new'
 
   const [tabs, setTabs] = useState<EmployeeTab[]>([])
@@ -86,6 +94,9 @@ export function AttendancePage() {
       )
     }
   }
+  // The Manual requests tab stays in the strip once opened, until it is closed.
+  const [requestsOpen, setRequestsOpen] = useState(requestsRoute)
+  if (requestsRoute && !requestsOpen) setRequestsOpen(true)
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? null
   const preview =
     activeTab?.employee ??
@@ -113,20 +124,88 @@ export function AttendancePage() {
   // There is no Add user form on this page any more: its old address leads back to the grid.
   if (creatingRoute) return <Navigate to={LIST_PATH} replace />
 
+  const requestsButton = (
+    <button
+      type="button"
+      onClick={() => navigate(REQUESTS_PATH)}
+      className="border-border bg-bg text-text hover:border-accent hover:text-accent hover:bg-accent-tint inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold whitespace-nowrap transition-colors"
+    >
+      <ClockIcon width={16} height={16} />
+      {teamRole ? 'Manual requests' : 'Hours requests'}
+    </button>
+  )
+
+  // The strip above the page: every opened employee and the Manual requests tab, as tabs of this
+  // same page. Without an opened tab it is hidden.
+  function closeRequests() {
+    setRequestsOpen(false)
+    if (requestsRoute) navigate(LIST_PATH)
+  }
+  const strip = (
+    <OpenTabsBar
+      tabs={[
+        ...tabs.map((tab) => {
+          const known =
+            tab.employee ??
+            rows.find((row) => employeeKey(row.employee) === tab.id)?.employee
+          const label = known ? employeeName(known) : 'Employee'
+          return { id: tab.id, label, title: known?.employee_code ?? label }
+        }),
+        ...(requestsOpen
+          ? [
+              {
+                id: REQUESTS_TAB,
+                label: teamRole ? 'Manual requests' : 'Hours requests',
+                title: 'Hours requested by hand, to approve or reject',
+                kind: 'Requests',
+              },
+            ]
+          : []),
+      ]}
+      activeId={requestsRoute ? REQUESTS_TAB : activeId}
+      navLabel="Open employees"
+      listLabel={teamRole ? 'All Attendance' : 'My Attendance'}
+      kind="Employee"
+      historyLabel="Opened employees"
+      icon={CalendarIcon}
+      onShowList={() => navigate(LIST_PATH)}
+      onSelect={(id) => navigate(id === REQUESTS_TAB ? REQUESTS_PATH : employeePath(id))}
+      onClose={(id) => (id === REQUESTS_TAB ? closeRequests() : closeTab(id))}
+      onClear={() => {
+        setTabs([])
+        setRequestsOpen(false)
+        if (activeId || requestsRoute) navigate(LIST_PATH)
+      }}
+    />
+  )
+
+  // Manual hours requests, in this same page and as a tab: everyone's for HR / administrators
+  // (Approve and Reject on each waiting one), their own for anyone else.
+  const requestsView = (
+    <div className={SCROLL_VIEW}>
+      <TimeRequestsPage />
+    </div>
+  )
+
   // Not a team role: only the signed-in user's own attendance is asked for (no monthly call).
   if (!teamRole) {
     // Another employee's address leads back to their own page.
     if (activeId) return <Navigate to={LIST_PATH} replace />
     const ownId = userId ?? ''
     return (
-      <div className={SCROLL_VIEW}>
-        <AttendanceDetailsView
-          key={ownId}
-          employeeId={ownId}
-          month={defaultMonthlyFilters().month}
-          preview={null}
-          refreshInBar
-        />
+      <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
+        {strip}
+        {requestsRoute && requestsView}
+        <div className={requestsRoute ? 'hidden' : SCROLL_VIEW}>
+          <AttendanceDetailsView
+            key={ownId}
+            employeeId={ownId}
+            month={defaultMonthlyFilters().month}
+            preview={null}
+            refreshInBar={!requestsRoute}
+            extraActions={requestsButton}
+          />
+        </div>
       </div>
     )
   }
@@ -146,14 +225,19 @@ export function AttendancePage() {
     const own = rows[0]?.employee ?? null
     const ownId = employeeKey(own) || userId || ''
     return (
-      <div className={SCROLL_VIEW}>
-        <AttendanceDetailsView
-          key={ownId}
-          employeeId={ownId}
-          month={filters.month}
-          preview={own}
-          refreshInBar
-        />
+      <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
+        {strip}
+        {requestsRoute && requestsView}
+        <div className={requestsRoute ? 'hidden' : SCROLL_VIEW}>
+          <AttendanceDetailsView
+            key={ownId}
+            employeeId={ownId}
+            month={filters.month}
+            preview={own}
+            refreshInBar={!requestsRoute}
+            extraActions={requestsButton}
+          />
+        </div>
       </div>
     )
   }
@@ -161,40 +245,19 @@ export function AttendancePage() {
   return (
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
       <HeaderRefresh
-        visible={!activeId}
+        visible={!activeId && !requestsRoute}
         refreshing={attendance.isFetching}
         onRefresh={attendance.retry}
       />
 
       {/* The figures belong to the grid: an employee's page has its own. */}
-      <div className={activeId ? 'hidden' : undefined}>
+      <div className={activeId || requestsRoute ? 'hidden' : undefined}>
         <MonthlyKpis totals={data?.totals ?? null} />
       </div>
 
-      <OpenTabsBar
-        tabs={[
-          ...tabs.map((tab) => {
-            const known =
-              tab.employee ??
-              rows.find((row) => employeeKey(row.employee) === tab.id)?.employee
-            const label = known ? employeeName(known) : 'Employee'
-            return { id: tab.id, label, title: known?.employee_code ?? label }
-          }),
-        ]}
-        activeId={activeId}
-        navLabel="Open employees"
-        listLabel="All Attendance"
-        kind="Employee"
-        historyLabel="Opened employees"
-        icon={CalendarIcon}
-        onShowList={() => navigate(LIST_PATH)}
-        onSelect={(id) => navigate(employeePath(id))}
-        onClose={closeTab}
-        onClear={() => {
-          setTabs([])
-          if (activeId) navigate(LIST_PATH)
-        }}
-      />
+      {strip}
+
+      {requestsRoute && requestsView}
 
       {activeId && (
         <div className={SCROLL_VIEW}>
@@ -209,7 +272,13 @@ export function AttendancePage() {
       )}
 
       {/* Kept mounted but hidden while an employee is open. */}
-      <div className={activeId ? 'hidden' : 'flex flex-col gap-4 lg:min-h-0 lg:flex-1'}>
+      <div
+        className={
+          activeId || requestsRoute
+            ? 'hidden'
+            : 'flex flex-col gap-4 lg:min-h-0 lg:flex-1'
+        }
+      >
         <MonthlyToolbar
           filters={filters}
           rows={rows}
@@ -217,6 +286,7 @@ export function AttendancePage() {
           hasFilters={attendance.hasFilters}
           onChange={attendance.setFilters}
           onReset={attendance.resetFilters}
+          actions={requestsButton}
         />
 
         <section

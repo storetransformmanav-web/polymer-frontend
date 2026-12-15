@@ -14,6 +14,8 @@ interface AttendanceToolbarProps {
   rangeProblem: string | null
   onChange: (changes: Partial<AttendanceFilters>) => void
   onReset: () => void
+  /** A control at the start of the row, before Date (the Manual requests button). */
+  leading?: ReactNode
   /** Extra controls at the end of the row (the Columns menu). */
   actions?: ReactNode
 }
@@ -26,6 +28,7 @@ export function AttendanceToolbar({
   rangeProblem,
   onChange,
   onReset,
+  leading,
   actions,
 }: AttendanceToolbarProps) {
   return (
@@ -35,6 +38,7 @@ export function AttendanceToolbar({
     >
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-end">
         <div className="flex flex-wrap items-center gap-3">
+          {leading}
           <span className={`${FIELD_LABEL} whitespace-nowrap`}>
             <CalendarIcon width={16} height={16} className="text-text-muted" />
             Date

@@ -1,5 +1,6 @@
 import { useAuth } from '../../../hooks/useAuth.ts'
 import { useIsAdminOrHr } from '../../../hooks/useAccess.ts'
+import type { ReactNode } from 'react'
 import { ColumnsMenu } from '../../../components/ui/ColumnsMenu.tsx'
 import {
   DetailsHeader,
@@ -38,6 +39,8 @@ interface AttendanceDetailsViewProps {
   onBack?: () => void
   /** Puts the page's Refresh button in the top bar — for when this view is the whole page. */
   refreshInBar?: boolean
+  /** Extra buttons in the date row, before the Columns menu (the page's Manual requests button). */
+  extraActions?: ReactNode
 }
 
 /**
@@ -50,6 +53,7 @@ export function AttendanceDetailsView({
   preview,
   onBack,
   refreshInBar = false,
+  extraActions,
 }: AttendanceDetailsViewProps) {
   const attendance = useEmployeeAttendance(employeeId, month)
   const columnChoice = useAttendanceColumns()
@@ -75,43 +79,48 @@ export function AttendanceDetailsView({
       {refreshInBar && (
         <HeaderRefresh refreshing={attendance.isFetching} onRefresh={attendance.retry} />
       )}
-      <article className="border-border bg-bg shrink-0 rounded-2xl border">
-        <DetailsHeader
-          visual={<HeaderTile>{employee?.initials || initials(name) || '?'}</HeaderTile>}
-          title={name}
-          chips={
-            <>
-              {employee?.employee_code && (
-                <HeaderChip icon={TagIcon} label="Employee ID">
-                  {employee.employee_code}
+      {/* Someone's own page (no list to go back to) has no name header: the page is theirs. */}
+      {onBack && (
+        <article className="border-border bg-bg shrink-0 rounded-2xl border">
+          <DetailsHeader
+            visual={
+              <HeaderTile>{employee?.initials || initials(name) || '?'}</HeaderTile>
+            }
+            title={name}
+            chips={
+              <>
+                {employee?.employee_code && (
+                  <HeaderChip icon={TagIcon} label="Employee ID">
+                    {employee.employee_code}
+                  </HeaderChip>
+                )}
+                {role && (
+                  <HeaderChip icon={UserCogIcon} label="Role">
+                    {role}
+                  </HeaderChip>
+                )}
+                {employee?.position && (
+                  <HeaderChip icon={UsersIcon} label="Position">
+                    {employee.position}
+                  </HeaderChip>
+                )}
+                {employee?.department && (
+                  <HeaderChip icon={UsersIcon} label="Department">
+                    {employee.department}
+                  </HeaderChip>
+                )}
+                <HeaderChip icon={CalendarIcon} label="Dates shown">
+                  {filters.from || filters.to
+                    ? `${formatDay(filters.from)} – ${formatDay(filters.to)}`
+                    : 'All time'}
                 </HeaderChip>
-              )}
-              {role && (
-                <HeaderChip icon={UserCogIcon} label="Role">
-                  {role}
-                </HeaderChip>
-              )}
-              {employee?.position && (
-                <HeaderChip icon={UsersIcon} label="Position">
-                  {employee.position}
-                </HeaderChip>
-              )}
-              {employee?.department && (
-                <HeaderChip icon={UsersIcon} label="Department">
-                  {employee.department}
-                </HeaderChip>
-              )}
-              <HeaderChip icon={CalendarIcon} label="Dates shown">
-                {filters.from || filters.to
-                  ? `${formatDay(filters.from)} – ${formatDay(filters.to)}`
-                  : 'All time'}
-              </HeaderChip>
-            </>
-          }
-          onBack={onBack}
-          className="p-4"
-        />
-      </article>
+              </>
+            }
+            onBack={onBack}
+            className="p-4"
+          />
+        </article>
+      )}
 
       <div className="shrink-0">
         <AttendanceKpis
@@ -129,16 +138,19 @@ export function AttendanceDetailsView({
           rangeProblem={attendance.rangeProblem}
           onChange={attendance.setFilters}
           onReset={attendance.resetFilters}
+          leading={extraActions}
           actions={
-            <div className="hidden md:block">
-              <ColumnsMenu
-                config={columnChoice.config}
-                labelOf={(id) => ATTENDANCE_COLUMNS[id].label}
-                onToggle={columnChoice.toggle}
-                onMove={columnChoice.move}
-                onReset={columnChoice.reset}
-              />
-            </div>
+            <>
+              <div className="hidden md:block">
+                <ColumnsMenu
+                  config={columnChoice.config}
+                  labelOf={(id) => ATTENDANCE_COLUMNS[id].label}
+                  onToggle={columnChoice.toggle}
+                  onMove={columnChoice.move}
+                  onReset={columnChoice.reset}
+                />
+              </div>
+            </>
           }
         />
       </div>

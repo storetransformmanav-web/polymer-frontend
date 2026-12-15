@@ -16,7 +16,16 @@ const DAY_MS = 86_400_000
  * `api/allAttendance.ts`) and the longest single range the API reads, ending today.
  */
 export const ATTENDANCE_RANGE_PRESETS: RangePreset[] = [
-  ...RANGE_PRESETS,
+  ...RANGE_PRESETS.slice(0, 3),
+  {
+    // The page opens on this: the 1st of the current month to today.
+    label: 'This Month',
+    range: (today) => ({
+      from: toYmd(new Date(today.getFullYear(), today.getMonth(), 1)),
+      to: toYmd(today),
+    }),
+  },
+  ...RANGE_PRESETS.slice(3),
   {
     label: `Last ${MAX_RANGE_DAYS} Days`,
     range: (today) => ({
