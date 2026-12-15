@@ -15,6 +15,7 @@ import { SageOrdersPage } from '../../features/sageOrders/index.ts'
 import { SageStockPage } from '../../features/sageStock/index.ts'
 import { LoginPage } from '../../features/auth/index.ts'
 import { LeavePage } from '../../features/leave/index.ts'
+import { TimeRequestsPage } from '../../features/timeRequests/index.ts'
 import { PayrollPage } from '../../features/payroll/index.ts'
 import { LocksPage } from '../../features/locks/index.ts'
 import { OrdersPage } from '../../features/orders/index.ts'
@@ -67,6 +68,7 @@ const router = createBrowserRouter([
           { path: 'hrms/attendance/*', element: <AttendancePage /> },
           // HRMS → Leave: one page for everyone; HR and administrators also get the "All employees" tab.
           { path: 'hrms/leave', element: <LeavePage /> },
+          { path: 'hrms/time-requests', element: <TimeRequestsPage /> },
           // The old Leave Requests address now lives on the Leave page's second tab.
           { path: 'hrms/leave-requests', element: <Navigate to="/hrms/leave" replace /> },
           // HRMS → Settings (admins only, view only).

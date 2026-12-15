@@ -117,6 +117,16 @@ import {
   type StaffImportOptions,
 } from './staffImport.ts'
 import {
+  readAttendanceRequestList,
+  readAttendanceRequestPreview,
+  readAttendanceRequestWrite,
+  type AttendanceRequest,
+  type AttendanceRequestBody,
+  type AttendanceRequestList,
+  type AttendanceRequestListParams,
+  type AttendanceRequestPreview,
+} from './attendanceRequests.ts'
+import {
   readSalesOverview,
   type SalesOverview,
   type SalesExportParams,
@@ -218,6 +228,15 @@ export const ENDPOINTS = {
       `/hr/payroll/employees/${encodeURIComponent(ref)}/export`,
     /** `GET` / `PUT` the payroll settings (the overtime rate). */
     payrollSettings: '/hr/payroll/settings',
+    /** `GET` everyone's manual-hours requests (HR) / `POST` a new request. */
+    attendanceRequests: '/hr/attendance/requests',
+    /** `GET` the signed-in person's own manual-hours requests. */
+    attendanceRequestsMe: '/hr/attendance/requests/me',
+    /** `POST` — the live total of a request before it is sent. */
+    attendanceRequestsPreview: '/hr/attendance/requests/preview',
+    /** `POST` — `action` is `approve`, `reject` (needs a reason) or `cancel`. */
+    attendanceRequestAction: (id: string, action: 'approve' | 'reject' | 'cancel') =>
+      `/hr/attendance/requests/${encodeURIComponent(id)}/${action}`,
     /** `POST` — counts the days of a request before it is sent. */
     leavePreview: '/hr/leave/preview',
     /** `POST` — `action` is `approve`, `reject` or `cancel` (body `{ note? }`). */
@@ -1211,6 +1230,12 @@ const monthCellSchema = z.object({
   leave: z.unknown().optional(),
   leave_name: z.unknown().optional(),
   leave_type: z.unknown().optional(),
+  // A manual-hours request on the day (HR → Hours requests). The field's name and shape aren't
+  // documented, so it is read as it comes (`readCellRequest`) for the hover.
+  request: z.unknown().optional(),
+  manual_request: z.unknown().optional(),
+  time_request: z.unknown().optional(),
+  hours_request: z.unknown().optional(),
 })
 
 const monthRowSchema = z.object({
@@ -6257,6 +6282,54 @@ export const api = {
         !note ? {} : action === 'cancel' ? { reason: note } : { note },
       )
       return readLeaveWrite(data)
+    },
+
+    /** The live total of a manual-hours request (`POST /hr/attendance/requests/preview`). */
+    async previewAttendanceRequest(
+      body: AttendanceRequestBody,
+    ): Promise<AttendanceRequestPreview> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.hr.attendanceRequestsPreview,
+        body,
+      )
+      return readAttendanceRequestPreview(data)
+    },
+
+    /** Sends a manual-hours request (`POST /hr/attendance/requests`). Never retried. */
+    async createAttendanceRequest(
+      body: AttendanceRequestBody,
+    ): Promise<{ request: AttendanceRequest | null; message: string }> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.hr.attendanceRequests, body)
+      return readAttendanceRequestWrite(data)
+    },
+
+    /** The signed-in person's own requests (`GET /hr/attendance/requests/me`). */
+    async myAttendanceRequests(
+      params: AttendanceRequestListParams,
+    ): Promise<AttendanceRequestList> {
+      const data = await apiClient.get(ENDPOINTS.hr.attendanceRequestsMe, { params })
+      return readAttendanceRequestList(data)
+    },
+
+    /** Everyone's requests (`GET /hr/attendance/requests`): HR and administrators. */
+    async attendanceRequestList(
+      params: AttendanceRequestListParams,
+    ): Promise<AttendanceRequestList> {
+      const data = await apiClient.get(ENDPOINTS.hr.attendanceRequests, { params })
+      return readAttendanceRequestList(data)
+    },
+
+    /** Approves, rejects (with a reason) or cancels a request. Never retried. */
+    async attendanceRequestAction(
+      id: string,
+      action: 'approve' | 'reject' | 'cancel',
+      reason?: string,
+    ): Promise<{ request: AttendanceRequest | null; message: string }> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.hr.attendanceRequestAction(id, action),
+        reason ? { reason } : {},
+      )
+      return readAttendanceRequestWrite(data)
     },
 
     /** The signed-in person's own days (`GET /hr/attendance/me`). */

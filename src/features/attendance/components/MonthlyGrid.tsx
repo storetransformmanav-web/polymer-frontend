@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
+import { readCellRequest } from '../../../lib/api/attendanceRequests.ts'
+import { statusText, timeText } from '../../timeRequests/index.ts'
 import {
   AlertTriangleIcon,
   SearchIcon,
@@ -81,6 +83,17 @@ function cellSummary(cell: MonthCell, day: MonthDay): string {
   }
   const tags = (cell.tags ?? []).map(humanize)
   if (tags.length) lines.push(tags.join(', '))
+  const request = readCellRequest(cell)
+  if (request) {
+    lines.push('', 'Manual hours request')
+    lines.push(
+      `${timeText(request.startTime)} – ${timeText(request.endTime)}${request.total ? ` (${request.total})` : ''}`,
+    )
+    if (request.status) lines.push(`Status: ${statusText(request)}`)
+    if (request.reason) lines.push(`Reason: ${request.reason}`)
+    if (request.decidedBy) lines.push(`Decided by ${request.decidedBy}`)
+    if (request.decisionNote) lines.push(`Note: ${request.decisionNote}`)
+  }
   return lines.join('\n')
 }
 

@@ -5,6 +5,7 @@ import {
   BoxesIcon,
   CalendarCheckIcon,
   CalendarIcon,
+  ClockIcon,
   DashboardIcon,
   FileTextIcon,
   InventoryIcon,
@@ -221,6 +222,13 @@ export const NAV_ENTRIES: NavEntry[] = [
         // badge: 'In Progress',
       },
       {
+        // Every signed-in employee: their own manual-hours requests; HR and administrators get a second tab with everyone's to approve or reject.
+        to: '/hrms/time-requests',
+        label: 'Hours Requests',
+        icon: ClockIcon,
+        fillHeight: true,
+      },
+      {
         // Administrators and HR: a row per employee for a week or month, with the pay worked out by the backend.
         to: '/hrms/payroll',
         label: 'Payroll',
@@ -257,6 +265,7 @@ export const OFFICE_PATHS: ReadonlySet<string> = new Set([
   ...SHOPIFY_PATHS,
   '/hrms/attendance',
   '/hrms/leave',
+  '/hrms/time-requests',
 ])
 
 /** The first Shopify Management page — where an "office" user lands. */

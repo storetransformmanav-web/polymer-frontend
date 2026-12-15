@@ -33,6 +33,8 @@ const TH_CENTER = `${TH_BASE} text-center`
 const TH_RIGHT = `${TH_BASE} text-right`
 const TD = 'px-3.5 py-2.5 whitespace-nowrap overflow-hidden text-ellipsis'
 const SKELETON_ROWS = 8
+/** The fixed last column (Request hours), in rem. */
+const ACTION_COLUMN_REM = 9.5
 const MESSAGE_BUTTON =
   'border-border bg-bg text-text hover:border-accent cursor-pointer rounded-lg border px-4 py-2 text-[0.82rem] font-semibold transition-colors'
 
@@ -48,6 +50,8 @@ interface AttendanceListProps {
   hasFilters: boolean
   /** Rows belong to the previous query while the new one loads. */
   isStale: boolean
+  /** A last **Action** column (Request hours) — what a row's button is; left out when not given. */
+  renderAction?: (item: AttendanceItem) => ReactNode
   onRetry: () => void
   onClearFilters: () => void
 }
@@ -376,6 +380,7 @@ export function AttendanceList({
   error,
   hasFilters,
   isStale,
+  renderAction,
   onRetry,
   onClearFilters,
 }: AttendanceListProps) {
@@ -425,7 +430,7 @@ export function AttendanceList({
   }
 
   const dim = isStale ? 'opacity-60' : ''
-  const span = columns.length + 1
+  const span = columns.length + 1 + (renderAction ? 1 : 0)
 
   if (!isDesktop) {
     return (
@@ -486,6 +491,11 @@ export function AttendanceList({
                       <TagBadges tags={item.tags} />
                     </div>
                   )}
+                  {renderAction && (
+                    <div className="mt-2 flex items-center gap-2">
+                      {renderAction(item)}
+                    </div>
+                  )}
                   {isOpen && (
                     <div className="border-border mt-3 border-t pt-3">
                       <Details item={item} stacked />
@@ -504,7 +514,9 @@ export function AttendanceList({
       className="relative max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
     >
       <table
-        style={{ minWidth: `${attendanceTableMinWidthRem(columns)}rem` }}
+        style={{
+          minWidth: `${attendanceTableMinWidthRem(columns) + (renderAction ? ACTION_COLUMN_REM : 0)}rem`,
+        }}
         className={`w-full table-fixed border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
       >
         <thead>
@@ -527,6 +539,11 @@ export function AttendanceList({
                 {column.label}
               </th>
             ))}
+            {renderAction && (
+              <th className={TH_CENTER} style={{ width: `${ACTION_COLUMN_REM}rem` }}>
+                Action
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -580,6 +597,11 @@ export function AttendanceList({
                           <ColumnCell column={column} item={item} />
                         </td>
                       ))}
+                      {renderAction && (
+                        <td className={`${TD} overflow-visible text-center`}>
+                          {renderAction(item)}
+                        </td>
+                      )}
                     </tr>
                     {isOpen && (
                       <tr className="border-border bg-accent-tint/30 border-accent border-b border-l-2">

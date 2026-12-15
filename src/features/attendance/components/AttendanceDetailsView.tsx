@@ -1,3 +1,5 @@
+import { useAuth } from '../../../hooks/useAuth.ts'
+import { useIsAdminOrHr } from '../../../hooks/useAccess.ts'
 import { ColumnsMenu } from '../../../components/ui/ColumnsMenu.tsx'
 import {
   DetailsHeader,
@@ -14,6 +16,7 @@ import {
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import type { AttendanceEmployee } from '../../../lib/api/endpoints.ts'
 import { initials } from '../../../lib/format.ts'
+import { RequestHoursButton } from '../../timeRequests/index.ts'
 import { useEmployeeAttendance } from '../hooks/useAttendance.ts'
 import { useAttendanceColumns } from '../hooks/useAttendanceColumns.ts'
 import { ATTENDANCE_COLUMNS } from '../utils/columns.ts'
@@ -50,11 +53,22 @@ export function AttendanceDetailsView({
 }: AttendanceDetailsViewProps) {
   const attendance = useEmployeeAttendance(employeeId, month)
   const columnChoice = useAttendanceColumns()
+  const { user } = useAuth()
+  const canReview = useIsAdminOrHr()
   const { filters, paging } = attendance
 
   const employee = preview ?? attendance.items[0]?.employee ?? null
   const name = employeeName(employee)
   const role = employee?.role_label ?? employee?.role
+  // Your own days: ask for hours yourself. Someone else's (HR, administrators): enter them for that
+  // person — the backend approves those at once. Anyone else gets no button.
+  const isOwn = !!user && (employeeId === user.id || employee?.user_id === user.id)
+  const forRef = employee?.employee_code || employeeId
+  const requestFor = isOwn
+    ? undefined
+    : canReview
+      ? ({ mode: 'fixed', ref: forRef, name } as const)
+      : null
 
   return (
     <div className="flex flex-col gap-4 lg:min-h-full">
@@ -150,6 +164,18 @@ export function AttendanceDetailsView({
           error={attendance.error}
           hasFilters={attendance.hasFilters}
           isStale={attendance.isShowingPrevious}
+          renderAction={
+            requestFor === null
+              ? undefined
+              : (item) => (
+                  <RequestHoursButton
+                    compact
+                    workDate={item.work_date}
+                    employee={requestFor}
+                    onDone={attendance.retry}
+                  />
+                )
+          }
           onRetry={attendance.retry}
           onClearFilters={attendance.resetFilters}
         />

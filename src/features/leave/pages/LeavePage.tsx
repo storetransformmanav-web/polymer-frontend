@@ -245,7 +245,11 @@ export function LeavePage() {
             <LeaveToolbar
               filters={filters}
               counts={counts}
-              leaveTypes={requests.data?.leaveTypes ?? []}
+              leaveTypes={
+                requests.data?.leaveTypes.length
+                  ? requests.data.leaveTypes
+                  : (mine.data?.leaveTypes ?? [])
+              }
               hasFilters={requests.hasFilters}
               onChange={requests.setFilters}
               onReset={requests.resetFilters}
@@ -300,7 +304,11 @@ export function LeavePage() {
       )}
       {assigning && (
         <LeaveAssignDialog
-          leaveTypes={requests.data?.leaveTypes ?? mine.data?.leaveTypes ?? []}
+          leaveTypes={
+            requests.data?.leaveTypes.length
+              ? requests.data.leaveTypes
+              : (mine.data?.leaveTypes ?? [])
+          }
           onClose={() => setAssigning(false)}
           onDone={(message) => {
             setAssigning(false)
