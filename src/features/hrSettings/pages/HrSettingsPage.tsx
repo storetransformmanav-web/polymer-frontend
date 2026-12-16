@@ -1,15 +1,13 @@
 import { useState } from 'react'
-import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
-import { PlusIcon } from '../../../components/ui/icons.tsx'
 import { useIsAdmin } from '../../../hooks/useAccess.ts'
 import { AddRoleDialog } from '../components/AddRoleDialog.tsx'
+import { RolesSection } from '../components/RolesSection.tsx'
 import { HolidaysCard } from '../components/HolidaysCard.tsx'
 import { LeaveTypesCard } from '../components/LeaveTypesCard.tsx'
-import { RoleCard } from '../components/RoleCard.tsx'
 import { OvertimeCard } from '../components/OvertimeCard.tsx'
 import { FixedRulesCard } from '../components/RuleCards.tsx'
-import { ADD_BUTTON, CARD, CARD_TITLE, MUTED } from '../components/SettingsCard.tsx'
+import { CARD, CARD_TITLE, MUTED } from '../components/SettingsCard.tsx'
 import { useHrSettings } from '../hooks/useHrSettings.ts'
 
 /**
@@ -60,47 +58,16 @@ export function HrSettingsPage() {
         ) : (
           <>
             <h2 className="sr-only">Working days and hours</h2>
-            {(isAdmin || roleAdded) && (
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                {roleAdded && (
-                  <div className="mr-auto">
-                    <FormMessage tone="success">{roleAdded}</FormMessage>
-                  </div>
-                )}
-                {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRoleAdded(null)
-                      setAddingRole(true)
-                    }}
-                    className={ADD_BUTTON}
-                  >
-                    <PlusIcon width={14} height={14} />
-                    Add Role
-                  </button>
-                )}
-              </div>
-            )}
-            {roles.length === 0 ? (
-              <p className={`${CARD} ${MUTED} m-0 px-4 py-8 text-center`}>
-                No roles to show.
-              </p>
-            ) : (
-              // Wraps by the column's width; the cards of a short last row fill it.
-              <div className="flex flex-wrap gap-3">
-                {roles.map((role) => (
-                  <RoleCard
-                    key={role.role}
-                    role={role}
-                    onDeleted={isAdmin ? (message) => setRoleAdded(message) : undefined}
-                    onPermissionsSaved={
-                      isAdmin ? (message) => setRoleAdded(message) : undefined
-                    }
-                  />
-                ))}
-              </div>
-            )}
+            <RolesSection
+              roles={roles}
+              isAdmin={isAdmin}
+              message={roleAdded}
+              onAddRole={() => {
+                setRoleAdded(null)
+                setAddingRole(true)
+              }}
+              onMessage={setRoleAdded}
+            />
 
             {/* As in the design: leave types beside holidays, then overtime beside the fixed rules. */}
             <div className="grid items-stretch gap-3 @[64rem]:grid-cols-2">

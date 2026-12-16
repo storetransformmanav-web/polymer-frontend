@@ -403,6 +403,17 @@ export function ClockIcon(props: IconProps) {
   )
 }
 
+export function TimerIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="10" cy="11.2" r="6.3" />
+      <path d="M10 8.2v3.2l1.8 1.2" />
+      <path d="M8 2.5h4" />
+      <path d="m15.2 5.2 1-1" />
+    </svg>
+  )
+}
+
 export function AlertTriangleIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

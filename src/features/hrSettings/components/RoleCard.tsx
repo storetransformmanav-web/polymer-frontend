@@ -24,9 +24,8 @@ import { RolePermissionsDialog } from './RolePermissionsDialog.tsx'
 import { SaveSettingsDialog } from './SaveSettingsDialog.tsx'
 import { CARD, CHIP, MUTED, Tile, TileValue } from './SettingsCard.tsx'
 
-/** A card's share of the row: one, two or three to a row, then all of them side by side. */
-const CARD_WIDTH =
-  'min-w-0 flex-1 basis-full @[34rem]:basis-[calc(50%-0.4rem)] @[52rem]:basis-[calc(33.333%-0.55rem)] @[80rem]:basis-[14.5rem]'
+/** A card's share of the row: wide enough for its three facts side by side, snapping when scrolled. */
+const CARD_WIDTH = 'min-w-[19rem] flex-1 basis-[19rem] snap-start'
 
 /** A fact of the week: a row in a narrow card, a column in a wide one. */
 const FACT = 'flex min-w-0 justify-between gap-3 @[18rem]:block'
@@ -187,19 +186,19 @@ export function RoleCard({
         >
           {edit.saved && <FormMessage tone="success">{edit.saved}</FormMessage>}
 
-          <Week
-            days={days}
-            onToggle={
-              draft
-                ? (key) =>
-                    edit.change({
-                      days: draft.days.map((day) =>
-                        day.key === key ? { ...day, working: !day.working } : day,
-                      ),
-                    })
-                : undefined
-            }
-          />
+          {/* The days are only drawn while editing (each a switch); otherwise "Working days" below says them. */}
+          {draft && (
+            <Week
+              days={days}
+              onToggle={(key) =>
+                edit.change({
+                  days: draft.days.map((day) =>
+                    day.key === key ? { ...day, working: !day.working } : day,
+                  ),
+                })
+              }
+            />
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             <Tile label="Daily hours" icon={<ClockIcon width={18} height={18} />}>
