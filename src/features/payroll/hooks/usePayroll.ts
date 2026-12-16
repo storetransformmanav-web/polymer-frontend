@@ -14,6 +14,7 @@ import type {
   PayslipSaveBody,
 } from '../../../lib/api/payslips.ts'
 import type {
+  PayrollConfirmationStatus,
   PayrollConfirmBody,
   PayrollParams,
   PayrollPeriodKind,
@@ -231,4 +232,45 @@ export function useSaveEmployeeSalary() {
   return usePayrollWrite((input: { ref: string; body: EmployeeSalaryBody }) =>
     api.hr.saveEmployeeSalary(input.ref, input.body),
   )
+}
+
+/** A confirmation switched on the list: being saved, or accepted by the backend. */
+export interface SentConfirmation {
+  status: PayrollConfirmationStatus
+  saving: boolean
+}
+
+const SENT_KEY = ['payroll-confirmations']
+const NOTHING_SENT: Record<string, SentConfirmation> = {}
+
+/**
+ * What the list has sent to `POST /hr/payroll/confirm`, by period and employee, so a switch stays
+ * where it was put while the rows don't carry a status. Kept until the session ends (the query
+ * cache is cleared then); never stored.
+ */
+export function useSentConfirmations() {
+  const queryClient = useQueryClient()
+  const { data } = useQuery({
+    queryKey: SENT_KEY,
+    queryFn: () => NOTHING_SENT,
+    initialData: NOTHING_SENT,
+    enabled: false,
+    gcTime: Infinity,
+  })
+  return {
+    sent: data,
+    /** `null` forgets the keys (the backend did not save them). */
+    remember: (keys: string[], value: SentConfirmation | null) =>
+      queryClient.setQueryData<Record<string, SentConfirmation>>(
+        SENT_KEY,
+        (current = NOTHING_SENT) => {
+          const next = { ...current }
+          for (const key of keys) {
+            if (value) next[key] = value
+            else delete next[key]
+          }
+          return next
+        },
+      ),
+  }
 }

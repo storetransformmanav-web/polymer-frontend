@@ -8,15 +8,11 @@ import {
   ROW_ACTIONS,
 } from '../../../components/ui/rowActions.ts'
 import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
+import { Switch } from '../../../components/ui/Switch.tsx'
 import { formatCurrency } from '../../../lib/format.ts'
 import type { PayrollRow, PayrollSort } from '../../../lib/api/payroll.ts'
 import { shortNote } from '../utils/format.ts'
-import {
-  CONFIRMATION_TONE,
-  rowConfirmation,
-  rowDownloaded,
-  rowNetPay,
-} from '../utils/confirmation.ts'
+import { rowConfirmation, rowDownloaded, rowNetPay } from '../utils/confirmation.ts'
 import { paymentTone, rowPayment } from '../utils/payslipView.ts'
 
 const TH =
@@ -44,6 +40,8 @@ interface PayrollTableProps {
    * Confirmation and Payment columns.
    */
   canManage: boolean
+  /** A row's confirmation toggle was pressed; `confirmed` is what it should become. */
+  onToggleConfirm?: (row: PayrollRow, confirmed: boolean) => void
   /** Employee codes ticked; the checkbox column shows only with `onToggle`. */
   selected?: ReadonlySet<string>
   onToggle?: (code: string) => void
@@ -68,10 +66,17 @@ function Avatar({ initials }: { initials: string }) {
 
 const PILL = 'rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold whitespace-nowrap'
 
-/** Paid or pending, and whether HR has confirmed the pay. */
-function ManagerCells({ row }: { row: PayrollRow }) {
+/** Paid or pending, and the toggle that says whether HR has confirmed the pay. */
+function ManagerCells({
+  row,
+  onToggleConfirm,
+}: {
+  row: PayrollRow
+  onToggleConfirm: PayrollTableProps['onToggleConfirm']
+}) {
   const payment = rowPayment(row)
   const confirmation = rowConfirmation(row)
+  const confirmed = confirmation?.tone === 'confirmed'
   return (
     <>
       <td className={`${TD} text-center`}>
@@ -84,16 +89,30 @@ function ManagerCells({ row }: { row: PayrollRow }) {
         )}
       </td>
       <td className={`${TD} text-center`}>
-        {confirmation ? (
-          <span
-            title={[confirmation.by, confirmation.on].filter(Boolean).join(', ')}
-            className={`${PILL} ${CONFIRMATION_TONE[confirmation.tone]}`}
-          >
-            {confirmation.label}
-          </span>
-        ) : (
-          '—'
-        )}
+        {/* Always a toggle: off until the row says it is confirmed. */}
+        <span
+          title={[confirmation?.label, confirmation?.by, confirmation?.on]
+            .filter(Boolean)
+            .join(', ')}
+          className="inline-flex flex-col items-center gap-0.5"
+        >
+          <Switch
+            hideLabel
+            label={`Pay confirmed for ${row.employee.full_name}`}
+            checked={confirmed}
+            disabled={
+              !onToggleConfirm ||
+              !row.employee.employee_code ||
+              (confirmed ? row.can_undo : row.can_confirm) === false
+            }
+            onChange={(on) => onToggleConfirm?.(row, on)}
+          />
+          {confirmation?.tone === 'changed' && (
+            <span className="text-warning text-[0.72rem] font-semibold">
+              {confirmation.label}
+            </span>
+          )}
+        </span>
       </td>
     </>
   )
@@ -227,6 +246,7 @@ export function PayrollTable({
   order,
   onSort,
   canManage,
+  onToggleConfirm,
   onEditPayslip,
   selected,
   onToggle,
@@ -453,7 +473,7 @@ export function PayrollTable({
                         </span>
                       </td>
                       {canManage ? (
-                        <ManagerCells row={row} />
+                        <ManagerCells row={row} onToggleConfirm={onToggleConfirm} />
                       ) : (
                         <FinanceCells row={row} currency={currency} />
                       )}

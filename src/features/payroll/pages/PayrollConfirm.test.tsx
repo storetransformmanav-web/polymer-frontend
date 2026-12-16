@@ -93,7 +93,7 @@ describe('who sees Payroll', () => {
 })
 
 describe('confirming pay', () => {
-  it('asks first, then sends the ticked employees for the month', async () => {
+  it('sends the ticked employees for the month, with no window', async () => {
     const user = userEvent.setup()
     vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
     const confirm = vi
@@ -103,9 +103,8 @@ describe('confirming pay', () => {
 
     await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
-    expect(confirm).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Yes, confirm' }))
 
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(confirm).toHaveBeenCalledWith({
       employees: ['PBP-2001'],
       status: 'confirmed',
@@ -116,7 +115,31 @@ describe('confirming pay', () => {
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
   })
 
-  it('keeps a warning on screen and confirms anyway only when asked', async () => {
+  it('keeps the toggle on after saving, even when the rows carry no status', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(
+      answer({ employee: ROW.employee, pay: ROW.pay }),
+    )
+    const confirm = vi
+      .spyOn(api.hr, 'confirmPayroll')
+      .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
+    open(signedIn('hr', HR))
+
+    const toggle = await screen.findByRole('switch', {
+      name: 'Pay confirmed for Alex Morgan',
+    })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ employees: ['PBP-2001'], status: 'confirmed' }),
+    )
+    expect(await screen.findByText('Pay confirmed.')).toBeInTheDocument()
+    expect(toggle).toBeChecked()
+  })
+
+  it('turns the toggle back with the warning, and confirms anyway only when asked', async () => {
     const user = userEvent.setup()
     vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
     const confirm = vi
@@ -130,10 +153,12 @@ describe('confirming pay', () => {
       .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
     open(signedIn('admin', HR))
 
-    await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm' }))
-    await user.click(screen.getByRole('button', { name: 'Yes, confirm' }))
+    const toggle = await screen.findByRole('switch', {
+      name: 'Pay confirmed for Alex Morgan',
+    })
+    await user.click(toggle)
     expect(await screen.findByText('A check-out is missing.')).toBeInTheDocument()
+    expect(toggle).not.toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Confirm anyway' }))
 
     expect(confirm).toHaveBeenLastCalledWith(

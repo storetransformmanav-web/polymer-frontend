@@ -15,8 +15,10 @@ import {
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { useAccess } from '../../../hooks/useAccess.ts'
+import { ApiError } from '../../../lib/api/ApiError.ts'
+import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { PAYROLL_MAX_PAGE_SIZE, type PayrollRow } from '../../../lib/api/payroll.ts'
-import { ConfirmPayDialog, type ConfirmRequest } from '../components/ConfirmPayDialog.tsx'
+import type { ConfirmRequest } from '../components/ConfirmPayDialog.tsx'
 import { PayrollExport } from '../components/PayrollExport.tsx'
 import { StaffImport } from '../components/StaffImport.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
@@ -29,9 +31,12 @@ import { useEmployeeTabs } from '../hooks/useEmployeeTabs.ts'
 import {
   DEFAULT_PAYROLL_FILTERS,
   toPayrollFilterParams,
+  useConfirmPayroll,
   usePayroll,
+  useSentConfirmations,
 } from '../hooks/usePayroll.ts'
 import { PayrollEmployeePage } from './PayrollEmployeePage.tsx'
+import { rowConfirmation } from '../utils/confirmation.ts'
 import { periodQuery } from '../utils/format.ts'
 
 const NOTICE_MS = 8000
@@ -72,7 +77,14 @@ export function PayrollPage() {
       codes: change(current.key === tickKey ? current.codes : NONE),
     }))
   const [paying, setPaying] = useState(false)
-  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null)
+  const confirmWrite = useConfirmPayroll()
+  const { sent, remember } = useSentConfirmations()
+  // Why a confirmation was not saved, shown above the table (there is no window).
+  const [problem, setProblem] = useState<{
+    messages: string[]
+    /** Set when accepting the warnings may save it. */
+    anyway: ConfirmRequest | null
+  } | null>(null)
   const navigate = useNavigate()
   const { '*': splat } = useParams()
   const { search } = useLocation()
@@ -132,9 +144,21 @@ export function PayrollPage() {
       }
       return next
     })
-  const rowsByCode = new Map(
-    (data?.items ?? []).map((row) => [row.employee.employee_code, row]),
-  )
+  const sentKey = (code: string) => `${period?.kind}|${period?.date_from}|${code}`
+  // A row that states its own confirmation wins, except while ours is still being saved.
+  const items = (data?.items ?? []).map((row) => {
+    const mine = sent[sentKey(row.employee.employee_code)]
+    if (!mine || (!mine.saving && rowConfirmation(row))) return row
+    return {
+      ...row,
+      confirmation: mine.status,
+      confirmation_status: undefined,
+      confirmation_label: undefined,
+      changed_since_confirmation: false,
+      needs_reconfirm: false,
+    }
+  })
+  const rowsByCode = new Map(items.map((row) => [row.employee.employee_code, row]))
   // Only what the API allows: a row it marks `false` is left out of the request.
   const askFor = (status: ConfirmRequest['status']): ConfirmRequest => ({
     status,
@@ -150,9 +174,49 @@ export function PayrollPage() {
   })
   const toConfirm = askFor('confirmed')
   const toUndo = askFor('not_confirmed')
-  const openConfirm = (request: ConfirmRequest) => {
+  /** Sends at once, with no question; the switch moves first and goes back if it is not saved. */
+  async function sendConfirmation(request: ConfirmRequest, acceptWarnings = false) {
+    if (!period) return
+    const codes = request.employees.map((item) => item.code)
+    const keys = codes.map(sentKey)
+    const confirming = request.status === 'confirmed'
     setNotice(null)
-    setConfirmRequest(request)
+    setProblem(null)
+    remember(keys, { status: request.status, saving: true })
+    try {
+      const answer = await confirmWrite.save({
+        employees: codes,
+        status: request.status,
+        period: filters.period,
+        ...(filters.period === 'month'
+          ? { month: period.date_from.slice(0, 7) }
+          : { week: period.date_from.slice(0, 10) }),
+        ...(acceptWarnings ? { accept_warnings: true } : {}),
+      })
+      if (answer.blocked) {
+        remember(keys, null)
+        setProblem({
+          messages: answer.warnings.length
+            ? answer.warnings
+            : [answer.message || 'Nothing was saved.'],
+          anyway: confirming && !acceptWarnings ? request : null,
+        })
+        return
+      }
+      remember(keys, { status: request.status, saving: false })
+      setTicked(() => NONE)
+      setNotice(
+        [answer.message, ...answer.warnings].filter(Boolean).join(' ') || 'Saved.',
+      )
+    } catch (error) {
+      remember(keys, null)
+      const refused =
+        error instanceof ApiError && (error.status === 409 || error.status === 422)
+      setProblem({
+        messages: [toUserMessage(error)],
+        anyway: confirming && refused && !acceptWarnings ? request : null,
+      })
+    }
   }
   const counted = (value: unknown) =>
     typeof value === 'number' ? value.toLocaleString('en-GB') : null
@@ -253,6 +317,34 @@ export function PayrollPage() {
           </div>
         )}
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
+        {problem && (
+          <div
+            role="alert"
+            className="bg-warning-bg text-warning border-warning flex flex-wrap items-center gap-3 border px-3.5 py-2.5 text-[0.82rem]"
+          >
+            <span className="min-w-0 flex-1 break-words">
+              {problem.messages.join(' ')}
+            </span>
+            {problem.anyway && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (problem.anyway) void sendConfirmation(problem.anyway, true)
+                }}
+                className={SMALL_BUTTON}
+              >
+                Confirm anyway
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setProblem(null)}
+              className={SMALL_BUTTON}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <KpiCards compact items={cards} />
 
@@ -323,9 +415,10 @@ export function PayrollPage() {
                 <>
                   <button
                     type="button"
-                    aria-haspopup="dialog"
-                    disabled={!period || toConfirm.employees.length === 0}
-                    onClick={() => openConfirm(toConfirm)}
+                    disabled={
+                      !period || toConfirm.employees.length === 0 || confirmWrite.isSaving
+                    }
+                    onClick={() => void sendConfirmation(toConfirm)}
                     className={`${SMALL_BUTTON} bg-accent text-accent-contrast border-transparent`}
                   >
                     <CheckCircleIcon width={16} height={16} />
@@ -333,9 +426,10 @@ export function PayrollPage() {
                   </button>
                   <button
                     type="button"
-                    aria-haspopup="dialog"
-                    disabled={!period || toUndo.employees.length === 0}
-                    onClick={() => openConfirm(toUndo)}
+                    disabled={
+                      !period || toUndo.employees.length === 0 || confirmWrite.isSaving
+                    }
+                    onClick={() => void sendConfirmation(toUndo)}
                     className={SMALL_BUTTON}
                   >
                     Set to Not confirmed
@@ -366,7 +460,7 @@ export function PayrollPage() {
           )}
           <HighlightQuery query={filters.search}>
             <PayrollTable
-              items={data?.items ?? []}
+              items={items}
               currency={settings?.currency || 'GBP'}
               isPending={payroll.isPending}
               error={payroll.error}
@@ -377,6 +471,20 @@ export function PayrollPage() {
               order={filters.order}
               onSort={(sort, order) => payroll.change({ sort, order })}
               canManage={canManage}
+              onToggleConfirm={
+                period && canManage
+                  ? (row, confirmed) =>
+                      void sendConfirmation({
+                        status: confirmed ? 'confirmed' : 'not_confirmed',
+                        employees: [
+                          {
+                            code: row.employee.employee_code,
+                            name: row.employee.full_name || row.employee.employee_code,
+                          },
+                        ],
+                      })
+                  : undefined
+              }
               selected={ticked}
               onToggle={toggleTick}
               onToggleAll={toggleTicks}
@@ -417,21 +525,6 @@ export function PayrollPage() {
             setPaying(false)
             setTicked(() => NONE)
             setNotice(message)
-          }}
-        />
-      )}
-
-      {confirmRequest && period && (
-        <ConfirmPayDialog
-          request={confirmRequest}
-          period={filters.period}
-          dateFrom={period.date_from}
-          periodLabel={period.label}
-          onClose={() => setConfirmRequest(null)}
-          onDone={(message) => {
-            setConfirmRequest(null)
-            setTicked(() => NONE)
-            setNotice(message || 'Saved.')
           }}
         />
       )}

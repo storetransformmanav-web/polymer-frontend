@@ -7,17 +7,22 @@ export function Switch({
   checked,
   onChange,
   disabled = false,
+  hideLabel = false,
 }: {
   label: string
   checked: boolean
   onChange: (checked: boolean) => void
   disabled?: boolean
+  /** The label is only the switch's accessible name (a table cell, say). */
+  hideLabel?: boolean
 }) {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <span className="text-text-muted text-[0.78rem] font-medium" aria-hidden="true">
-        {label}
-      </span>
+      {!hideLabel && (
+        <span className="text-text-muted text-[0.78rem] font-medium" aria-hidden="true">
+          {label}
+        </span>
+      )}
       <button
         type="button"
         role="switch"
