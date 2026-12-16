@@ -373,18 +373,7 @@ export function PayrollTable({
                 const panel = `payroll-detail-${id}`
                 return (
                   <Fragment key={id}>
-                    <tr
-                      onClick={(event) => {
-                        // A click on the row opens the employee; buttons, links and the tick box
-                        // keep their own job.
-                        if ((event.target as HTMLElement).closest('a,button,input'))
-                          return
-                        void navigate(
-                          `/hrms/payroll/${encodeURIComponent(id)}${detailQuery}`,
-                        )
-                      }}
-                      className="border-border hover:bg-accent-tint/60 cursor-pointer border-b transition-colors"
-                    >
+                    <tr className="border-border hover:bg-accent-tint/60 border-b transition-colors">
                       {selectable && (
                         <td className={TD}>
                           {row.employee.employee_code && (

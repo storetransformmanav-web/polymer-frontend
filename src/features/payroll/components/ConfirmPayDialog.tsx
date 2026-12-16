@@ -68,7 +68,10 @@ export function ConfirmPayDialog({
       })
       if (answer.blocked && !anyway) {
         setWarnings(answer.warnings.length ? answer.warnings : [answer.message])
-        setAnyway(confirming)
+        setAnyway(
+          confirming &&
+            (!answer.skipped.length || answer.skipped.some((skip) => skip.canAccept)),
+        )
         return
       }
       onDone([answer.message, ...answer.warnings].filter(Boolean).join(' '))

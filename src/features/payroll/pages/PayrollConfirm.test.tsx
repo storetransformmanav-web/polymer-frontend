@@ -166,6 +166,46 @@ describe('confirming pay', () => {
     )
   })
 
+  it('treats a skipped employee as not saved, and offers to confirm anyway', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(
+      answer({
+        ...ROW,
+        confirmation: { status: 'not_confirmed', can_confirm: true, can_undo: false },
+      }),
+    )
+    const confirm = vi
+      .spyOn(api.hr, 'confirmPayroll')
+      .mockResolvedValueOnce(
+        readPayrollConfirm({
+          message: 'November 2026: nobody confirmed, 1 skipped',
+          changed: [],
+          skipped: [
+            {
+              employee_code: 'PBP-2001',
+              full_name: 'Alex Morgan',
+              reason: 'Please check first: the total pay is £0.00.',
+              can_accept: true,
+            },
+          ],
+        }),
+      )
+      .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
+    open(signedIn('hr', HR))
+
+    const toggle = await screen.findByRole('switch', {
+      name: 'Pay confirmed for Alex Morgan',
+    })
+    await user.click(toggle)
+    expect(await screen.findByRole('alert')).toHaveTextContent('the total pay is £0.00')
+    expect(toggle).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Confirm anyway' }))
+
+    expect(confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ employees: ['PBP-2001'], accept_warnings: true }),
+    )
+  })
+
   it('gives Finance the figures and the download, and nothing that changes pay', async () => {
     const user = userEvent.setup()
     vi.spyOn(api.hr, 'payroll').mockResolvedValue(

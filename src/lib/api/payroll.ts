@@ -103,7 +103,7 @@ const maybeNum = z
   .nullish()
   .transform((value) => value ?? null)
 
-const rowSchema = z.object({
+const rowFields = z.object({
   expected_minutes: num,
   worked_minutes: num,
   regular_minutes: num,
@@ -153,6 +153,24 @@ const rowSchema = z.object({
   net_pay_text: z.unknown().optional(),
   downloaded: z.unknown().optional(),
   downloaded_at: z.unknown().optional(),
+  payment: z.unknown().optional(),
+})
+
+/** The list nests these in `confirmation` and `payment`; the screens read them off the row. */
+const rowSchema = rowFields.transform((row) => {
+  const confirmation = record(row.confirmation)
+  const payment = record(row.payment)
+  return {
+    ...row,
+    can_confirm: row.can_confirm ?? confirmation.can_confirm,
+    can_undo: row.can_undo ?? confirmation.can_undo,
+    downloaded_at:
+      row.downloaded_at !== undefined ? row.downloaded_at : confirmation.exported_at,
+    payment_status: row.payment_status || text(payment.status),
+    payment_status_label: row.payment_status_label || text(payment.label),
+    net_pay: row.net_pay ?? payment.net_pay,
+    net_pay_text: row.net_pay_text ?? payment.net_pay_text,
+  }
 })
 
 const totalsSchema = z.object({
@@ -220,6 +238,8 @@ export interface PayrollConfirmAnswer {
   warnings: string[]
   /** The backend says nothing was changed and waits for the warnings to be accepted. */
   blocked: boolean
+  /** Employees the backend left unchanged, and why; each reason is also in `warnings`. */
+  skipped: { code: string; canAccept: boolean }[]
 }
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -241,13 +261,24 @@ export function readPayrollConfirm(data: unknown): PayrollConfirmAnswer {
     const who = text(entry.full_name) || text(entry.employee_code) || text(entry.employee)
     return message ? [who ? `${who}: ${message}` : message] : []
   })
+  // A 200 can still change nobody: `changed: []` with each employee in `skipped`.
+  const skipped = (Array.isArray(source.skipped) ? source.skipped : []).map((item) => {
+    const entry = record(item)
+    const reason = text(entry.reason) || text(entry.message) || 'Skipped.'
+    const who = text(entry.full_name) || text(entry.employee_code)
+    warnings.push(who ? `${who}: ${reason}` : reason)
+    return { code: text(entry.employee_code), canAccept: entry.can_accept === true }
+  })
+  const nobody = Array.isArray(source.changed) && source.changed.length === 0
   return {
     message: text(source.message),
     warnings,
+    skipped,
     blocked:
       source.needs_confirmation === true ||
       source.requires_accept_warnings === true ||
-      source.applied === false,
+      source.applied === false ||
+      (nobody && skipped.length > 0),
   }
 }
 

@@ -193,18 +193,38 @@ export function PayrollPage() {
           : { week: period.date_from.slice(0, 10) }),
         ...(acceptWarnings ? { accept_warnings: true } : {}),
       })
+      // Only those the backend lets through can be sent again.
+      const again = {
+        ...request,
+        employees: answer.skipped.length
+          ? request.employees.filter((item) =>
+              answer.skipped.some((skip) => skip.canAccept && skip.code === item.code),
+            )
+          : request.employees,
+      }
+      const offer =
+        confirming && !acceptWarnings && again.employees.length > 0 ? again : null
       if (answer.blocked) {
         remember(keys, null)
         setProblem({
           messages: answer.warnings.length
             ? answer.warnings
             : [answer.message || 'Nothing was saved.'],
-          anyway: confirming && !acceptWarnings ? request : null,
+          anyway: offer,
         })
         return
       }
       remember(keys, { status: request.status, saving: false })
+      remember(
+        answer.skipped.map((skip) => sentKey(skip.code)),
+        null,
+      )
       setTicked(() => NONE)
+      if (answer.skipped.length) {
+        setNotice(answer.message || 'Saved.')
+        setProblem({ messages: answer.warnings, anyway: offer })
+        return
+      }
       setNotice(
         [answer.message, ...answer.warnings].filter(Boolean).join(' ') || 'Saved.',
       )
