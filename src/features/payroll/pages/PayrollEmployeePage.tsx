@@ -482,6 +482,14 @@ export function PayrollEmployeePage({
           employeeRef={payslipRef}
           who={row.employee.full_name}
           currentType={row.salary_type ?? ''}
+          currentSalary={
+            row.salary_type === 'hourly'
+              ? row.hourly_rate
+              : row.salary_type === 'monthly' && kind === 'month'
+                ? row.period_salary
+                : null
+          }
+          month={payslipMonth}
           onClose={() => setSalaryOpen(false)}
           onDone={(message) => {
             setSalaryOpen(false)

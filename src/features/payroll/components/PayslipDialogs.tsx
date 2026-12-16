@@ -16,6 +16,7 @@ import {
 import {
   usePayPayslips,
   useReopenPayslip,
+  usePayslip,
   useSaveEmployeeSalary,
 } from '../hooks/usePayroll.ts'
 
@@ -311,35 +312,63 @@ export function SalaryDialog({
   employeeRef,
   who,
   currentType,
+  currentSalary,
+  month,
   onClose,
   onDone,
 }: {
   employeeRef: string
   who: string
   currentType: string
+  /** The saved salary or hourly rate, when the page has it as a number. */
+  currentSalary: number | null
+  /** `YYYY-MM`, to read the saved tax code and NI category from that month's payslip. */
+  month: string
   onClose: () => void
   onDone: (message: string) => void
 }) {
   const { save, isSaving, error, reset } = useSaveEmployeeSalary()
-  const [type, setType] = useState(
+  const { payslip } = usePayslip(employeeRef, month)
+  const startType =
     (PAYROLL_SALARY_TYPES as readonly string[]).includes(currentType) &&
-      currentType !== 'none'
+    currentType !== 'none'
       ? currentType
-      : '',
-  )
-  const [salary, setSalary] = useState('')
-  const [taxCode, setTaxCode] = useState('')
-  const [niCategory, setNiCategory] = useState('')
+      : ''
+  const startSalary = currentSalary === null ? '' : String(currentSalary)
+  const startTax = payslip?.pay?.tax_code ?? ''
+  const startNi = payslip?.pay?.ni_category ?? ''
+  // A box shows what the backend has until the person types in it.
+  const [typed, setTyped] = useState<{
+    type?: string
+    salary?: string
+    taxCode?: string
+    niCategory?: string
+  }>({})
+  const type = typed.type ?? startType
+  const salary = typed.salary ?? startSalary
+  const taxCode = typed.taxCode ?? startTax
+  const niCategory = typed.niCategory ?? startNi
+  const setType = (value: string) => setTyped((old) => ({ ...old, type: value }))
+  const setSalary = (value: string) => setTyped((old) => ({ ...old, salary: value }))
+  const setTaxCode = (value: string) => setTyped((old) => ({ ...old, taxCode: value }))
+  const setNiCategory = (value: string) =>
+    setTyped((old) => ({ ...old, niCategory: value }))
   const [asking, setAsking] = useState(false)
   const [showError, setShowError] = useState(false)
 
   const amount = salary.trim() === '' ? null : Number(salary)
   const amountBad = amount !== null && (!Number.isFinite(amount) || amount < 0)
   const body: EmployeeSalaryBody = {
-    ...(type ? { salary_type: type } : {}),
-    ...(amount !== null && !amountBad ? { salary: amount } : {}),
-    ...(taxCode.trim() ? { tax_code: taxCode.trim().toUpperCase() } : {}),
-    ...(niCategory.trim() ? { ni_category: niCategory.trim().toUpperCase() } : {}),
+    ...(type && type !== startType ? { salary_type: type } : {}),
+    ...(amount !== null && !amountBad && salary !== startSalary
+      ? { salary: amount }
+      : {}),
+    ...(taxCode.trim() && taxCode.trim() !== startTax
+      ? { tax_code: taxCode.trim().toUpperCase() }
+      : {}),
+    ...(niCategory.trim() && niCategory.trim() !== startNi
+      ? { ni_category: niCategory.trim().toUpperCase() }
+      : {}),
   }
   const changed = Object.keys(body).length > 0
 
@@ -405,7 +434,7 @@ export function SalaryDialog({
           label="Pay type"
           value={type}
           options={[
-            { value: '', label: 'Keep the current one' },
+            { value: '', label: 'Not set' },
             ...PAYROLL_SALARY_TYPES.filter((value) => value !== 'none').map((value) => ({
               value,
               label: cap(value),
