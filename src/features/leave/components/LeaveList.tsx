@@ -3,6 +3,7 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   EyeIcon,
+  PencilIcon,
   SearchIcon,
   XCircleIcon,
   XIcon,
@@ -13,7 +14,7 @@ import {
   ROW_ACTION_ICON,
   ROW_ACTIONS,
 } from '../../../components/ui/rowActions.ts'
-import type { LeaveItem } from '../../../lib/api/leave.ts'
+import type { LeaveItem, LeaveType } from '../../../lib/api/leave.ts'
 import { formatDate, formatDateTime, formatDateTimeAmPm } from '../../../lib/format.ts'
 
 import type { LeaveAction } from '../hooks/useLeaveWrites.ts'
@@ -25,6 +26,7 @@ import {
   partOfDayText,
 } from '../utils/format.ts'
 import { LeaveDetailsDialog } from './LeaveDetailsDialog.tsx'
+import { LeaveEditDialog } from './LeaveEditDialog.tsx'
 import { LeaveStatusBadge } from './LeaveStatusBadge.tsx'
 
 /** The time of day on the store's clock, 12-hour with AM / PM ("06:20 AM"). */
@@ -51,6 +53,10 @@ interface LeaveListProps {
   onAction: (item: LeaveItem, action: LeaveAction) => void
   onRetry: () => void
   onClearFilters?: () => void
+  /** The leave types for the edit window (HR / administrators). */
+  leaveTypes?: LeaveType[]
+  /** Told the backend's message after a correction was saved. */
+  onNotice?: (message: string) => void
 }
 
 function Message({ children }: { children: ReactNode }) {
@@ -91,11 +97,14 @@ function ActionCell({
   item,
   decideOnly,
   onView,
+  onEdit,
   onAction,
 }: {
   item: LeaveItem
   decideOnly: boolean
   onView: (item: LeaveItem) => void
+  /** HR / administrators: opens the edit window. */
+  onEdit?: (item: LeaveItem) => void
   onAction: (item: LeaveItem, action: LeaveAction) => void
 }) {
   const who = item.employeeName || 'employee'
@@ -112,6 +121,17 @@ function ActionCell({
       >
         <EyeIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
       </button>
+      {decideOnly && onEdit && (
+        <button
+          type="button"
+          aria-label={`Edit leave of ${who}`}
+          title="Edit"
+          onClick={() => onEdit(item)}
+          className={`${ROW_ACTION} ${outline('border-border-strong')}`}
+        >
+          <PencilIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+        </button>
+      )}
       {decideOnly && item.canDecide && (
         <>
           <button
@@ -164,10 +184,13 @@ export function LeaveList({
   onAction,
   onRetry,
   onClearFilters,
+  leaveTypes = [],
+  onNotice,
 }: LeaveListProps) {
   const requests = mode === 'requests'
   const columns = requests ? 8 : 7
   const [viewing, setViewing] = useState<LeaveItem | null>(null)
+  const [editing, setEditing] = useState<LeaveItem | null>(null)
 
   if (error) {
     return (
@@ -294,6 +317,7 @@ export function LeaveList({
                         item={item}
                         decideOnly={requests}
                         onView={setViewing}
+                        onEdit={onNotice ? setEditing : undefined}
                         onAction={onAction}
                       />
                     </td>
@@ -308,6 +332,18 @@ export function LeaveList({
           decideOnly={requests}
           onClose={() => setViewing(null)}
           onAction={onAction}
+          onEdit={requests && onNotice ? setEditing : undefined}
+        />
+      )}
+      {editing && (
+        <LeaveEditDialog
+          item={editing}
+          leaveTypes={leaveTypes}
+          onClose={() => setEditing(null)}
+          onDone={(message) => {
+            setEditing(null)
+            onNotice?.(message)
+          }}
         />
       )}
     </>

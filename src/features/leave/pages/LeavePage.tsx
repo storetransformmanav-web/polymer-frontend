@@ -275,6 +275,12 @@ export function LeavePage() {
                   onAction={ask}
                   onRetry={requests.retry}
                   onClearFilters={requests.resetFilters}
+                  leaveTypes={
+                    requests.data?.leaveTypes.length
+                      ? requests.data.leaveTypes
+                      : (mine.data?.leaveTypes ?? [])
+                  }
+                  onNotice={setNotice}
                 />
               </HighlightQuery>
               {requests.data && requests.data.total > 0 && (

@@ -23,14 +23,17 @@ import { readOrderSummary, type OrderSummary } from './orderSummary.ts'
 import {
   readLeaveList,
   readLeaveTypeWrite,
+  readLeaveDetail,
   readLeavePreview,
   readLeaveWrite,
   readMyLeave,
   type LeaveApplyBody,
+  type LeaveDetail,
   type LeaveItem,
   type LeaveList,
   type LeaveListParams,
   type LeavePreview,
+  type LeaveUpdateBody,
   type LeaveTypeBody,
   type LeaveTypeUpdateBody,
   type LeaveTypeSetting,
@@ -264,6 +267,8 @@ export const ENDPOINTS = {
       `/hr/attendance/requests/${encodeURIComponent(id)}/${action}`,
     /** `POST` — counts the days of a request before it is sent. */
     leavePreview: '/hr/leave/preview',
+    /** `GET` one request with its timeline; `PUT` corrects it (a `change_reason` is required). */
+    leaveItem: (id: string) => `/hr/leave/${encodeURIComponent(id)}`,
     /** `POST` — `action` is `approve`, `reject` or `cancel` (body `{ note? }`). */
     leaveAction: (id: string, action: 'approve' | 'reject' | 'cancel') =>
       `/hr/leave/${encodeURIComponent(id)}/${action}`,
@@ -6335,6 +6340,21 @@ export const api = {
         params: year ? { year } : undefined,
       })
       return readMyLeave(data)
+    },
+
+    /** One request with its timeline (`GET /hr/leave/{id}`). */
+    async leaveDetail(id: string): Promise<LeaveDetail> {
+      const data = await apiClient.get(ENDPOINTS.hr.leaveItem(id))
+      return readLeaveDetail(data)
+    },
+
+    /** Corrects a request (`PUT /hr/leave/{id}`, `change_reason` required). Never retried. */
+    async updateLeave(
+      id: string,
+      body: LeaveUpdateBody,
+    ): Promise<{ leave: LeaveItem | null; message: string }> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.hr.leaveItem(id), body)
+      return readLeaveWrite(data)
     },
 
     /** Counts the days of a request before it is sent (`POST /hr/leave/preview`). */

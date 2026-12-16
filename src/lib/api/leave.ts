@@ -297,6 +297,85 @@ export function readLeavePreview(data: unknown): LeavePreview {
   }
 }
 
+/** One line of a request's timeline: when, who, and what happened. */
+export interface LeaveTimelineEntry {
+  when: string
+  who: string
+  /** The backend's own words ("Grace Lin approved it"). */
+  what: string
+}
+
+/** `GET /hr/leave/{id}`: the request, what the viewer may do with it, and its timeline. */
+export interface LeaveDetail {
+  leave: LeaveItem
+  timeline: LeaveTimelineEntry[]
+  /** `null` when the backend says nothing: the button then shows and the backend decides. */
+  canEdit: boolean | null
+  /** Who asked, approved or last changed it, when the answer carries them. */
+  requestedBy: string
+  decidedBy: string
+  message: string
+}
+
+/**
+ * The body of `PUT /hr/leave/{id}`: the reason for the change is required, and only the fields that
+ * change are sent next to it.
+ */
+export interface LeaveUpdateBody {
+  change_reason: string
+  leave_type?: string
+  start_date?: string
+  end_date?: string
+  /** `am` or `pm`; `null` makes it a whole day again. */
+  half_day?: 'am' | 'pm' | null
+  reason?: string
+}
+
+function readTimeline(value: unknown): LeaveTimelineEntry[] {
+  return list(value).flatMap((raw) => {
+    if (typeof raw === 'string')
+      return raw.trim() ? [{ when: '', who: '', what: raw.trim() }] : []
+    if (!isRaw(raw)) return []
+    const what = text(
+      raw.message ?? raw.description ?? raw.text ?? raw.what ?? raw.action ?? raw.event,
+    )
+    if (!what) return []
+    return [
+      {
+        when: text(raw.at ?? raw.when ?? raw.created_at ?? raw.date ?? raw.time),
+        who: firstPersonName(raw.by_name, raw.by, raw.user_name, raw.user, raw.actor),
+        what,
+      },
+    ]
+  })
+}
+
+/**
+ * `GET /hr/leave/{id}`. The request sits under `leave` (or is the answer itself) and its timeline
+ * under `timeline` (also tried: `history`, `events`), beside it or inside it. The field names are
+ * assumptions to check in the Network tab.
+ */
+export function readLeaveDetail(data: unknown): LeaveDetail {
+  const root = isRaw(data) ? data : {}
+  const body = isRaw(root.leave) ? root.leave : root
+  const leave = readLeaveItem(body)
+  if (!leave) throw new ApiError('The leave details were not in the expected form.')
+  const pick = (key: string) => root[key] ?? body[key]
+  const can = pick('can_edit')
+  return {
+    leave,
+    timeline: readTimeline(pick('timeline') ?? pick('history') ?? pick('events')),
+    canEdit: can === undefined || can === null ? null : flag(can),
+    requestedBy: firstPersonName(
+      pick('requested_by'),
+      pick('applied_by'),
+      pick('created_by'),
+    ),
+    decidedBy: firstPersonName(pick('decided_by'), pick('approved_by')),
+    message: text(root.message),
+  }
+}
+
 /** One leave type as HRMS → Settings keeps it (`GET /hr/settings/leave-types`). */
 export interface LeaveTypeSetting {
   code: string

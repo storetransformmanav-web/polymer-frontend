@@ -2,13 +2,22 @@ import type { ReactNode } from 'react'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import {
   CalendarCheckIcon,
+  CalendarIcon,
+  CheckCircleIcon,
   CheckIcon,
+  ClipboardCheckIcon,
+  ClockIcon,
+  FileTextIcon,
+  LayersIcon,
+  PencilIcon,
+  UserCogIcon,
+  UsersIcon,
   XCircleIcon,
   XIcon,
 } from '../../../components/ui/icons.tsx'
 import type { LeaveItem } from '../../../lib/api/leave.ts'
 import { formatDateTime } from '../../../lib/format.ts'
-import type { LeaveAction } from '../hooks/useLeaveWrites.ts'
+import { useLeaveDetail, type LeaveAction } from '../hooks/useLeaveWrites.ts'
 import {
   appliedText,
   dayText,
@@ -22,16 +31,29 @@ import { LeaveStatusBadge } from './LeaveStatusBadge.tsx'
 const BUTTON =
   'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 text-[0.82rem] font-semibold transition-colors'
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({
+  label,
+  icon,
+  children,
+}: {
+  label: string
+  icon: ReactNode
+  children: ReactNode
+}) {
   return (
-    <div className="border-border grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3 border-b py-2 last:border-b-0">
-      <dt className="text-text-muted text-[0.8rem]">{label}</dt>
-      <dd className="text-text m-0 text-[0.86rem] font-medium break-words whitespace-pre-wrap">
+    <div className="border-border grid grid-cols-[10.5rem_minmax(0,1fr)] items-center gap-4 border-b last:border-b-0">
+      <dt className="bg-accent-tint/50 text-text-muted flex items-center gap-2.5 self-stretch px-3 py-2.5 text-[0.82rem]">
+        <span className="text-text-muted shrink-0">{icon}</span>
+        {label}
+      </dt>
+      <dd className="text-text m-0 py-2.5 text-[0.9rem] font-medium break-words whitespace-pre-wrap">
         {children}
       </dd>
     </div>
   )
 }
+
+const ICON = { width: 16, height: 16 } as const
 
 interface LeaveDetailsDialogProps {
   item: LeaveItem
@@ -40,6 +62,8 @@ interface LeaveDetailsDialogProps {
   onClose: () => void
   /** The dialog closes first; the page then opens the usual "Are you sure?" question. */
   onAction: (item: LeaveItem, action: LeaveAction) => void
+  /** HR / administrators correct the request: the page opens the edit window. */
+  onEdit?: (item: LeaveItem) => void
 }
 
 /**
@@ -53,13 +77,31 @@ export function LeaveDetailsDialog({
   decideOnly,
   onClose,
   onAction,
+  onEdit,
 }: LeaveDetailsDialogProps) {
+  // The row on screen shows at once; the full record (and its timeline) replaces it when it arrives.
+  const loaded = useLeaveDetail(item.id)
+  const shown = loaded.detail
+    ? {
+        ...item,
+        ...loaded.detail.leave,
+        employeeName: loaded.detail.leave.employeeName || item.employeeName,
+        employeeCode: loaded.detail.leave.employeeCode || item.employeeCode,
+        leaveName: loaded.detail.leave.leaveName || item.leaveName,
+        reason: loaded.detail.leave.reason || item.reason,
+        createdAt: loaded.detail.leave.createdAt || item.createdAt,
+        canCancel: item.canCancel,
+        canDecide: item.canDecide,
+      }
+    : item
+  const timeline = loaded.detail?.timeline ?? []
+  const canEdit = decideOnly && Boolean(onEdit) && loaded.detail?.canEdit !== false
   const canCancel = item.canCancel && !decideOnly
   const act = (action: LeaveAction) => {
     onClose()
     onAction(item, action)
   }
-  const applied = appliedText(item.createdAt, formatDateTime)
+  const applied = appliedText(shown.createdAt, formatDateTime)
 
   return (
     <Dialog
@@ -72,8 +114,8 @@ export function LeaveDetailsDialog({
           <CalendarCheckIcon width={18} height={18} />
         </span>
       }
-      heading={leaveTypeName(item)}
-      subtitle={item.employeeName || undefined}
+      heading={leaveTypeName(shown)}
+      subtitle={shown.employeeName || undefined}
       onClose={onClose}
       footer={
         <>
@@ -105,6 +147,19 @@ export function LeaveDetailsDialog({
               </button>
             </>
           )}
+          {canEdit && onEdit && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                onEdit(shown)
+              }}
+              className={`${BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
+            >
+              <PencilIcon width={14} height={14} />
+              Edit
+            </button>
+          )}
           {canCancel && (
             <button
               type="button"
@@ -119,26 +174,107 @@ export function LeaveDetailsDialog({
       }
     >
       <dl className="m-0 flex flex-col">
-        {item.employeeName && (
-          <Row label="Employee">
-            {item.employeeName}
-            {item.employeeCode && (
-              <span className="text-text-muted"> · {item.employeeCode}</span>
+        {shown.employeeName && (
+          <Row label="Employee" icon={<UsersIcon {...ICON} />}>
+            {shown.employeeName}
+            {shown.employeeCode && (
+              <span className="text-text-muted"> · {shown.employeeCode}</span>
             )}
           </Row>
         )}
-        <Row label="Leave type">{leaveTypeName(item)}</Row>
-        <Row label="Start date">{dayText(item.startDate)}</Row>
-        <Row label="End date">{endDayText(item)}</Row>
-        <Row label="Part of the day">{partOfDayText(item)}</Row>
-        <Row label="Days">{daysText(item.days)}</Row>
-        <Row label="Status">
-          <LeaveStatusBadge item={item} />
+        <Row label="Leave type" icon={<LayersIcon {...ICON} />}>
+          {leaveTypeName(shown)}
         </Row>
-        <Row label="Reason">{item.reason || '—'}</Row>
-        {item.decisionNote && <Row label="Decision note">{item.decisionNote}</Row>}
-        <Row label="Applied at">{applied}</Row>
+        <Row label="Start date" icon={<CalendarIcon {...ICON} />}>
+          {dayText(shown.startDate)}
+        </Row>
+        <Row label="End date" icon={<CalendarIcon {...ICON} />}>
+          {endDayText(shown)}
+        </Row>
+        <Row label="Part of the day" icon={<ClockIcon {...ICON} />}>
+          {partOfDayText(shown)}
+        </Row>
+        <Row label="Days" icon={<CalendarIcon {...ICON} />}>
+          {daysText(shown.days)}
+        </Row>
+        <Row label="Status" icon={<CheckCircleIcon {...ICON} className="text-accent" />}>
+          <LeaveStatusBadge item={shown} />
+        </Row>
+        <Row label="Reason" icon={<FileTextIcon {...ICON} />}>
+          {shown.reason || '—'}
+        </Row>
+        {shown.decisionNote && (
+          <Row label="Decision note" icon={<FileTextIcon {...ICON} />}>
+            {shown.decisionNote}
+          </Row>
+        )}
+        {loaded.detail?.requestedBy && (
+          <Row label="Asked by" icon={<UsersIcon {...ICON} />}>
+            {loaded.detail.requestedBy}
+          </Row>
+        )}
+        {loaded.detail?.decidedBy && (
+          <Row label="Decided by" icon={<UserCogIcon {...ICON} />}>
+            {loaded.detail.decidedBy}
+          </Row>
+        )}
+        <Row label="Applied at" icon={<ClockIcon {...ICON} />}>
+          {applied}
+        </Row>
       </dl>
+      <section
+        aria-label="Timeline"
+        className="border-border bg-accent-tint/30 mt-4 overflow-hidden rounded-xl border"
+      >
+        <h3 className="text-text m-0 flex items-center gap-2.5 px-3.5 py-2.5 text-[1rem] font-bold">
+          <ClipboardCheckIcon width={18} height={18} className="text-accent" />
+          Timeline
+        </h3>
+        <div className="bg-bg px-4 py-3">
+          {loaded.isPending ? (
+            <p role="status" className="text-text-muted m-0 text-[0.8rem]">
+              Loading the timeline…
+            </p>
+          ) : timeline.length > 0 ? (
+            <ol className="m-0 flex list-none flex-col p-0">
+              {timeline.map((entry, index) => (
+                <li
+                  key={`${entry.when}-${index}`}
+                  className="relative pb-3 pl-6 last:pb-0"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="bg-accent absolute top-1.5 left-0 h-2.5 w-2.5 rounded-full"
+                  />
+                  {index < timeline.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="bg-accent-tint absolute top-4 bottom-0 left-[4px] w-0.5"
+                    />
+                  )}
+                  <span className="text-text-muted block text-[0.8rem]">
+                    {[
+                      entry.when && !Number.isNaN(new Date(entry.when).getTime())
+                        ? formatDateTime(entry.when)
+                        : entry.when,
+                      entry.who,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  <span className="text-text block text-[0.95rem] font-medium break-words">
+                    {entry.what}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-text-muted m-0 text-[0.8rem]">
+              {loaded.error ?? 'Nothing has happened to this request yet.'}
+            </p>
+          )}
+        </div>
+      </section>
     </Dialog>
   )
 }

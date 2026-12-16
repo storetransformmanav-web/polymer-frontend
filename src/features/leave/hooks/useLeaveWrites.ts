@@ -5,6 +5,7 @@ import type {
   LeaveApplyBody,
   LeaveItem,
   LeaveList,
+  LeaveUpdateBody,
   MyLeave,
 } from '../../../lib/api/leave.ts'
 
@@ -33,6 +34,69 @@ export function useApplyLeave() {
   return {
     apply: mutation.mutateAsync,
     isApplying: mutation.isPending,
+    error: mutation.error ? toUserMessage(mutation.error) : null,
+    reset: mutation.reset,
+  }
+}
+
+/**
+ * One request with its timeline (`GET /hr/leave/{id}`), asked for only when its details window is
+ * open. The row already on screen is shown meanwhile; a failure only adds a quiet note.
+ */
+export function useLeaveDetail(id: string) {
+  const query = useQuery({
+    queryKey: ['leave', 'detail', id],
+    queryFn: () => api.hr.leaveDetail(id),
+    retry: false,
+    staleTime: 30_000,
+  })
+  return {
+    detail: query.data ?? null,
+    isPending: query.isPending,
+    error: query.isError ? toUserMessage(query.error) : null,
+  }
+}
+
+/**
+ * Corrects a request (`PUT /hr/leave/{id}`, a `change_reason` is required). Never retried. The row is
+ * replaced by the leave in the answer in every cached list, then every leave query is read again
+ * (balances, counts and the timeline).
+ */
+export function useUpdateLeave() {
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: (request: { id: string; body: LeaveUpdateBody }) =>
+      api.hr.updateLeave(request.id, request.body),
+    onSuccess: (answer) => {
+      const leave = answer.leave
+      if (leave) {
+        queryClient.setQueriesData<LeaveList>({ queryKey: ['leave', 'list'] }, (old) =>
+          old
+            ? {
+                ...old,
+                items: old.items.map((item) =>
+                  item.id === leave.id ? merge(item, leave) : item,
+                ),
+              }
+            : old,
+        )
+        queryClient.setQueriesData<MyLeave>({ queryKey: ['leave', 'me'] }, (old) =>
+          old
+            ? {
+                ...old,
+                items: old.items.map((item) =>
+                  item.id === leave.id ? merge(item, leave) : item,
+                ),
+              }
+            : old,
+        )
+      }
+      return queryClient.invalidateQueries({ queryKey: ['leave'] })
+    },
+  })
+  return {
+    save: mutation.mutateAsync,
+    isSaving: mutation.isPending,
     error: mutation.error ? toUserMessage(mutation.error) : null,
     reset: mutation.reset,
   }
