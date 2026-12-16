@@ -1,39 +1,9 @@
-import {
-  addDays,
-  RANGE_PRESETS,
-  toYmd,
-  type RangePreset,
-} from '../../../components/ui/dateRange.ts'
 import type { BadgeTone } from '../../../components/ui/Badge.tsx'
 import { getStoreTimeZone } from '../../../lib/storeTime.ts'
 
 /** The API refuses a range longer than this many days. */
 export const MAX_RANGE_DAYS = 93
 const DAY_MS = 86_400_000
-
-/**
- * The date filter's quick choices: the usual ones ("All Time" is both dates empty, see
- * `api/allAttendance.ts`) and the longest single range the API reads, ending today.
- */
-export const ATTENDANCE_RANGE_PRESETS: RangePreset[] = [
-  ...RANGE_PRESETS.slice(0, 3),
-  {
-    // The page opens on this: the 1st of the current month to today.
-    label: 'This Month',
-    range: (today) => ({
-      from: toYmd(new Date(today.getFullYear(), today.getMonth(), 1)),
-      to: toYmd(today),
-    }),
-  },
-  ...RANGE_PRESETS.slice(3),
-  {
-    label: `Last ${MAX_RANGE_DAYS} Days`,
-    range: (today) => ({
-      from: toYmd(addDays(today, 1 - MAX_RANGE_DAYS)),
-      to: toYmd(today),
-    }),
-  },
-]
 
 const parseDay = (value: string): number | null => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)

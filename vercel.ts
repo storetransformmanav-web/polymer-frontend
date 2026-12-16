@@ -38,7 +38,7 @@ const contentSecurityPolicy: string = [
     'https://shopify-video-production-core-originals.storage.googleapis.com',
     'https://storage.googleapis.com/threed-models-production/',
   ].join(' '),
-  'frame-src https://accounts.google.com/gsi/ https://www.youtube-nocookie.com',
+  'frame-src https://accounts.google.com/gsi/ https://www.youtube-nocookie.com blob:',
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

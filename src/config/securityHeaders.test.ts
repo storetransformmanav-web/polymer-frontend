@@ -89,6 +89,8 @@ describe('vercel.ts security headers', () => {
     expect(csp['frame-src']).toEqual([
       'https://accounts.google.com/gsi/',
       'https://www.youtube-nocookie.com',
+      // The payslip PDF preview: fetched with the login, then shown from memory.
+      'blob:',
     ])
   })
 

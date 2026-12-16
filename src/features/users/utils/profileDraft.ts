@@ -19,8 +19,6 @@ export type EmployeeField =
   | 'joining_date'
   | 'leaving_date'
   | 'date_of_birth'
-  | 'shift_start'
-  | 'late_grace_minutes'
   | 'address_line1'
   | 'address_line2'
   | 'city'
@@ -56,8 +54,6 @@ export const FIELD_LABELS: Record<ProfileField, string> = {
   manager_user_id: 'Manager',
   joining_date: 'Joining date',
   leaving_date: 'Leaving date',
-  shift_start: 'Shift starts',
-  late_grace_minutes: 'Late grace (minutes)',
   date_of_birth: 'Date of birth',
   tax_code: 'Tax code',
   ni_number: 'NI number',
@@ -91,10 +87,6 @@ export function readEmployee(user: UserDetail, field: EmployeeField): string {
       return text(e?.leaving_date).slice(0, 10)
     case 'date_of_birth':
       return text(e?.date_of_birth).slice(0, 10)
-    case 'shift_start':
-      return text(e?.shift_start)
-    case 'late_grace_minutes':
-      return e?.late_grace_minutes == null ? '' : String(e.late_grace_minutes)
     case 'address_line1':
       return text(e?.address?.line1)
     case 'address_line2':
@@ -175,11 +167,11 @@ const ACCOUNT_FIELDS: ReadonlySet<ProfileField> = new Set<ProfileField>([
 /** One `PUT /users/{user_id}` body holding every change (only the changed employee details). */
 export function buildProfileBody(user: UserDetail, draft: ProfileDraft): UserUpdateBody {
   const account: UserChange = {}
-  const employee: Record<string, string | number> = {}
+  const employee: Record<string, string> = {}
   for (const field of changedFields(draft)) {
     const value = sendValue(draft, field)
     if (ACCOUNT_FIELDS.has(field)) account[field as AccountField] = value
-    else employee[field] = field === 'late_grace_minutes' ? Number(value) : value
+    else employee[field] = value
   }
   const body = buildUserUpdateBody(user, account)
   return Object.keys(employee).length > 0

@@ -471,7 +471,7 @@ export function PayrollEmployeePage({
                 </span>
                 {canManage && code && (
                   <div className="ml-auto flex flex-wrap gap-2">
-                    {row.can_undo !== false && (
+                    {row.can_undo === true && (
                       <button
                         type="button"
                         aria-haspopup="dialog"
@@ -481,7 +481,7 @@ export function PayrollEmployeePage({
                         Set to Not confirmed
                       </button>
                     )}
-                    {row.can_confirm !== false && (
+                    {row.can_confirm === true && (
                       <button
                         type="button"
                         aria-haspopup="dialog"
@@ -539,7 +539,6 @@ export function PayrollEmployeePage({
       {confirmRequest && period && (
         <ConfirmPayDialog
           request={confirmRequest}
-          period={kind}
           dateFrom={period.date_from}
           periodLabel={period.label}
           onClose={() => setConfirmRequest(null)}

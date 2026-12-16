@@ -154,8 +154,6 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
             'department',
             'joining_date',
             'leaving_date',
-            'shift_start',
-            'late_grace_minutes',
             'tax_code',
             'ni_number',
             'ni_category',
@@ -179,12 +177,6 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
               </Row>
             </div>
             <div className="border-border min-w-0 md:border-l md:pl-4">
-              <Row label="Shift starts">
-                {cell('shift_start', 'Shift starts', 'time')}
-              </Row>
-              <Row label="Late grace (min)">
-                {cell('late_grace_minutes', 'Late grace (minutes)', 'number')}
-              </Row>
               <Row label="Tax code">{cell('tax_code', 'Tax code')}</Row>
               <Row label="NI number">{cell('ni_number', 'NI number')}</Row>
               <Row label="NI category">{cell('ni_category', 'NI category')}</Row>

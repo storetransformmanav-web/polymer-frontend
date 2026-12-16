@@ -20,9 +20,8 @@ export interface PayslipSaveBody {
   income_tax?: number | null
   national_insurance?: number | null
   pension?: number | null
-  student_loan?: number | null
-  /** `null` = work it out automatically. */
-  absence_deduction?: number | null
+  /** The "Totals since April" figures, under the names the backend sends them. */
+  opening?: Record<string, number | null>
   note?: string | null
   other_payments?: PayslipLineInput[]
   other_deductions?: PayslipLineInput[]
@@ -100,6 +99,9 @@ const payslipSchema = z.object({
     .transform((value) => value ?? null),
   month: word,
   month_label: word,
+  /** `salary_only`, `to_confirm`, `ready` or `paid`. */
+  stage: word,
+  salary_text: word,
   /** `pending` or `paid`. */
   status: word,
   status_label: word,
@@ -117,8 +119,21 @@ const payslipSchema = z.object({
         .array(lineSchema)
         .nullish()
         .transform((value) => value ?? []),
-      absence_automatic: maybeNum,
-      absence_deduction: maybeNum,
+      // What the backend would use for an empty Tax, NI or pension box.
+      income_tax_automatic: z.unknown().optional(),
+      national_insurance_automatic: z.unknown().optional(),
+      pension_automatic: z.unknown().optional(),
+      // Their shapes are not documented: shown as they come (see `utils/payslipDetails.ts`).
+      address: z.unknown().optional(),
+      period: z.unknown().optional(),
+      company: z.unknown().optional(),
+      taxable_gross_pay: z.unknown().optional(),
+      taxable_gross_pay_text: z.unknown().optional(),
+      employer_ni: z.unknown().optional(),
+      employer_ni_text: z.unknown().optional(),
+      employer_pension: z.unknown().optional(),
+      employer_pension_text: z.unknown().optional(),
+      year_to_date: z.unknown().optional(),
       gross_pay: num,
       total_deductions: num,
       net_pay: num,
@@ -133,8 +148,7 @@ const payslipSchema = z.object({
       income_tax: maybeNum,
       national_insurance: maybeNum,
       pension: maybeNum,
-      student_loan: maybeNum,
-      absence_deduction: maybeNum,
+      opening: z.unknown().optional(),
       note: maybeWord,
       other_payments: z
         .array(inputLineSchema)

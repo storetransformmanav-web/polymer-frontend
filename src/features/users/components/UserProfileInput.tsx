@@ -48,13 +48,7 @@ export function UserProfileInput({
   const changed = value.trim() !== draft.base[field].trim()
   const error = errors[field]
   const className = `${INPUT} ${changed ? 'border-accent' : 'border-border'}`
-  const type = DATE_FIELDS.has(field)
-    ? 'date'
-    : field === 'shift_start'
-      ? 'time'
-      : field === 'email'
-        ? 'email'
-        : 'text'
+  const type = DATE_FIELDS.has(field) ? 'date' : field === 'email' ? 'email' : 'text'
 
   return (
     <span className="flex min-w-0 flex-col gap-1">
@@ -72,11 +66,11 @@ export function UserProfileInput({
           placeholder={UK_PLACEHOLDERS[field]}
           maxLength={UK_LIMITS[field]}
           value={value}
-          onClick={type === 'date' || type === 'time' ? openCalendar : undefined}
+          onClick={type === 'date' ? openCalendar : undefined}
           onChange={(event) =>
             onChange(
               field,
-              DATE_FIELDS.has(field) || field === 'shift_start'
+              DATE_FIELDS.has(field)
                 ? event.target.value
                 : filterUkInput(field, event.target.value),
             )

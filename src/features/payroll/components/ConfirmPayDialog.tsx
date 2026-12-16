@@ -3,10 +3,7 @@ import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { CheckCircleIcon } from '../../../components/ui/icons.tsx'
 import { ApiError } from '../../../lib/api/ApiError.ts'
-import type {
-  PayrollConfirmationStatus,
-  PayrollPeriodKind,
-} from '../../../lib/api/payroll.ts'
+import type { PayrollConfirmationStatus } from '../../../lib/api/payroll.ts'
 import { MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useConfirmPayroll } from '../hooks/usePayroll.ts'
 
@@ -23,8 +20,7 @@ export interface ConfirmRequest {
 
 interface ConfirmPayDialogProps {
   request: ConfirmRequest
-  period: PayrollPeriodKind
-  /** The first day of the period on screen (`YYYY-MM-DD`), as the backend answered it. */
+  /** The first day of the month on screen (`YYYY-MM-DD`), as the backend answered it. */
   dateFrom: string
   periodLabel: string
   onClose: () => void
@@ -38,7 +34,6 @@ interface ConfirmPayDialogProps {
  */
 export function ConfirmPayDialog({
   request,
-  period,
   dateFrom,
   periodLabel,
   onClose,
@@ -59,10 +54,7 @@ export function ConfirmPayDialog({
       const answer = await write.save({
         employees: request.employees.map((item) => item.code),
         status: request.status,
-        period,
-        ...(period === 'month'
-          ? { month: dateFrom.slice(0, 7) }
-          : { week: dateFrom.slice(0, 10) }),
+        month: dateFrom.slice(0, 7),
         ...(anyway ? { accept_warnings: true } : {}),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       })

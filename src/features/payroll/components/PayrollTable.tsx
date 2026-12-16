@@ -8,7 +8,6 @@ import {
   ROW_ACTIONS,
 } from '../../../components/ui/rowActions.ts'
 import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
-import { Switch } from '../../../components/ui/Switch.tsx'
 import { formatCurrency } from '../../../lib/format.ts'
 import type { PayrollRow, PayrollSort } from '../../../lib/api/payroll.ts'
 import { shortNote } from '../utils/format.ts'
@@ -40,8 +39,10 @@ interface PayrollTableProps {
    * Confirmation and Payment columns.
    */
   canManage: boolean
-  /** A row's confirmation toggle was pressed; `confirmed` is what it should become. */
-  onToggleConfirm?: (row: PayrollRow, confirmed: boolean) => void
+  /** Leaves out Total pay, Payment and Confirmation: a manager's view of the running month. */
+  hidePay?: boolean
+  /** A row's Yes button was pressed: confirm that employee's pay. */
+  onConfirm?: (row: PayrollRow) => void
   /** Employee codes ticked; the checkbox column shows only with `onToggle`. */
   selected?: ReadonlySet<string>
   onToggle?: (code: string) => void
@@ -66,13 +67,16 @@ function Avatar({ initials }: { initials: string }) {
 
 const PILL = 'rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold whitespace-nowrap'
 
-/** Paid or pending, and the toggle that says whether HR has confirmed the pay. */
+/**
+ * Paid or pending, and the **Yes** button that confirms the pay. Once confirmed it stays a plain
+ * "Yes": the list has no way back.
+ */
 function ManagerCells({
   row,
-  onToggleConfirm,
+  onConfirm,
 }: {
   row: PayrollRow
-  onToggleConfirm: PayrollTableProps['onToggleConfirm']
+  onConfirm: PayrollTableProps['onConfirm']
 }) {
   const payment = rowPayment(row)
   const confirmation = rowConfirmation(row)
@@ -89,30 +93,42 @@ function ManagerCells({
         )}
       </td>
       <td className={`${TD} text-center`}>
-        {/* Always a toggle: off until the row says it is confirmed. */}
-        <span
-          title={[confirmation?.label, confirmation?.by, confirmation?.on]
-            .filter(Boolean)
-            .join(', ')}
-          className="inline-flex flex-col items-center gap-0.5"
-        >
-          <Switch
-            hideLabel
-            label={`Pay confirmed for ${row.employee.full_name}`}
-            checked={confirmed}
-            disabled={
-              !onToggleConfirm ||
-              !row.employee.employee_code ||
-              (confirmed ? row.can_undo : row.can_confirm) === false
-            }
-            onChange={(on) => onToggleConfirm?.(row, on)}
-          />
-          {confirmation?.tone === 'changed' && (
-            <span className="text-warning text-[0.72rem] font-semibold">
-              {confirmation.label}
-            </span>
-          )}
-        </span>
+        {/* A week has no confirmation; the button works only when the backend allows it. */}
+        {!confirmation && row.can_confirm !== true ? (
+          '—'
+        ) : (
+          <span
+            title={[confirmation?.label, confirmation?.by, confirmation?.on]
+              .filter(Boolean)
+              .join(', ')}
+            className="inline-flex flex-col items-center gap-0.5"
+          >
+            {confirmed ? (
+              <span className={`${PILL} bg-success-bg text-success`}>Yes</span>
+            ) : (
+              <button
+                type="button"
+                aria-label={`Confirm pay for ${row.employee.full_name}`}
+                disabled={
+                  !onConfirm || !row.employee.employee_code || row.can_confirm !== true
+                }
+                onClick={() => onConfirm?.(row)}
+                className="border-accent text-accent hover:bg-accent-tint cursor-pointer rounded-lg border bg-transparent px-4 py-1 text-[0.78rem] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50"
+              >
+                Yes
+              </button>
+            )}
+            {confirmation && (
+              <span
+                className={`text-[0.72rem] font-semibold ${
+                  confirmation.tone === 'changed' ? 'text-warning' : 'text-text-muted'
+                }`}
+              >
+                {confirmation.label}
+              </span>
+            )}
+          </span>
+        )}
       </td>
     </>
   )
@@ -126,7 +142,7 @@ function FinanceCells({ row, currency }: { row: PayrollRow; currency: string }) 
     <>
       <td className={`${TD} tabular-nums`}>{rowNetPay(row, currency) || '—'}</td>
       <td className={TD}>
-        <div>{confirmation?.by || '—'}</div>
+        <div>{confirmation?.by || confirmation?.label || '—'}</div>
         {confirmation?.on && (
           <div className="text-text-muted text-[0.74rem]">{confirmation.on}</div>
         )}
@@ -218,7 +234,8 @@ export function PayrollBreakdown({
         </div>
       ) : (
         <div className="bg-warning-bg text-warning border-warning min-w-0 flex-[1_1_440px] self-start border px-3.5 py-3 text-[0.82rem]">
-          {shortNote(row.note)}
+          {row.salary_text && <div className="font-bold">{row.salary_text}</div>}
+          {row.note}
         </div>
       )}
       <dl className="m-0 grid min-w-0 flex-[1_1_300px] grid-cols-2 content-start gap-x-7 text-[0.82rem]">
@@ -246,7 +263,8 @@ export function PayrollTable({
   order,
   onSort,
   canManage,
-  onToggleConfirm,
+  hidePay = false,
+  onConfirm,
   onEditPayslip,
   selected,
   onToggle,
@@ -256,7 +274,7 @@ export function PayrollTable({
 }: PayrollTableProps) {
   const navigate = useNavigate()
   const selectable = onToggle !== undefined
-  const columns = (selectable ? 12 : 11) + (canManage ? 1 : 2)
+  const columns = (selectable ? 12 : 11) + (canManage ? 1 : 2) - (hidePay ? 3 : 0)
   const codes = items.map((row) => row.employee.employee_code).filter(Boolean)
   const allOn = codes.length > 0 && codes.every((code) => selected?.has(code))
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
@@ -342,8 +360,8 @@ export function PayrollTable({
             </th>
             {sortable('worked', 'Worked')}
             <th className={TH}>Overtime</th>
-            {sortable('total_pay', 'Total pay')}
-            {canManage ? (
+            {!hidePay && sortable('total_pay', 'Total pay')}
+            {hidePay ? null : canManage ? (
               <>
                 <th className={`${TH} text-center`}>Payment</th>
                 <th className={`${TH} text-center`}>Confirmation</th>
@@ -447,22 +465,33 @@ export function PayrollTable({
                         )}
                       </td>
                       <td className={TD}>{row.overtime || '—'}</td>
-                      <td className={TD}>
-                        <span
-                          className={`inline-block max-w-[16rem] rounded-lg px-3 py-1.5 tabular-nums ${
-                            row.pay
-                              ? 'bg-accent-tint text-accent text-[0.88rem] font-bold'
-                              : 'bg-warning-bg text-warning text-[0.78rem] font-semibold'
-                          }`}
-                        >
-                          {row.pay
-                            ? row.pay.total_pay_text ||
+                      {!hidePay && (
+                        <td className={TD}>
+                          <span
+                            className={`inline-block max-w-[16rem] rounded-lg px-3 py-1.5 tabular-nums ${
+                              row.pay
+                                ? 'bg-accent-tint text-accent text-[0.88rem] font-bold'
+                                : 'bg-warning-bg text-warning text-[0.78rem] font-semibold'
+                            }`}
+                          >
+                            {row.pay ? (
+                              row.pay.total_pay_text ||
                               formatCurrency(row.pay.total_pay, currency)
-                            : shortNote(row.note) || '—'}
-                        </span>
-                      </td>
-                      {canManage ? (
-                        <ManagerCells row={row} onToggleConfirm={onToggleConfirm} />
+                            ) : (
+                              <>
+                                {row.salary_text && (
+                                  <span className="block">{row.salary_text}</span>
+                                )}
+                                <span className="block">
+                                  {shortNote(row.note) || '—'}
+                                </span>
+                              </>
+                            )}
+                          </span>
+                        </td>
+                      )}
+                      {hidePay ? null : canManage ? (
+                        <ManagerCells row={row} onConfirm={onConfirm} />
                       ) : (
                         <FinanceCells row={row} currency={currency} />
                       )}

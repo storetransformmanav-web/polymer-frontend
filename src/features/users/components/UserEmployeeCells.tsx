@@ -66,11 +66,10 @@ export function UserEmployeeCell({
       onCommit={(raw) => {
         const next = normalizeUkField(field, raw)
         if (next === saved) return
-        const employee: UserCreateEmployee =
-          field === 'late_grace_minutes'
-            ? { late_grace_minutes: Number(next) }
-            : // A date or time cleared is `null`: the API refuses an empty text for them.
-              { [field]: kind !== 'text' && next === '' ? null : next }
+        // A date cleared is `null`: the API refuses an empty text for it.
+        const employee: UserCreateEmployee = {
+          [field]: kind !== 'text' && next === '' ? null : next,
+        }
         onAsk({
           change: {
             label,

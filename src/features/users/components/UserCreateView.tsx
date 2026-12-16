@@ -153,8 +153,6 @@ const BLANK_EXTRA = {
   joiningDate: '',
   leavingDate: '',
   dateOfBirth: '',
-  shiftStart: '',
-  lateGrace: '',
   address1: '',
   address2: '',
   city: '',
@@ -205,9 +203,7 @@ function buildEmployee(extra: Extra): UserCreateEmployee | null {
   set('ni_category', extra.niCategory)
   set('emergency_name', extra.emergencyName)
   set('emergency_phone', extra.emergencyPhone)
-  set('shift_start', extra.shiftStart)
   set('security_pin', extra.pin)
-  if (extra.lateGrace.trim()) employee.late_grace_minutes = Number(extra.lateGrace.trim())
   return Object.keys(employee).length > 0 ? employee : null
 }
 
@@ -244,7 +240,6 @@ export function UserCreateView({
   const [errors, setErrors] = useState<{
     firstName?: string
     email?: string
-    lateGrace?: string
     pin?: string
   }>({})
   /** A new administrator, waiting for "Yes, create". */
@@ -260,7 +255,6 @@ export function UserCreateView({
     phone: `${formId}-phone`,
     role: `${formId}-role`,
     manager: `${formId}-manager`,
-    grace: `${formId}-grace`,
   }
 
   const dirty =
@@ -295,7 +289,7 @@ export function UserCreateView({
 
   function setField(key: keyof Extra, value: string) {
     setExtra((current) => ({ ...current, [key]: value }))
-    edited(key === 'lateGrace' || key === 'pin' ? key : undefined)
+    edited(key === 'pin' ? key : undefined)
   }
 
   /** A click anywhere in a date or time box opens the browser's picker (not just its small icon). */
@@ -345,8 +339,6 @@ export function UserCreateView({
     const next: typeof errors = {}
     if (!firstName.trim()) next.firstName = 'Enter a first name'
     if (!EMAIL_PATTERN.test(email.trim())) next.email = 'Enter a valid email address'
-    const grace = extra.lateGrace.trim()
-    if (grace && !/^\d+$/.test(grace)) next.lateGrace = 'Enter whole minutes, e.g. 5'
     // Optional: left empty, no PIN is sent; started, it needs every digit.
     if (
       extra.pin !== '' &&
@@ -355,7 +347,7 @@ export function UserCreateView({
       next.pin = `Enter all ${PIN_LENGTH} digits of the security PIN, or leave it empty`
     }
     setErrors(next)
-    if (next.firstName || next.email || next.lateGrace || next.pin || !role) return
+    if (next.firstName || next.email || next.pin || !role) return
 
     const body: UserCreateBody = {
       first_name: firstName.trim(),
@@ -623,12 +615,7 @@ export function UserCreateView({
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1">
-          <DetailSection
-            title="Employment"
-            icon={UsersIcon}
-            titleExtra={OPTIONAL}
-            forceOpen={Boolean(errors.lateGrace)}
-          >
+          <DetailSection title="Employment" icon={UsersIcon} titleExtra={OPTIONAL}>
             <div className="grid grid-cols-1 gap-4 min-[520px]:grid-cols-2">
               {textField('position', 'Position', { placeholder: 'Warehouse Associate' })}
               {textField('department', 'Department', { placeholder: 'Logistics' })}
@@ -656,28 +643,8 @@ export function UserCreateView({
                   </p>
                 )}
               </div>
-              {textField('shiftStart', 'Shift starts', { type: 'time' })}
               {textField('joiningDate', 'Joining date', { type: 'date' })}
               {textField('leavingDate', 'Leaving date', { type: 'date' })}
-              <Field
-                id={ids.grace}
-                label="Late grace (minutes)"
-                optional
-                error={errors.lateGrace}
-              >
-                <input
-                  id={ids.grace}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={4}
-                  placeholder="5"
-                  value={extra.lateGrace}
-                  aria-invalid={errors.lateGrace ? true : undefined}
-                  aria-describedby={errors.lateGrace ? `${ids.grace}-error` : undefined}
-                  onChange={(event) => setField('lateGrace', event.target.value)}
-                  className={FIELD_INPUT}
-                />
-              </Field>
             </div>
           </DetailSection>
 

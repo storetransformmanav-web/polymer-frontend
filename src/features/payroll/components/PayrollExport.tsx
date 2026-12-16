@@ -26,7 +26,7 @@ const stamp = () => {
 }
 
 /**
- * **Download CSV** in the top bar (`InAppBar`): it asks first, then one `GET /hr/payroll/export` with
+ * **Export** in the top bar (`InAppBar`): it asks first, then one `GET /hr/payroll/export` with
  * the page's own filters and no paging (`employees=` when rows are ticked); the backend builds the
  * CSV and the browser saves it (Excel-friendly). Progress with Cancel stays beside the button; a
  * refusal shows the backend's message and nothing is saved.
@@ -69,7 +69,7 @@ export function PayrollExport({
           <ExportStatus state={state} onCancel={cancel} onDismiss={dismiss} />
         </div>
         <ExportButton
-          label={count ? `Download selected (${count})` : 'Download CSV'}
+          label={count ? `Export selected (${count})` : 'Export'}
           disabled={state.status === 'running' || total === 0}
           onClick={() => setAsking(true)}
         />

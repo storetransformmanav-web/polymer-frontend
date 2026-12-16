@@ -22,6 +22,12 @@ const RULE_ICONS: ComponentType<IconProps>[] = [
 import { currencySymbol, formatDateTimeAmPm } from '../../../lib/format.ts'
 import type { PayrollSettings } from '../../../lib/api/payroll.ts'
 import { useSavePayrollSettings } from '../hooks/usePayroll.ts'
+import {
+  buildSettingsGroup,
+  SettingsGroup,
+  startSettingsGroup,
+  type GroupDraft,
+} from './PayrollSettingsGroup.tsx'
 
 interface PayrollSettingsDialogProps {
   settings: PayrollSettings
@@ -30,8 +36,8 @@ interface PayrollSettingsDialogProps {
 }
 
 /**
- * The payroll settings: the overtime rate (pounds per hour). Save checks the number, then asks
- * once; only "Yes, update" sends `PUT /hr/payroll/settings`. A refusal shows the backend's own
+ * The payroll settings: the overtime rate (pounds per hour), the office details printed on the
+ * payslip and the pension. Save checks the number, then asks once; only "Yes, update" sends `PUT /hr/payroll/settings`. A refusal shows the backend's own
  * message inside the question, which stays open. Off while the backend says it is not set up.
  */
 export function PayrollSettingsDialog({
@@ -44,9 +50,17 @@ export function PayrollSettingsDialog({
   const [asking, setAsking] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
+  const [companyStart] = useState(() => startSettingsGroup(settings.company))
+  const [pensionStart] = useState(() => startSettingsGroup(settings.pension))
+  const [company, setCompany] = useState<GroupDraft>(companyStart)
+  const [pension, setPension] = useState<GroupDraft>(pensionStart)
+
   const symbol = currencySymbol(settings.currency || 'GBP')
   const rate = Number(value)
-  const changed = value.trim() !== '' && rate !== settings.overtime_rate
+  const rateChanged = value.trim() !== '' && rate !== settings.overtime_rate
+  const companyBody = buildSettingsGroup(settings.company, companyStart, company)
+  const pensionBody = buildSettingsGroup(settings.pension, pensionStart, pension)
+  const changed = rateChanged || !!companyBody || !!pensionBody
 
   function check() {
     if (value.trim() === '' || !Number.isFinite(rate) || rate < 0) {
@@ -59,7 +73,11 @@ export function PayrollSettingsDialog({
 
   async function confirm() {
     try {
-      const answer = await save(rate)
+      const answer = await save({
+        ...(rateChanged ? { overtime_rate: rate } : {}),
+        ...(companyBody ? { company: companyBody } : {}),
+        ...(pensionBody ? { pension: pensionBody } : {}),
+      })
       onDone(answer.message || 'Payroll settings updated.')
     } catch {
       // The backend's message shows below; the question stays open.
@@ -83,7 +101,7 @@ export function PayrollSettingsDialog({
       subtitle={
         asking
           ? 'Are you sure you want to update this?'
-          : 'How pay is worked out, and the one setting you can change'
+          : 'How pay is worked out, and the settings you can change'
       }
       onClose={onClose}
       closeDisabled={isSaving}
@@ -123,7 +141,7 @@ export function PayrollSettingsDialog({
               onClick={check}
               className={`${button} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
             >
-              Save rate
+              Save settings
             </button>
           </>
         )
@@ -143,7 +161,9 @@ export function PayrollSettingsDialog({
               You can change this
             </span>
           </h3>
-          {asking ? (
+          {asking && !rateChanged ? (
+            <p className="text-text-muted m-0 text-[0.85rem]">Not changed.</p>
+          ) : asking ? (
             <p className="border-border bg-surface m-0 border px-4 py-3.5 text-[0.95rem]">
               Overtime rate:{' '}
               <strong>{settings.overtime_rate_text || settings.overtime_rate}</strong> →{' '}
@@ -193,6 +213,25 @@ export function PayrollSettingsDialog({
             </div>
           )}
         </section>
+
+        <SettingsGroup
+          title="Office details"
+          source={settings.company}
+          draft={company}
+          start={companyStart}
+          asking={asking}
+          disabled={!settings.ready}
+          onChange={setCompany}
+        />
+        <SettingsGroup
+          title="Pension"
+          source={settings.pension}
+          draft={pension}
+          start={pensionStart}
+          asking={asking}
+          disabled={!settings.ready}
+          onChange={setPension}
+        />
 
         {!asking && settings.rules.length > 0 && (
           <section aria-label="How pay is worked out">

@@ -54,6 +54,9 @@ const settingsSchema = z.object({
     .transform((value) => value ?? []),
   updated_at: maybeWord,
   updated_by: maybeWord,
+  // Office details and pension: the form is drawn from whatever keys these carry.
+  company: z.unknown().optional(),
+  pension: z.unknown().optional(),
 })
 
 const payLineSchema = z.object({
@@ -221,13 +224,18 @@ export const PAYROLL_ROLES = ['driver', 'warehouse', 'office', 'hr', 'admin'] as
 export const PAYROLL_CONFIRMATIONS = ['confirmed', 'not_confirmed'] as const
 export type PayrollConfirmationStatus = (typeof PAYROLL_CONFIRMATIONS)[number]
 
-/** `POST /hr/payroll/confirm`: one or many employees for one month or week. */
+/** `PUT /hr/payroll/settings`: only the parts that changed. */
+export interface PayrollSettingsBody {
+  overtime_rate?: number
+  company?: Record<string, unknown>
+  pension?: Record<string, unknown>
+}
+
+/** `POST /hr/payroll/confirm`: one or many employees for one month (weeks are not confirmed). */
 export interface PayrollConfirmBody {
+  month: string
   employees: string[]
   status: PayrollConfirmationStatus
-  period: PayrollPeriodKind
-  month?: string
-  week?: string
   /** Confirm although the backend warned about something (a missing check-out…). */
   accept_warnings?: boolean
   reason?: string

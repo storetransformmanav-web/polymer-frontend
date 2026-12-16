@@ -1,15 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { DownloadIcon } from '../../../components/ui/icons.tsx'
+import { CheckCircleIcon, DownloadIcon, EyeIcon } from '../../../components/ui/icons.tsx'
 import { downloadBlob } from '../../../lib/download.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import type { PayrollRow } from '../../../lib/api/payroll.ts'
-import type { PayslipLine } from '../../../lib/api/payslips.ts'
+import type { Payslip, PayslipLine } from '../../../lib/api/payslips.ts'
 import { formatCurrency } from '../../../lib/format.ts'
 import { usePayslip } from '../hooks/usePayroll.ts'
 import { PayDialog, ReopenDialog } from './PayslipDialogs.tsx'
 import { PayslipDialog } from './PayslipDialog.tsx'
+import { ConfirmPayDialog } from './ConfirmPayDialog.tsx'
+import { detailRows, detailText, record } from '../utils/payslipDetails.ts'
 import { formatDay, paymentTone } from '../utils/payslipView.ts'
 
 const BUTTON =
@@ -67,10 +70,77 @@ function LinesTable({
   )
 }
 
+function DetailsCard({ title, rows }: { title: string; rows: [string, string][] }) {
+  if (rows.length === 0) return null
+  return (
+    <section
+      aria-label={title}
+      className="border-border bg-bg min-w-0 overflow-hidden rounded-2xl border"
+    >
+      <h3 className="bg-table-head border-border-strong m-0 border-b px-4 py-2.5 text-[0.78rem] font-bold tracking-wide uppercase">
+        {title}
+      </h3>
+      <dl className="m-0 px-4 py-1">
+        {rows.map(([label, value]) => (
+          <div
+            key={label}
+            className="border-border flex justify-between gap-4 border-b py-1.5 text-[0.84rem] last:border-b-0"
+          >
+            <dt className="text-text-muted">{label}</dt>
+            <dd className="m-0 min-w-0 text-right font-semibold break-words whitespace-pre-line">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+/** The company, the period, the employee's address, the employer's costs and the year so far. */
+function PayDetails({
+  pay,
+  currency,
+}: {
+  pay: NonNullable<Payslip['pay']>
+  currency: string
+}) {
+  const one = (label: string, value: unknown): [string, string][] => {
+    const shown = detailText(value, currency)
+    return shown ? [[label, shown]] : []
+  }
+  const period = record(pay.period)
+  const employee: [string, string][] = [
+    ...(detailText(pay.address)
+      ? ([['Address', detailText(pay.address, '', '\n')]] as [string, string][])
+      : []),
+    ...one('Tax code', pay.tax_code),
+    ...one('NI number', pay.ni_number),
+    ...one('NI category', pay.ni_category),
+    ...one('Pay period', period.label ?? detailText(pay.period, '', ' – ')),
+  ]
+  const costs: [string, string][] = [
+    ...one('Taxable gross pay', pay.taxable_gross_pay_text || pay.taxable_gross_pay),
+    ...one('Employer NI', pay.employer_ni_text || pay.employer_ni),
+    ...one('Employer pension', pay.employer_pension_text || pay.employer_pension),
+  ]
+  const company =
+    typeof pay.company === 'string' ? one('Name', pay.company) : detailRows(pay.company)
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <DetailsCard title="Company" rows={company} />
+      <DetailsCard title="Employee" rows={employee} />
+      <DetailsCard title="Taxable pay and employer costs" rows={costs} />
+      <DetailsCard title="Year to date" rows={detailRows(pay.year_to_date, currency)} />
+    </div>
+  )
+}
+
 /**
  * One employee's payslip for one month: the payments and deductions, the net pay and who paid
- * it. Every figure, status and button comes from `GET /hr/payroll/payslips/{ref}`: Edit amounts
- * and Mark as paid for a pending month, Reopen for a paid one — hidden only when the backend
+ * it. Every figure, status and button comes from `GET /hr/payroll/payslips/{ref}`, whose `stage`
+ * says what to show: `salary_only` (salary and why), `to_confirm` (why, and Confirm), `ready`
+ * (Edit, PDF, Mark as paid) or `paid` (PDF, Reopen). A button is also hidden when the backend
  * says `can_edit` / `can_pay` / `can_reopen` is false.
  */
 export function PayslipPanel({
@@ -88,15 +158,24 @@ export function PayslipPanel({
 }) {
   const ref = row.employee.employee_code || row.employee.user_id
   const slip = usePayslip(ref, month)
-  const [dialog, setDialog] = useState<'edit' | 'pay' | 'reopen' | null>(null)
+  const [dialog, setDialog] = useState<'edit' | 'pay' | 'reopen' | 'confirm' | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  // The preview's address is freed when it closes, and when the page goes.
+  useEffect(() => {
+    if (!preview) return undefined
+    return () => URL.revokeObjectURL(preview)
+  }, [preview])
   const [downloading, setDownloading] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
 
   const payslip = slip.payslip
   const pay = payslip?.pay ?? null
-  const paid = payslip?.status === 'paid'
-  const canEdit = !paid && payslip?.can_edit !== false
-  const canPay = !paid && payslip?.can_pay !== false
+  const stage = payslip?.stage ?? ''
+  const paid = stage === 'paid' || payslip?.status === 'paid'
+  const open = stage === 'ready' || (stage === '' && !paid)
+  const canEdit = open && payslip?.can_edit !== false
+  const canPay = open && payslip?.can_pay !== false
+  const canPdf = paid || open
   const canReopen = paid && payslip?.can_reopen !== false
 
   async function download() {
@@ -105,6 +184,20 @@ export function PayslipPanel({
     try {
       const file = await api.hr.payslipPdf(ref, month)
       downloadBlob(file.filename || `payslip_${ref}_${month}.pdf`, file.blob)
+    } catch (error) {
+      setFileError(toUserMessage(error))
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  /** The API can't be put in a frame, so the PDF is fetched with the login and shown as a blob. */
+  async function showPreview() {
+    setFileError(null)
+    setDownloading(true)
+    try {
+      const file = await api.hr.payslipPdf(ref, month, true)
+      setPreview(URL.createObjectURL(new Blob([file.blob], { type: 'application/pdf' })))
     } catch (error) {
       setFileError(toUserMessage(error))
     } finally {
@@ -161,15 +254,40 @@ export function PayslipPanel({
           {payslip.status_label || payslip.status || 'No status'}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={downloading}
-            onClick={() => void download()}
-            className={BUTTON}
-          >
-            <DownloadIcon width={15} height={15} />
-            {downloading ? 'Preparing…' : 'Download PDF'}
-          </button>
+          {canPdf && (
+            <>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                disabled={downloading}
+                onClick={() => void showPreview()}
+                className={BUTTON}
+              >
+                <EyeIcon width={15} height={15} />
+                Preview PDF
+              </button>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={() => void download()}
+                className={BUTTON}
+              >
+                <DownloadIcon width={15} height={15} />
+                {downloading ? 'Preparing…' : 'Download PDF'}
+              </button>
+            </>
+          )}
+          {stage === 'to_confirm' && row.can_confirm !== false && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setDialog('confirm')}
+              className={SOLID}
+            >
+              <CheckCircleIcon width={15} height={15} />
+              Confirm
+            </button>
+          )}
           {canEdit && (
             <button type="button" onClick={() => setDialog('edit')} className={BUTTON}>
               Edit amounts
@@ -195,13 +313,20 @@ export function PayslipPanel({
           {warning}
         </FormMessage>
       ))}
-      {!paid && (
+      {!paid && canPdf && (
         <p className="text-text-muted m-0 text-[0.76rem]">
           This month is not paid yet, so the PDF is a draft.
         </p>
       )}
 
-      {pay ? (
+      {stage === 'salary_only' || stage === 'to_confirm' ? (
+        <dl className="border-border bg-surface m-0 flex justify-between gap-4 border px-4 py-3 text-[0.9rem]">
+          <dt className="text-text-muted">Salary</dt>
+          <dd className="m-0 font-bold">
+            {payslip.salary_text || pay?.salary_text || row.salary_text || '—'}
+          </dd>
+        </dl>
+      ) : pay ? (
         <>
           <div className="grid gap-4 md:grid-cols-2">
             <LinesTable
@@ -225,6 +350,7 @@ export function PayslipPanel({
               {text(pay.net_pay_text, pay.net_pay)}
             </span>
           </div>
+          <PayDetails pay={pay} currency={currency} />
         </>
       ) : (
         <p className="text-text-muted m-0 text-[0.88rem]">
@@ -279,6 +405,42 @@ export function PayslipPanel({
             onNotice(message)
           }}
         />
+      )}
+      {dialog === 'confirm' && (
+        <ConfirmPayDialog
+          request={{ status: 'confirmed', employees: [{ code: ref, name: who }] }}
+          dateFrom={`${month}-01`}
+          periodLabel={label}
+          onClose={() => setDialog(null)}
+          onDone={(message) => {
+            setDialog(null)
+            onNotice(message || 'Saved.')
+          }}
+        />
+      )}
+      {preview && (
+        <Dialog
+          title={`Payslip preview · ${label}`}
+          role="dialog"
+          extraWide
+          onClose={() => setPreview(null)}
+          footer={
+            <button
+              type="button"
+              data-autofocus
+              onClick={() => setPreview(null)}
+              className={BUTTON}
+            >
+              Close
+            </button>
+          }
+        >
+          <iframe
+            src={preview}
+            title={`Payslip PDF for ${who}, ${label}`}
+            className="border-border h-[70vh] w-full border"
+          />
+        </Dialog>
       )}
       {dialog === 'reopen' && (
         <ReopenDialog

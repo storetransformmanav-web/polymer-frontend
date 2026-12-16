@@ -13,12 +13,18 @@ import {
   readPayrollConfirm,
 } from '../../../lib/api/payroll.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
+import { DEFAULT_PAYROLL_FILTERS, viewOnlyFilters } from '../hooks/usePayroll.ts'
 import { PayrollPage } from './PayrollPage.tsx'
 
 const ROW = {
   employee: { user_id: 'u-1', employee_code: 'PBP-2001', full_name: 'Alex Morgan' },
   pay: { total_pay: 2120, total_pay_text: '£2,120.00', net_pay: '1819.74' },
-  confirmation: 'not_confirmed',
+  confirmation: {
+    status: 'not_confirmed',
+    label: 'Not confirmed',
+    can_confirm: true,
+    can_undo: false,
+  },
   confirmed_by: null,
 }
 const PERIOD = {
@@ -106,40 +112,39 @@ describe('confirming pay', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(confirm).toHaveBeenCalledWith({
+      month: '2026-11',
       employees: ['PBP-2001'],
       status: 'confirmed',
-      period: 'month',
-      month: '2026-11',
     })
     expect(await screen.findByText('Pay confirmed.')).toBeInTheDocument()
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
   })
 
-  it('keeps the toggle on after saving, even when the rows carry no status', async () => {
+  it('stays Yes after saving, even when the rows carry no status', async () => {
     const user = userEvent.setup()
     vi.spyOn(api.hr, 'payroll').mockResolvedValue(
-      answer({ employee: ROW.employee, pay: ROW.pay }),
+      answer({ employee: ROW.employee, pay: ROW.pay, can_confirm: true }),
     )
     const confirm = vi
       .spyOn(api.hr, 'confirmPayroll')
       .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
     open(signedIn('hr', HR))
 
-    const toggle = await screen.findByRole('switch', {
-      name: 'Pay confirmed for Alex Morgan',
+    const yes = await screen.findByRole('button', {
+      name: 'Confirm pay for Alex Morgan',
     })
-    expect(toggle).not.toBeChecked()
-    await user.click(toggle)
+    await user.click(yes)
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({ employees: ['PBP-2001'], status: 'confirmed' }),
     )
     expect(await screen.findByText('Pay confirmed.')).toBeInTheDocument()
-    expect(toggle).toBeChecked()
+    // Once confirmed there is nothing left to press.
+    expect(yes).not.toBeInTheDocument()
   })
 
-  it('turns the toggle back with the warning, and confirms anyway only when asked', async () => {
+  it('offers Yes again with the warning, and confirms anyway only when asked', async () => {
     const user = userEvent.setup()
     vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
     const confirm = vi
@@ -153,12 +158,14 @@ describe('confirming pay', () => {
       .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
     open(signedIn('admin', HR))
 
-    const toggle = await screen.findByRole('switch', {
-      name: 'Pay confirmed for Alex Morgan',
+    const yes = await screen.findByRole('button', {
+      name: 'Confirm pay for Alex Morgan',
     })
-    await user.click(toggle)
+    await user.click(yes)
     expect(await screen.findByText('A check-out is missing.')).toBeInTheDocument()
-    expect(toggle).not.toBeChecked()
+    expect(
+      screen.getByRole('button', { name: 'Confirm pay for Alex Morgan' }),
+    ).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Confirm anyway' }))
 
     expect(confirm).toHaveBeenLastCalledWith(
@@ -193,17 +200,68 @@ describe('confirming pay', () => {
       .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
     open(signedIn('hr', HR))
 
-    const toggle = await screen.findByRole('switch', {
-      name: 'Pay confirmed for Alex Morgan',
+    const yes = await screen.findByRole('button', {
+      name: 'Confirm pay for Alex Morgan',
     })
-    await user.click(toggle)
+    await user.click(yes)
     expect(await screen.findByRole('alert')).toHaveTextContent('the total pay is £0.00')
-    expect(toggle).not.toBeChecked()
+    expect(
+      screen.getByRole('button', { name: 'Confirm pay for Alex Morgan' }),
+    ).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Confirm anyway' }))
 
     expect(confirm).toHaveBeenLastCalledWith(
       expect.objectContaining({ employees: ['PBP-2001'], accept_warnings: true }),
     )
+  })
+
+  it('shows the confirmation label, and lets Yes work only when allowed', async () => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(
+      answer({
+        ...ROW,
+        confirmation: { status: 'not_confirmed', label: 'Not confirmed yet' },
+      }),
+    )
+    open(signedIn('hr', HR))
+
+    expect(await screen.findByText('Not confirmed yet')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Confirm pay for Alex Morgan' }),
+    ).toBeDisabled()
+  })
+
+  it('leaves the pay columns out of the running month for a manager only', async () => {
+    const running = (is_current: boolean) =>
+      payrollResponseSchema.parse({
+        ...answer(ROW),
+        period: { ...PERIOD, is_current },
+        settings: {},
+        totals: {},
+        items: [ROW],
+      })
+    const headings = [/total pay/i, /^payment$/i, /^confirmation$/i]
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(running(true))
+    const manager = open(signedIn('hr', HR))
+    await screen.findByRole('link', { name: 'Alex Morgan' })
+    for (const name of headings)
+      expect(screen.queryByRole('columnheader', { name })).not.toBeInTheDocument()
+    manager.unmount()
+
+    open(signedIn('finance', FINANCE))
+    await screen.findByRole('link', { name: 'Alex Morgan' })
+    expect(screen.getByRole('columnheader', { name: /total pay/i })).toBeInTheDocument()
+  })
+
+  it('gives Finance everyone this month, and only confirmed unpaid pay otherwise', () => {
+    const now = new Date('2026-12-16T12:00:00Z')
+    const shown = (anchor: string) =>
+      viewOnlyFilters({ ...DEFAULT_PAYROLL_FILTERS, anchor }, now)
+    for (const anchor of ['', '2026-12'])
+      expect(shown(anchor)).toMatchObject({ confirmation: '', payment: '' })
+    expect(shown('2026-11')).toMatchObject({
+      confirmation: 'confirmed',
+      payment: 'pending',
+    })
   })
 
   it('gives Finance the figures and the download, and nothing that changes pay', async () => {
@@ -227,7 +285,7 @@ describe('confirming pay', () => {
       screen.queryByRole('tablist', { name: 'Payroll views' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Download selected (1)' }))
+    await user.click(screen.getByRole('button', { name: 'Export selected (1)' }))
     expect(download).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Yes, download' }))
 

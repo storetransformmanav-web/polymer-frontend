@@ -59,14 +59,14 @@ const NONE: ReadonlySet<string> = new Set()
  * mounted, hidden, so it keeps its period, filters and page.
  */
 export function PayrollPage() {
-  const payroll = usePayroll()
+  // `payroll.manage: false` (Finance): view and download only, of confirmed pay still to be paid.
+  const { canManage } = useAccess('payroll')
+  const payroll = usePayroll(!canManage)
   const { filters, data } = payroll
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   // The row whose payslip is being edited (months only: a payslip belongs to one month).
   const [payslipRow, setPayslipRow] = useState<PayrollRow | null>(null)
-  // `payroll.manage: false` (Finance): view and download only.
-  const { canManage } = useAccess('payroll')
   // Ticked employee IDs, forgotten when the period, search or a filter changes (not the page).
   const tickKey = JSON.stringify(toPayrollFilterParams(filters))
   const [tick, setTick] = useState({ key: '', codes: NONE })
@@ -129,6 +129,12 @@ export function PayrollPage() {
     filters.period === 'month' && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
       ? (period?.date_from ?? '').slice(0, 7)
       : ''
+  // The running month is not over, so a manager's list leaves the pay columns out.
+  const hidePay =
+    canManage &&
+    (period
+      ? period.kind === 'month' && period.is_current
+      : filters.period === 'month' && !filters.anchor)
   const toggleTick = (code: string) =>
     setTicked((current) => {
       const next = new Set(current)
@@ -159,22 +165,17 @@ export function PayrollPage() {
     }
   })
   const rowsByCode = new Map(items.map((row) => [row.employee.employee_code, row]))
-  // Only what the API allows: a row it marks `false` is left out of the request.
-  const askFor = (status: ConfirmRequest['status']): ConfirmRequest => ({
-    status,
+  // Only what the API allows: a row it doesn't mark `true` is left out of the request.
+  const toConfirm: ConfirmRequest = {
+    status: 'confirmed',
     employees: [...ticked]
-      .filter((code) => {
-        const row = rowsByCode.get(code)
-        return (status === 'confirmed' ? row?.can_confirm : row?.can_undo) !== false
-      })
+      .filter((code) => rowsByCode.get(code)?.can_confirm === true)
       .map((code) => ({
         code,
         name: rowsByCode.get(code)?.employee.full_name || code,
       })),
-  })
-  const toConfirm = askFor('confirmed')
-  const toUndo = askFor('not_confirmed')
-  /** Sends at once, with no question; the switch moves first and goes back if it is not saved. */
+  }
+  /** Sends at once, with no question; the row shows Yes first and goes back if it is not saved. */
   async function sendConfirmation(request: ConfirmRequest, acceptWarnings = false) {
     if (!period) return
     const codes = request.employees.map((item) => item.code)
@@ -185,12 +186,9 @@ export function PayrollPage() {
     remember(keys, { status: request.status, saving: true })
     try {
       const answer = await confirmWrite.save({
+        month: period.date_from.slice(0, 7),
         employees: codes,
         status: request.status,
-        period: filters.period,
-        ...(filters.period === 'month'
-          ? { month: period.date_from.slice(0, 7) }
-          : { week: period.date_from.slice(0, 10) }),
         ...(acceptWarnings ? { accept_warnings: true } : {}),
       })
       // Only those the backend lets through can be sent again.
@@ -431,7 +429,7 @@ export function PayrollPage() {
           {ticked.size > 0 && (
             <div className="border-border bg-accent-tint/60 flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
               <span className="text-[0.85rem] font-bold">{ticked.size} selected</span>
-              {canManage && (
+              {canManage && filters.period === 'month' && (
                 <>
                   <button
                     type="button"
@@ -443,16 +441,6 @@ export function PayrollPage() {
                   >
                     <CheckCircleIcon width={16} height={16} />
                     Confirm
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      !period || toUndo.employees.length === 0 || confirmWrite.isSaving
-                    }
-                    onClick={() => void sendConfirmation(toUndo)}
-                    className={SMALL_BUTTON}
-                  >
-                    Set to Not confirmed
                   </button>
                   {payslipMonth && (
                     <button
@@ -491,11 +479,12 @@ export function PayrollPage() {
               order={filters.order}
               onSort={(sort, order) => payroll.change({ sort, order })}
               canManage={canManage}
-              onToggleConfirm={
-                period && canManage
-                  ? (row, confirmed) =>
+              hidePay={hidePay}
+              onConfirm={
+                period && canManage && filters.period === 'month'
+                  ? (row) =>
                       void sendConfirmation({
-                        status: confirmed ? 'confirmed' : 'not_confirmed',
+                        status: 'confirmed',
                         employees: [
                           {
                             code: row.employee.employee_code,

@@ -18,6 +18,7 @@ import type {
   PayrollConfirmBody,
   PayrollParams,
   PayrollPeriodKind,
+  PayrollSettingsBody,
   PayrollSort,
 } from '../../../lib/api/payroll.ts'
 
@@ -93,12 +94,32 @@ export function hasActivePayrollFilters(filters: PayrollFilters): boolean {
 }
 
 /**
+ * What a view-only user (Finance) is shown: for the running month everyone, since nothing can be
+ * confirmed before it ends; otherwise only confirmed pay that is still to be paid.
+ */
+export function viewOnlyFilters(
+  filters: PayrollFilters,
+  now = new Date(),
+): PayrollFilters {
+  const thisMonth = now
+    .toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
+    .slice(0, 7)
+  const running =
+    filters.period === 'month' &&
+    (!filters.anchor || filters.anchor.slice(0, 7) === thisMonth)
+  return running
+    ? { ...filters, confirmation: '', payment: '' }
+    : { ...filters, confirmation: 'confirmed', payment: 'pending' }
+}
+
+/**
  * The payroll (`GET /hr/payroll`, administrators): every figure, filter, sort and page is the
  * server's. Each distinct query is cached and the previous rows stay on screen while the next
  * one loads; a refusal (403) is shown as the backend's own message.
  */
-export function usePayroll() {
-  const [filters, setFilters] = useState(DEFAULT_PAYROLL_FILTERS)
+export function usePayroll(viewOnly = false) {
+  const [chosen, setFilters] = useState(DEFAULT_PAYROLL_FILTERS)
+  const filters = viewOnly ? viewOnlyFilters(chosen) : chosen
   const params = toPayrollParams(filters)
 
   const query = useQuery({
@@ -116,7 +137,7 @@ export function usePayroll() {
     isFetching: query.isFetching,
     isShowingPrevious: query.isPlaceholderData,
     error: query.isError && !query.data ? toUserMessage(query.error) : null,
-    hasFilters: hasActivePayrollFilters(filters),
+    hasFilters: hasActivePayrollFilters(chosen),
     /** Anything other than a page change sends the list back to page 1. */
     change: (changes: Partial<PayrollFilters>) =>
       setFilters((current) => ({
@@ -134,11 +155,11 @@ export function usePayroll() {
   }
 }
 
-/** Saves the overtime rate (`PUT /hr/payroll/settings`); never retried. The payroll is re-read after. */
+/** Saves the payroll settings (`PUT /hr/payroll/settings`); never retried. The payroll is re-read after. */
 export function useSavePayrollSettings() {
   const queryClient = useQueryClient()
   const mutation = useMutation({
-    mutationFn: (overtimeRate: number) => api.hr.savePayrollSettings(overtimeRate),
+    mutationFn: (body: PayrollSettingsBody) => api.hr.savePayrollSettings(body),
     retry: false,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['payroll'] }),
   })

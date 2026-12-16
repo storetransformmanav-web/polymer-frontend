@@ -1,25 +1,21 @@
-import type { PayrollRow } from '../../../lib/api/payroll.ts'
+import { detailText, record } from './payslipDetails.ts'
 import type {
   Payslip,
   PayslipLineInput,
   PayslipSaveBody,
 } from '../../../lib/api/payslips.ts'
 
-/** The four single amounts the payslip takes, in the order they are shown. */
+/** The single amounts the payslip takes, in the order they are shown. */
 export const PAYSLIP_AMOUNTS = [
   ['income_tax', 'Income tax (PAYE)'],
   ['national_insurance', 'National Insurance'],
   ['pension', 'Pension'],
-  ['student_loan', 'Student loan'],
 ] as const
 
-/** Absence is its own box: empty means the backend works it out by itself. */
-export type PayslipAmountKey = (typeof PAYSLIP_AMOUNTS)[number][0] | 'absence_deduction'
+/** An empty box is a saved `null`: the backend then works the amount out by itself. */
+export type PayslipAmountKey = (typeof PAYSLIP_AMOUNTS)[number][0]
 
-const ALL_KEYS: PayslipAmountKey[] = [
-  ...PAYSLIP_AMOUNTS.map(([key]) => key),
-  'absence_deduction',
-]
+const ALL_KEYS: PayslipAmountKey[] = PAYSLIP_AMOUNTS.map(([key]) => key)
 
 export const PAYSLIP_NOTE_MAX = 500
 export const PAYSLIP_LABEL_MAX = 100
@@ -36,6 +32,8 @@ export interface PayslipDraft {
   note: string
   otherPayments: PayslipLineDraft[]
   otherDeductions: PayslipLineDraft[]
+  /** "Totals since April": only the boxes the backend sends. */
+  opening: Record<string, string>
   /** A list is only sent once it has been touched: it replaces the saved one. */
   paymentsTouched: boolean
   deductionsTouched: boolean
@@ -44,23 +42,16 @@ export interface PayslipDraft {
 const text = (value: number | null | undefined) => (value == null ? '' : String(value))
 
 /**
- * Starts from what HR saved (`amounts` of `GET /hr/payroll/payslips/{ref}`); when that answer is
- * not there, from what the list row already shows for each known line.
+ * Starts from what HR saved (`amounts` of `GET /hr/payroll/payslips/{ref}`). A box with nothing
+ * saved stays empty, so a figure the backend works out is never turned into a typed one.
  */
-export function startPayslipDraft(
-  row: PayrollRow,
-  payslip?: Payslip | null,
-): PayslipDraft {
+export function startPayslipDraft(payslip?: Payslip | null): PayslipDraft {
   const amounts = {} as Record<PayslipAmountKey, string>
   const saved = payslip?.amounts ?? null
-  const lines = row.pay?.lines ?? []
-  for (const key of ALL_KEYS) {
-    if (saved) amounts[key] = text(saved[key])
-    else {
-      const line =
-        key === 'absence_deduction' ? undefined : lines.find((l) => l.key === key)
-      amounts[key] = line ? String(Math.abs(line.amount)) : ''
-    }
+  for (const key of ALL_KEYS) amounts[key] = text(saved?.[key])
+  const opening: Record<string, string> = {}
+  for (const [key, value] of Object.entries(record(saved?.opening))) {
+    opening[key] = detailText(value)
   }
   const lineDrafts = (items: { label: string; amount: number }[]): PayslipLineDraft[] =>
     items.map((item) => ({ label: item.label, amount: String(item.amount) }))
@@ -69,6 +60,7 @@ export function startPayslipDraft(
     note: saved?.note ?? '',
     otherPayments: lineDrafts(saved?.other_payments ?? []),
     otherDeductions: lineDrafts(saved?.other_deductions ?? []),
+    opening,
     paymentsTouched: false,
     deductionsTouched: false,
   }
@@ -88,15 +80,22 @@ function validAmount(value: number | null): boolean {
 export interface PayslipErrors {
   amounts: Partial<Record<PayslipAmountKey, string>>
   lines: string | null
+  opening: string | null
   note: string | null
 }
 
 export function validatePayslipDraft(draft: PayslipDraft): PayslipErrors {
-  const errors: PayslipErrors = { amounts: {}, lines: null, note: null }
+  const errors: PayslipErrors = { amounts: {}, lines: null, opening: null, note: null }
   for (const key of ALL_KEYS) {
     const value = parseAmount(draft.amounts[key])
     if (Number.isNaN(value) || !validAmount(value)) {
       errors.amounts[key] = 'Enter an amount of 0 or more.'
+    }
+  }
+  for (const typed of Object.values(draft.opening)) {
+    const value = parseAmount(typed)
+    if (Number.isNaN(value) || !validAmount(value)) {
+      errors.opening = 'Enter each total since April as an amount of 0 or more.'
     }
   }
   if (draft.note.length > PAYSLIP_NOTE_MAX) {
@@ -119,6 +118,7 @@ export function hasPayslipErrors(errors: PayslipErrors): boolean {
   return (
     Object.keys(errors.amounts).length > 0 ||
     errors.lines !== null ||
+    errors.opening !== null ||
     errors.note !== null
   )
 }
@@ -139,6 +139,14 @@ export function buildPayslipBody(
     if (draft.amounts[key].trim() !== start.amounts[key].trim()) {
       body[key] = parseAmount(draft.amounts[key])
     }
+  }
+  const openingKeys = Object.keys(draft.opening)
+  if (
+    openingKeys.some((key) => draft.opening[key].trim() !== start.opening[key].trim())
+  ) {
+    body.opening = Object.fromEntries(
+      openingKeys.map((key) => [key, parseAmount(draft.opening[key])]),
+    )
   }
   if (draft.note.trim() !== start.note.trim()) {
     body.note = draft.note.trim() === '' ? null : draft.note.trim()

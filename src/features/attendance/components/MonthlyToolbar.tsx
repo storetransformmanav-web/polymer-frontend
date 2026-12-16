@@ -5,7 +5,6 @@ import {
   ArrowUpDownIcon,
   CalendarIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
   SearchIcon,
   SlidersIcon,
   UserCogIcon,
@@ -22,8 +21,8 @@ import {
 } from '../../../lib/api/endpoints.ts'
 import type { MonthlyFilters } from '../hooks/useMonthlyAttendance.ts'
 import { humanize } from '../utils/format.ts'
-import { currentMonth, monthOptions, shiftMonth } from '../utils/month.ts'
 import { MemberFilter } from './MemberFilter.tsx'
+import { MonthPicker } from './MonthPicker.tsx'
 
 const SORT_LABELS: Record<MonthlyAttendanceSort, string> = {
   name: 'Name',
@@ -31,53 +30,7 @@ const SORT_LABELS: Record<MonthlyAttendanceSort, string> = {
   total: 'Total hours',
 }
 
-const SQUARE_BUTTON =
-  'border-border bg-bg text-text hover:border-accent inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors disabled:pointer-events-none disabled:opacity-40'
 const FIELD_LABEL = 'text-text flex items-center gap-1.5 text-[0.72rem] font-semibold'
-
-/** The previous / next arrows around the month dropdown. */
-function MonthPicker({
-  month,
-  onChange,
-}: {
-  month: string
-  onChange: (month: string) => void
-}) {
-  const options = monthOptions()
-  const oldest = options[options.length - 1].value
-  return (
-    <div className="flex items-center gap-1.5">
-      <button
-        type="button"
-        aria-label="Previous month"
-        disabled={month <= oldest}
-        onClick={() => onChange(shiftMonth(month, -1))}
-        className={SQUARE_BUTTON}
-      >
-        <ChevronRightIcon width={16} height={16} className="rotate-180" />
-      </button>
-      <div className="w-44">
-        <SelectField
-          id="attendance-month"
-          label="Month"
-          hideLabel
-          value={month}
-          options={options}
-          onChange={onChange}
-        />
-      </div>
-      <button
-        type="button"
-        aria-label="Next month"
-        disabled={month >= currentMonth()}
-        onClick={() => onChange(shiftMonth(month, 1))}
-        className={SQUARE_BUTTON}
-      >
-        <ChevronRightIcon width={16} height={16} />
-      </button>
-    </div>
-  )
-}
 
 /**
  * The role choices: `GET /roles`, asked once the filters are open, together with the roles of the
@@ -201,7 +154,11 @@ export function MonthlyToolbar({
             <CalendarIcon width={16} height={16} className="text-text-muted" />
             Date
           </span>
-          <MonthPicker month={filters.month} onChange={(month) => onChange({ month })} />
+          <MonthPicker
+            id="attendance-month"
+            month={filters.month}
+            onChange={(month) => onChange({ month })}
+          />
           {isTeam && (
             <button
               type="button"

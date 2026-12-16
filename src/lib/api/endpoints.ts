@@ -52,6 +52,7 @@ import {
   readPayrollConfirm,
   type PayrollConfirmAnswer,
   type PayrollConfirmBody,
+  type PayrollSettingsBody,
 } from './payroll.ts'
 import {
   payslipMessageSchema,
@@ -6245,9 +6246,10 @@ export const api = {
     async payslipPdf(
       ref: string,
       month: string,
+      inline = false,
     ): Promise<{ blob: Blob; filename: string }> {
       const file = await apiClient.getFile(ENDPOINTS.hr.payslipPdf(ref), {
-        params: { month },
+        params: inline ? { month, inline: true } : { month },
         headers: { Accept: 'application/pdf, application/json;q=0.5' },
       })
       if (file.blob.size === 0 || file.blob.type.includes('json')) {
@@ -6291,11 +6293,9 @@ export const api = {
       return payrollSettingsResponseSchema.parse(data)
     },
 
-    /** Saves the overtime rate in pounds per hour (`PUT /hr/payroll/settings`). Never retried. */
-    async savePayrollSettings(overtimeRate: number): Promise<PayrollSettingsAnswer> {
-      const data = await apiClient.put<unknown>(ENDPOINTS.hr.payrollSettings, {
-        overtime_rate: overtimeRate,
-      })
+    /** Saves what changed in the settings (`PUT /hr/payroll/settings`). Never retried. */
+    async savePayrollSettings(body: PayrollSettingsBody): Promise<PayrollSettingsAnswer> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.hr.payrollSettings, body)
       return payrollSettingsResponseSchema.parse(data)
     },
 

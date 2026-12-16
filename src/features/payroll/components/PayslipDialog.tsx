@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { FileTextIcon, PlusIcon, TrashIcon } from '../../../components/ui/icons.tsx'
-import { currencySymbol } from '../../../lib/format.ts'
+import { currencySymbol, formatCurrency } from '../../../lib/format.ts'
 import type { PayrollRow } from '../../../lib/api/payroll.ts'
 import type { Payslip } from '../../../lib/api/payslips.ts'
 import { usePayslip, useSavePayslip } from '../hooks/usePayroll.ts'
@@ -18,6 +18,7 @@ import {
   type PayslipDraft,
   type PayslipLineDraft,
 } from '../utils/payslipDraft.ts'
+import { detailText, fieldLabel } from '../utils/payslipDetails.ts'
 
 interface PayslipDialogProps {
   row: PayrollRow
@@ -123,8 +124,7 @@ export function PayslipDialog(props: PayslipDialogProps) {
   const { row, month, onClose } = props
   const ref = row.employee.employee_code || row.employee.user_id
   const loaded = usePayslip(ref, month)
-  // The saved amounts come first, so the form opens with what HR already entered. If they can't
-  // be read the form still opens, from what the list row shows.
+  // The saved amounts come first, so the form opens with what HR already entered.
   if (loaded.isPending) {
     return (
       <Dialog
@@ -164,7 +164,7 @@ function PayslipForm({
   onDone,
 }: PayslipDialogProps & { payslip: Payslip | null }) {
   const { save, isSaving, error, reset } = useSavePayslip()
-  const [start] = useState(() => startPayslipDraft(row, payslip))
+  const [start] = useState(() => startPayslipDraft(payslip))
   const [draft, setDraft] = useState<PayslipDraft>(start)
   const [asking, setAsking] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
@@ -174,8 +174,18 @@ function PayslipForm({
   const body = buildPayslipBody(start, draft)
   const changed = Object.keys(body).length > 0
   const ref = row.employee.employee_code || row.employee.user_id
-  // A paid month has to be reopened first; only an explicit `false` hides the way in.
-  const locked = payslip?.can_edit === false
+  // Amounts are edited once the month is confirmed (`ready`) and before it is paid.
+  const stage = payslip?.stage ?? ''
+  const locked = payslip?.can_edit === false || (stage !== '' && stage !== 'ready')
+  const automatic = {
+    income_tax: payslip?.pay?.income_tax_automatic,
+    national_insurance: payslip?.pay?.national_insurance_automatic,
+    pension: payslip?.pay?.pension_automatic,
+  }
+  const hint = (value: unknown) => {
+    const shown = detailText(value, currency || 'GBP')
+    return shown ? `Automatic: ${shown}` : 'Automatic'
+  }
 
   function check() {
     setShowErrors(true)
@@ -202,20 +212,22 @@ function PayslipForm({
 
   const summary = (
     <ul className="border-border bg-surface m-0 flex list-none flex-col gap-1.5 border p-3 text-[0.85rem]">
-      {[...PAYSLIP_AMOUNTS, ['absence_deduction', 'Absence deduction'] as const]
-        .filter(([key]) => key in body)
-        .map(([key, label]) => (
-          <li key={key} className="flex justify-between gap-4">
-            <span>{label}</span>
-            <strong>
-              {draft.amounts[key].trim() === ''
-                ? key === 'absence_deduction'
-                  ? 'Automatic'
-                  : 'Empty'
-                : `${symbol}${draft.amounts[key].trim()}`}
-            </strong>
-          </li>
-        ))}
+      {PAYSLIP_AMOUNTS.filter(([key]) => key in body).map(([key, label]) => (
+        <li key={key} className="flex justify-between gap-4">
+          <span>{label}</span>
+          <strong>
+            {draft.amounts[key].trim() === ''
+              ? 'Automatic'
+              : formatCurrency(Number(draft.amounts[key]), currency || 'GBP')}
+          </strong>
+        </li>
+      ))}
+      {body.opening && (
+        <li className="flex justify-between gap-4">
+          <span>Totals since April</span>
+          <strong>Changed</strong>
+        </li>
+      )}
       {'note' in body && (
         <li className="flex justify-between gap-4">
           <span>Note</span>
@@ -310,15 +322,14 @@ function PayslipForm({
         <div className="flex flex-col gap-5">
           {locked && (
             <FormMessage tone="info">
-              {`${payslip?.status_label || 'This month is paid'}. Reopen the month to change its amounts.`}
+              {stage === 'salary_only' || stage === 'to_confirm'
+                ? 'The amounts can be changed once this month is confirmed.'
+                : `${payslip?.status_label || 'This month is paid'}. Reopen the month to change its amounts.`}
             </FormMessage>
           )}
           {payslip?.problem && <FormMessage tone="info">{payslip.problem}</FormMessage>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {[
-              ...PAYSLIP_AMOUNTS,
-              ['absence_deduction', 'Absence deduction'] as const,
-            ].map(([key, label]) => (
+            {PAYSLIP_AMOUNTS.map(([key, label]) => (
               <div key={key}>
                 <label className={LABEL} htmlFor={`payslip-${key}`}>
                   {label}
@@ -331,10 +342,8 @@ function PayslipForm({
                     id={`payslip-${key}`}
                     inputMode="decimal"
                     maxLength={12}
-                    // An empty box is a saved null; for absence that means "worked out automatically".
-                    placeholder={
-                      key === 'absence_deduction' ? 'null (automatic)' : 'null'
-                    }
+                    // An empty box is a saved null: the backend works the amount out.
+                    placeholder={hint(automatic[key])}
                     value={draft.amounts[key]}
                     onChange={(event) =>
                       setDraft({
@@ -374,6 +383,46 @@ function PayslipForm({
             An extra payment or deduction list replaces the one already saved for this
             month, so list every line you want to keep.
           </p>
+          {Object.keys(draft.opening).length > 0 && (
+            <section aria-label="Totals since April" className="flex flex-col gap-2">
+              <h3 className="m-0 text-[0.9rem] font-bold">
+                Totals since April{' '}
+                <span className="text-text-muted text-[0.76rem] font-medium">
+                  (optional)
+                </span>
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {Object.entries(draft.opening).map(([key, value]) => (
+                  <div key={key}>
+                    <label className={LABEL} htmlFor={`payslip-opening-${key}`}>
+                      {fieldLabel(key)}
+                    </label>
+                    <div className="relative">
+                      <span className="text-text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[0.85rem]">
+                        {symbol}
+                      </span>
+                      <input
+                        id={`payslip-opening-${key}`}
+                        inputMode="decimal"
+                        maxLength={12}
+                        value={value}
+                        onChange={(event) =>
+                          setDraft({
+                            ...draft,
+                            opening: { ...draft.opening, [key]: event.target.value },
+                          })
+                        }
+                        className={`${INPUT} pl-7`}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {showErrors && errors.opening && (
+                <p className="text-danger m-0 text-[0.75rem]">{errors.opening}</p>
+              )}
+            </section>
+          )}
           <div>
             <label className={LABEL} htmlFor="payslip-note">
               Note on the payslip

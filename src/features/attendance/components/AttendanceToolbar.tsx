@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
 import { CalendarIcon, XIcon } from '../../../components/ui/icons.tsx'
-import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import type { AttendanceFilters } from '../hooks/useAttendance.ts'
-import { ATTENDANCE_RANGE_PRESETS } from '../utils/format.ts'
+import { monthRange } from '../utils/month.ts'
+import { MonthPicker } from './MonthPicker.tsx'
 
 const FIELD_LABEL = 'text-text flex items-center gap-1.5 text-[0.82rem] font-semibold'
 
 interface AttendanceToolbarProps {
   filters: AttendanceFilters
-  /** What one date on its own goes back to. */
-  defaultRange: { from: string; to: string }
+  /** The month the days were opened on, `YYYY-MM`. */
+  month: string
   hasFilters: boolean
   rangeProblem: string | null
   onChange: (changes: Partial<AttendanceFilters>) => void
@@ -20,10 +20,10 @@ interface AttendanceToolbarProps {
   actions?: ReactNode
 }
 
-/** One employee's toolbar: the date range, Clear All and the Columns menu. Dates apply at once. */
+/** One employee's toolbar: the month (as above the grid), Clear All and the Columns menu. */
 export function AttendanceToolbar({
   filters,
-  defaultRange,
+  month,
   hasFilters,
   rangeProblem,
   onChange,
@@ -43,19 +43,11 @@ export function AttendanceToolbar({
             <CalendarIcon width={16} height={16} className="text-text-muted" />
             Date
           </span>
-          <div className="min-w-0">
-            <DateRangePicker
-              id="attendance-dates"
-              label="Date range"
-              presets={ATTENDANCE_RANGE_PRESETS}
-              from={filters.from}
-              to={filters.to}
-              onChange={(range) =>
-                // Both empty is "All Time"; one date on its own goes back to the opened month.
-                onChange(Boolean(range.from) === Boolean(range.to) ? range : defaultRange)
-              }
-            />
-          </div>
+          <MonthPicker
+            id="employee-attendance-month"
+            month={filters.from.slice(0, 7) || month}
+            onChange={(next) => onChange(monthRange(next))}
+          />
           <button
             type="button"
             onClick={onReset}

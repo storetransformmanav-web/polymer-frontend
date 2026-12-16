@@ -135,8 +135,6 @@ function mergeEmployee(
     tax_code: pick(blankToNull(change.tax_code), base.tax_code),
     ni_number: pick(blankToNull(change.ni_number), base.ni_number),
     ni_category: pick(blankToNull(change.ni_category), base.ni_category),
-    shift_start: pick(blankToNull(change.shift_start), base.shift_start),
-    late_grace_minutes: pick(change.late_grace_minutes, base.late_grace_minutes),
     address: {
       ...base.address,
       line1: pick(blankToNull(change.address_line1), base.address?.line1),

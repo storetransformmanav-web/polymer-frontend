@@ -30,7 +30,6 @@ import { ATTENDANCE_COLUMNS } from '../utils/columns.ts'
 import { employeeName } from '../utils/employee.ts'
 import { formatDay } from '../utils/format.ts'
 import { hasCheckOut, needsAttention } from '../utils/missing.ts'
-import { monthRange } from '../utils/month.ts'
 import { AttendanceKpis } from './AttendanceKpis.tsx'
 import { AttendanceList } from './AttendanceList.tsx'
 import { AttendanceToolbar } from './AttendanceToolbar.tsx'
@@ -156,7 +155,7 @@ export function AttendanceDetailsView({
       <div className="shrink-0">
         <AttendanceToolbar
           filters={filters}
-          defaultRange={monthRange(month)}
+          month={month}
           hasFilters={attendance.hasFilters}
           rangeProblem={attendance.rangeProblem}
           onChange={attendance.setFilters}
