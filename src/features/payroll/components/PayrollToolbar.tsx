@@ -8,6 +8,7 @@ import {
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import { useDebouncedField } from '../../../hooks/useDebouncedField.ts'
 import {
+  PAYROLL_CONFIRMATIONS,
   PAYROLL_PAYMENTS,
   PAYROLL_ROLES,
   PAYROLL_SALARY_TYPES,
@@ -33,6 +34,8 @@ interface PayrollToolbarProps {
   afterFilters?: ReactNode
   onChange: (changes: Partial<PayrollFilters>) => void
   onReset: () => void
+  /** False for a view-only user (Finance): no Payment or Confirmation filter. */
+  canManage: boolean
 }
 
 /** Search, Filters and Clear All in one row, with the collapsible compact grid under it (the Orders page's pattern). */
@@ -43,6 +46,7 @@ export function PayrollToolbar({
   afterFilters,
   onChange,
   onReset,
+  canManage,
 }: PayrollToolbarProps) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useDebouncedField(filters.search, (value) =>
@@ -145,20 +149,38 @@ export function PayrollToolbar({
               ]}
               onChange={(salaryType) => onChange({ salaryType })}
             />
-            <SelectField
-              compact
-              id="payroll-filter-payment"
-              label="Payment"
-              value={filters.payment}
-              options={[
-                { value: '', label: 'All payments' },
-                ...PAYROLL_PAYMENTS.map((payment) => ({
-                  value: payment,
-                  label: cap(payment),
-                })),
-              ]}
-              onChange={(payment) => onChange({ payment })}
-            />
+            {canManage && (
+              <SelectField
+                compact
+                id="payroll-filter-confirmation"
+                label="Confirmation"
+                value={filters.confirmation}
+                options={[
+                  { value: '', label: 'Any confirmation' },
+                  ...PAYROLL_CONFIRMATIONS.map((status) => ({
+                    value: status,
+                    label: status === 'confirmed' ? 'Confirmed' : 'Not confirmed',
+                  })),
+                ]}
+                onChange={(confirmation) => onChange({ confirmation })}
+              />
+            )}
+            {canManage && (
+              <SelectField
+                compact
+                id="payroll-filter-payment"
+                label="Payment"
+                value={filters.payment}
+                options={[
+                  { value: '', label: 'All payments' },
+                  ...PAYROLL_PAYMENTS.map((payment) => ({
+                    value: payment,
+                    label: cap(payment),
+                  })),
+                ]}
+                onChange={(payment) => onChange({ payment })}
+              />
+            )}
             <SelectField
               compact
               id="payroll-filter-sort"

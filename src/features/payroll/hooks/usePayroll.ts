@@ -14,6 +14,7 @@ import type {
   PayslipSaveBody,
 } from '../../../lib/api/payslips.ts'
 import type {
+  PayrollConfirmBody,
   PayrollParams,
   PayrollPeriodKind,
   PayrollSort,
@@ -28,6 +29,8 @@ export interface PayrollFilters {
   salaryType: string
   /** `paid` or `pending`; '' = every employee. */
   payment: string
+  /** `confirmed` or `not_confirmed`; '' = every employee. */
+  confirmation: string
   sort: PayrollSort
   order: 'asc' | 'desc'
   page: number
@@ -41,6 +44,7 @@ export const DEFAULT_PAYROLL_FILTERS: PayrollFilters = {
   role: '',
   salaryType: '',
   payment: '',
+  confirmation: '',
   sort: 'name',
   order: 'asc',
   page: 1,
@@ -63,6 +67,7 @@ export function toPayrollFilterParams(filters: PayrollFilters): PayrollParams {
   if (filters.role) params.role = filters.role
   if (filters.salaryType) params.salary_type = filters.salaryType
   if (filters.payment) params.payment = filters.payment
+  if (filters.confirmation) params.confirmation = filters.confirmation
   return params
 }
 
@@ -80,6 +85,7 @@ export function hasActivePayrollFilters(filters: PayrollFilters): boolean {
     filters.role !== '' ||
     filters.salaryType !== '' ||
     filters.payment !== '' ||
+    filters.confirmation !== '' ||
     filters.sort !== DEFAULT_PAYROLL_FILTERS.sort ||
     filters.order !== DEFAULT_PAYROLL_FILTERS.order
   )
@@ -208,6 +214,11 @@ export function useSavePayslip() {
 /** Marks a month as paid for one or many employees (`POST …/payslips/pay`). */
 export function usePayPayslips() {
   return usePayrollWrite((body: PayslipPayBody) => api.hr.payPayslips(body))
+}
+
+/** Sets one or many employees to Confirmed or Not confirmed (`POST /hr/payroll/confirm`). */
+export function useConfirmPayroll() {
+  return usePayrollWrite((body: PayrollConfirmBody) => api.hr.confirmPayroll(body))
 }
 
 /** Reopens a paid month (`POST …/payslips/reopen`). */

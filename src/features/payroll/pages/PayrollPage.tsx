@@ -6,6 +6,7 @@ import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
 import {
   AlertTriangleIcon,
+  CheckCircleIcon,
   FileTextIcon,
   ClockIcon,
   PoundIcon,
@@ -13,7 +14,9 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
+import { useAccess } from '../../../hooks/useAccess.ts'
 import { PAYROLL_MAX_PAGE_SIZE, type PayrollRow } from '../../../lib/api/payroll.ts'
+import { ConfirmPayDialog, type ConfirmRequest } from '../components/ConfirmPayDialog.tsx'
 import { PayrollExport } from '../components/PayrollExport.tsx'
 import { StaffImport } from '../components/StaffImport.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
@@ -39,8 +42,10 @@ const CARD =
 const SMALL_BUTTON =
   'border-border bg-bg text-text hover:border-accent inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 
+const NONE: ReadonlySet<string> = new Set()
+
 /**
- * HRMS → Payroll (administrators; the backend refuses anyone else with a 403 shown as its own message).
+ * HRMS → Payroll (administrators, HR, and Finance with view access only; the backend refuses anyone else with a 403 shown as its own message).
  * Figure cards from the answer's `totals`, the period bar (Month / Week, arrows, the backend's label),
  * the Orders-style filter card and a table with a row per employee. All hours, days and pay are
  * worked out by the backend; nothing is calculated here.
@@ -55,9 +60,19 @@ export function PayrollPage() {
   const [notice, setNotice] = useState<string | null>(null)
   // The row whose payslip is being edited (months only: a payslip belongs to one month).
   const [payslipRow, setPayslipRow] = useState<PayrollRow | null>(null)
-  // Employee codes ticked for Mark as paid, and the question that asks first.
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  // `payroll.manage: false` (Finance): view and download only.
+  const { canManage } = useAccess('payroll')
+  // Ticked employee IDs, forgotten when the period, search or a filter changes (not the page).
+  const tickKey = JSON.stringify(toPayrollFilterParams(filters))
+  const [tick, setTick] = useState({ key: '', codes: NONE })
+  const ticked = tick.key === tickKey ? tick.codes : NONE
+  const setTicked = (change: (current: ReadonlySet<string>) => ReadonlySet<string>) =>
+    setTick((current) => ({
+      key: tickKey,
+      codes: change(current.key === tickKey ? current.codes : NONE),
+    }))
   const [paying, setPaying] = useState(false)
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null)
   const navigate = useNavigate()
   const { '*': splat } = useParams()
   const { search } = useLocation()
@@ -117,6 +132,32 @@ export function PayrollPage() {
       }
       return next
     })
+  const rowsByCode = new Map(
+    (data?.items ?? []).map((row) => [row.employee.employee_code, row]),
+  )
+  // Only what the API allows: a row it marks `false` is left out of the request.
+  const askFor = (status: ConfirmRequest['status']): ConfirmRequest => ({
+    status,
+    employees: [...ticked]
+      .filter((code) => {
+        const row = rowsByCode.get(code)
+        return (status === 'confirmed' ? row?.can_confirm : row?.can_undo) !== false
+      })
+      .map((code) => ({
+        code,
+        name: rowsByCode.get(code)?.employee.full_name || code,
+      })),
+  })
+  const toConfirm = askFor('confirmed')
+  const toUndo = askFor('not_confirmed')
+  const openConfirm = (request: ConfirmRequest) => {
+    setNotice(null)
+    setConfirmRequest(request)
+  }
+  const counted = (value: unknown) =>
+    typeof value === 'number' ? value.toLocaleString('en-GB') : null
+  const confirmedCount = counted(totals?.confirmed)
+  const notConfirmedCount = counted(totals?.not_confirmed)
   const dash = '—'
   const cards: Kpi[] = [
     {
@@ -152,6 +193,21 @@ export function PayrollPage() {
       tone: 'good',
     },
   ]
+  // Only when the backend counts them.
+  if (confirmedCount !== null)
+    cards.push({
+      label: 'Confirmed',
+      value: confirmedCount,
+      info: 'Employees whose pay is confirmed',
+      icon: CheckCircleIcon,
+    })
+  if (notConfirmedCount !== null && canManage)
+    cards.push({
+      label: 'Not confirmed',
+      value: notConfirmedCount,
+      info: 'Employees whose pay is still to be confirmed',
+      icon: AlertTriangleIcon,
+    })
 
   return (
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
@@ -200,12 +256,13 @@ export function PayrollPage() {
 
         <KpiCards compact items={cards} />
 
-        <StaffImport visible={!activeRef} />
+        {canManage && <StaffImport visible={!activeRef} />}
 
         <PayrollExport
           params={toPayrollFilterParams(filters)}
           label={period?.label || 'payroll'}
           total={data?.total ?? 0}
+          selected={[...ticked]}
           visible={!activeRef}
         />
 
@@ -221,32 +278,21 @@ export function PayrollPage() {
           }
           afterFilters={
             <>
-              {payslipMonth && ticked.size > 0 && (
+              {canManage && (
                 <button
                   type="button"
                   aria-haspopup="dialog"
+                  disabled={!settings}
                   onClick={() => {
                     setNotice(null)
-                    setPaying(true)
+                    setSettingsOpen(true)
                   }}
-                  className={`${SMALL_BUTTON} bg-accent text-accent-contrast border-transparent`}
+                  className={`${SMALL_BUTTON} border-accent text-accent`}
                 >
-                  Mark as paid ({ticked.size})
+                  <FileTextIcon width={16} height={16} />
+                  Payroll Rules &amp; Settings
                 </button>
               )}
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                disabled={!settings}
-                onClick={() => {
-                  setNotice(null)
-                  setSettingsOpen(true)
-                }}
-                className={`${SMALL_BUTTON} border-accent text-accent`}
-              >
-                <FileTextIcon width={16} height={16} />
-                Payroll Rules &amp; Settings
-              </button>
             </>
           }
           filters={filters}
@@ -258,6 +304,7 @@ export function PayrollPage() {
           }
           onChange={payroll.change}
           onReset={payroll.reset}
+          canManage={canManage}
         />
 
         <section aria-label="Payroll" className={CARD}>
@@ -269,6 +316,54 @@ export function PayrollPage() {
                 : 'opacity-0'
             }`}
           />
+          {ticked.size > 0 && (
+            <div className="border-border bg-accent-tint/60 flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+              <span className="text-[0.85rem] font-bold">{ticked.size} selected</span>
+              {canManage && (
+                <>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    disabled={!period || toConfirm.employees.length === 0}
+                    onClick={() => openConfirm(toConfirm)}
+                    className={`${SMALL_BUTTON} bg-accent text-accent-contrast border-transparent`}
+                  >
+                    <CheckCircleIcon width={16} height={16} />
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    disabled={!period || toUndo.employees.length === 0}
+                    onClick={() => openConfirm(toUndo)}
+                    className={SMALL_BUTTON}
+                  >
+                    Set to Not confirmed
+                  </button>
+                  {payslipMonth && (
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        setNotice(null)
+                        setPaying(true)
+                      }}
+                      className={SMALL_BUTTON}
+                    >
+                      Mark as paid ({ticked.size})
+                    </button>
+                  )}
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setTicked(() => NONE)}
+                className={SMALL_BUTTON}
+              >
+                Clear selection
+              </button>
+            </div>
+          )}
           <HighlightQuery query={filters.search}>
             <PayrollTable
               items={data?.items ?? []}
@@ -281,11 +376,12 @@ export function PayrollPage() {
               sort={filters.sort}
               order={filters.order}
               onSort={(sort, order) => payroll.change({ sort, order })}
-              selected={payslipMonth ? ticked : undefined}
-              onToggle={payslipMonth ? toggleTick : undefined}
-              onToggleAll={payslipMonth ? toggleTicks : undefined}
+              canManage={canManage}
+              selected={ticked}
+              onToggle={toggleTick}
+              onToggleAll={toggleTicks}
               onEditPayslip={
-                payslipMonth
+                payslipMonth && canManage
                   ? (row) => {
                       setNotice(null)
                       setPayslipRow(row)
@@ -319,8 +415,23 @@ export function PayrollPage() {
           onClose={() => setPaying(false)}
           onDone={(message) => {
             setPaying(false)
-            setTicked(new Set())
+            setTicked(() => NONE)
             setNotice(message)
+          }}
+        />
+      )}
+
+      {confirmRequest && period && (
+        <ConfirmPayDialog
+          request={confirmRequest}
+          period={filters.period}
+          dateFrom={period.date_from}
+          periodLabel={period.label}
+          onClose={() => setConfirmRequest(null)}
+          onDone={(message) => {
+            setConfirmRequest(null)
+            setTicked(() => NONE)
+            setNotice(message || 'Saved.')
           }}
         />
       )}

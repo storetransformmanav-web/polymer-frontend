@@ -11,6 +11,12 @@ import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import { formatCurrency } from '../../../lib/format.ts'
 import type { PayrollRow, PayrollSort } from '../../../lib/api/payroll.ts'
 import { shortNote } from '../utils/format.ts'
+import {
+  CONFIRMATION_TONE,
+  rowConfirmation,
+  rowDownloaded,
+  rowNetPay,
+} from '../utils/confirmation.ts'
 import { paymentTone, rowPayment } from '../utils/payslipView.ts'
 
 const TH =
@@ -33,7 +39,12 @@ interface PayrollTableProps {
   onSort: (sort: PayrollSort, order: 'asc' | 'desc') => void
   /** Opens the payslip editor for a row; when missing (a week, not a month) no pencil is drawn. */
   onEditPayslip?: (row: PayrollRow) => void
-  /** Employee codes ticked for Mark as paid; the checkbox column shows only with `onToggle`. */
+  /**
+   * False for a view-only user (Finance): Net pay, Confirmed by and Downloaded take the place of the
+   * Confirmation and Payment columns.
+   */
+  canManage: boolean
+  /** Employee codes ticked; the checkbox column shows only with `onToggle`. */
   selected?: ReadonlySet<string>
   onToggle?: (code: string) => void
   onToggleAll?: (codes: string[], on: boolean) => void
@@ -52,6 +63,75 @@ function Avatar({ initials }: { initials: string }) {
     >
       {initials || '–'}
     </span>
+  )
+}
+
+const PILL = 'rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold whitespace-nowrap'
+
+/** Paid or pending, and whether HR has confirmed the pay. */
+function ManagerCells({ row }: { row: PayrollRow }) {
+  const payment = rowPayment(row)
+  const confirmation = rowConfirmation(row)
+  return (
+    <>
+      <td className={`${TD} text-center`}>
+        {payment.status ? (
+          <span className={`${PILL} ${paymentTone(payment.status)}`}>
+            {payment.label}
+          </span>
+        ) : (
+          '—'
+        )}
+      </td>
+      <td className={`${TD} text-center`}>
+        {confirmation ? (
+          <span
+            title={[confirmation.by, confirmation.on].filter(Boolean).join(', ')}
+            className={`${PILL} ${CONFIRMATION_TONE[confirmation.tone]}`}
+          >
+            {confirmation.label}
+          </span>
+        ) : (
+          '—'
+        )}
+      </td>
+    </>
+  )
+}
+
+/** What Finance needs beside the total: net pay, who confirmed and whether it was downloaded. */
+function FinanceCells({ row, currency }: { row: PayrollRow; currency: string }) {
+  const confirmation = rowConfirmation(row)
+  const downloaded = rowDownloaded(row)
+  return (
+    <>
+      <td className={`${TD} tabular-nums`}>{rowNetPay(row, currency) || '—'}</td>
+      <td className={TD}>
+        <div>{confirmation?.by || '—'}</div>
+        {confirmation?.on && (
+          <div className="text-text-muted text-[0.74rem]">{confirmation.on}</div>
+        )}
+        {confirmation?.tone === 'changed' && (
+          <div className="text-warning text-[0.74rem]">{confirmation.label}</div>
+        )}
+      </td>
+      <td className={`${TD} text-center`}>
+        {downloaded ? (
+          <span
+            title={downloaded.on}
+            className={`${PILL} ${
+              downloaded.done
+                ? 'bg-success-bg text-success'
+                : 'bg-warning-bg text-warning'
+            }`}
+          >
+            {downloaded.done ? 'Downloaded' : 'Not yet'}
+          </span>
+        ) : (
+          '—'
+        )}
+      </td>
+    </>
   )
 }
 
@@ -146,6 +226,7 @@ export function PayrollTable({
   sort,
   order,
   onSort,
+  canManage,
   onEditPayslip,
   selected,
   onToggle,
@@ -155,7 +236,7 @@ export function PayrollTable({
 }: PayrollTableProps) {
   const navigate = useNavigate()
   const selectable = onToggle !== undefined
-  const columns = selectable ? 12 : 11
+  const columns = (selectable ? 12 : 11) + (canManage ? 1 : 2)
   const codes = items.map((row) => row.employee.employee_code).filter(Boolean)
   const allOn = codes.length > 0 && codes.every((code) => selected?.has(code))
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
@@ -242,7 +323,18 @@ export function PayrollTable({
             {sortable('worked', 'Worked')}
             <th className={TH}>Overtime</th>
             {sortable('total_pay', 'Total pay')}
-            <th className={`${TH} text-center`}>Payment</th>
+            {canManage ? (
+              <>
+                <th className={`${TH} text-center`}>Payment</th>
+                <th className={`${TH} text-center`}>Confirmation</th>
+              </>
+            ) : (
+              <>
+                <th className={TH}>Net pay</th>
+                <th className={TH}>Confirmed by</th>
+                <th className={`${TH} text-center`}>Downloaded</th>
+              </>
+            )}
             <th className={`${TH} text-center`}>Actions</th>
           </tr>
         </thead>
@@ -263,8 +355,10 @@ export function PayrollTable({
                   <Fragment key={id}>
                     <tr
                       onClick={(event) => {
-                        // A click on the row opens the employee; buttons and links keep their own job.
-                        if ((event.target as HTMLElement).closest('a,button')) return
+                        // A click on the row opens the employee; buttons, links and the tick box
+                        // keep their own job.
+                        if ((event.target as HTMLElement).closest('a,button,input'))
+                          return
                         void navigate(
                           `/hrms/payroll/${encodeURIComponent(id)}${detailQuery}`,
                         )
@@ -358,20 +452,11 @@ export function PayrollTable({
                             : shortNote(row.note) || '—'}
                         </span>
                       </td>
-                      <td className={`${TD} text-center`}>
-                        {(() => {
-                          const payment = rowPayment(row)
-                          return payment.status ? (
-                            <span
-                              className={`rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold ${paymentTone(payment.status)}`}
-                            >
-                              {payment.label}
-                            </span>
-                          ) : (
-                            '—'
-                          )
-                        })()}
-                      </td>
+                      {canManage ? (
+                        <ManagerCells row={row} />
+                      ) : (
+                        <FinanceCells row={row} currency={currency} />
+                      )}
                       <td className={`${TD} text-center`}>
                         <span className={ROW_ACTIONS}>
                           <button

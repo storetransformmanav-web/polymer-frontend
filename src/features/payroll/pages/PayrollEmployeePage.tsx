@@ -23,10 +23,13 @@ import {
   CheckCircleIcon,
 } from '../../../components/ui/icons.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
+import { useAccess } from '../../../hooks/useAccess.ts'
 import { useCsvExport } from '../../../hooks/useCsvExport.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import { PAYROLL_PERIODS, type PayrollPeriodKind } from '../../../lib/api/payroll.ts'
 import { formatCurrency } from '../../../lib/format.ts'
+import { ConfirmPayDialog, type ConfirmRequest } from '../components/ConfirmPayDialog.tsx'
+import { DownloadPayDialog } from '../components/DownloadPayDialog.tsx'
 import { PayrollDaysTable } from '../components/PayrollDaysTable.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
 import { SalaryDialog } from '../components/PayslipDialogs.tsx'
@@ -34,6 +37,7 @@ import { PayslipPanel } from '../components/PayslipPanel.tsx'
 import { PayslipYearPanel } from '../components/PayslipYearPanel.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { useEmployeePayroll } from '../hooks/useEmployeePayroll.ts'
+import { CONFIRMATION_TONE, rowConfirmation } from '../utils/confirmation.ts'
 import {
   stampText,
   withoutColumn,
@@ -124,6 +128,10 @@ export function PayrollEmployeePage({
   const [view, setView] = useState<'daily' | 'payslip' | 'year'>('daily')
   const [notice, setNotice] = useState<string | null>(null)
   const [salaryOpen, setSalaryOpen] = useState(false)
+  // `payroll.manage: false` (Finance): the daily details and the download only.
+  const { canManage } = useAccess('payroll')
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null)
+  const [downloadOpen, setDownloadOpen] = useState(false)
   // A payslip is for a calendar month; the answer's own first day names it (YYYY-MM).
   const payslipMonth =
     kind === 'month' && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
@@ -210,6 +218,15 @@ export function PayrollEmployeePage({
   const money = (value: number | null | undefined) =>
     value != null ? formatCurrency(value, currency) : dash
   const emp = row?.employee
+  const confirmation = row ? rowConfirmation(row) : null
+  const code = emp?.employee_code ?? ''
+  const askConfirm = (status: ConfirmRequest['status']) => {
+    setNotice(null)
+    setConfirmRequest({
+      status,
+      employees: [{ code, name: emp?.full_name || code }],
+    })
+  }
   const schedule = emp?.schedule
 
   if (payroll.error) {
@@ -271,6 +288,11 @@ export function PayrollEmployeePage({
                   {emp.department}
                 </HeaderChip>
               )}
+              {confirmation?.by && (
+                <HeaderChip showLabel icon={CheckCircleIcon} label="Confirmed by">
+                  {[confirmation.by, confirmation.on].filter(Boolean).join(', ')}
+                </HeaderChip>
+              )}
               {settings?.updated_at && (
                 <HeaderChip showLabel icon={ClockIcon} label="Last updated">
                   {stampText(settings.updated_at)}
@@ -319,7 +341,7 @@ export function PayrollEmployeePage({
           <section aria-label="Salary information" className={`${CARD} gap-2 p-4`}>
             <div className="flex items-start justify-between gap-2">
               <CardTitle icon={CreditCardIcon} title="Salary Information" />
-              {row && payslipRef && (
+              {canManage && row && payslipRef && (
                 <button
                   type="button"
                   aria-label="Change salary"
@@ -393,23 +415,25 @@ export function PayrollEmployeePage({
                     ['payslip', 'Payslip'],
                     ['year', 'Year'],
                   ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={view === key}
-                    disabled={key !== 'daily' && !payslipRef}
-                    onClick={() => setView(key)}
-                    className={`cursor-pointer rounded-lg border-none px-3 py-1.5 text-[0.88rem] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
-                      view === key
-                        ? 'bg-accent-tint text-accent'
-                        : 'text-text-muted hover:text-text bg-transparent'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+                )
+                  .filter(([key]) => canManage || key === 'daily')
+                  .map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={view === key}
+                      disabled={key !== 'daily' && !payslipRef}
+                      onClick={() => setView(key)}
+                      className={`cursor-pointer rounded-lg border-none px-3 py-1.5 text-[0.88rem] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+                        view === key
+                          ? 'bg-accent-tint text-accent'
+                          : 'text-text-muted hover:text-text bg-transparent'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
               </div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {view === 'daily' && (
@@ -422,9 +446,9 @@ export function PayrollEmployeePage({
                       />
                     </div>
                     <ExportButton
-                      opensDialog={false}
+                      label="Download CSV"
                       disabled={!row || csv.state.status === 'running'}
-                      onClick={exportEmployee}
+                      onClick={() => setDownloadOpen(true)}
                     />
                   </>
                 )}
@@ -437,6 +461,41 @@ export function PayrollEmployeePage({
                 />
               </div>
             </div>
+            {row && (
+              <div className="border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
+                <span className="text-text-muted text-[0.82rem]">Pay confirmation</span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold ${CONFIRMATION_TONE[confirmation?.tone ?? 'open']}`}
+                >
+                  {confirmation?.label ?? '—'}
+                </span>
+                {canManage && code && (
+                  <div className="ml-auto flex flex-wrap gap-2">
+                    {row.can_undo !== false && (
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() => askConfirm('not_confirmed')}
+                        className={NAV_BUTTON}
+                      >
+                        Set to Not confirmed
+                      </button>
+                    )}
+                    {row.can_confirm !== false && (
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() => askConfirm('confirmed')}
+                        className={`${NAV_BUTTON} bg-accent text-accent-contrast border-transparent`}
+                      >
+                        <CheckCircleIcon width={16} height={16} />
+                        Confirm
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {notice && (
               <div className="px-4 pt-3">
                 <FormMessage tone="success">{notice}</FormMessage>
@@ -477,6 +536,30 @@ export function PayrollEmployeePage({
           </section>
         </div>
       </div>
+      {confirmRequest && period && (
+        <ConfirmPayDialog
+          request={confirmRequest}
+          period={kind}
+          dateFrom={period.date_from}
+          periodLabel={period.label}
+          onClose={() => setConfirmRequest(null)}
+          onDone={(message) => {
+            setConfirmRequest(null)
+            setNotice(message || 'Saved.')
+          }}
+        />
+      )}
+      {downloadOpen && (
+        <DownloadPayDialog
+          who={emp?.full_name || 'this employee'}
+          periodLabel={period?.label ?? ''}
+          onClose={() => setDownloadOpen(false)}
+          onConfirm={() => {
+            setDownloadOpen(false)
+            exportEmployee()
+          }}
+        />
+      )}
       {salaryOpen && row && payslipRef && (
         <SalaryDialog
           employeeRef={payslipRef}

@@ -47,6 +47,11 @@ export interface NavItem {
   area?: string
   /** Only the `admin` role gets this page (see `hooks/useAccess.ts`). */
   adminOnly?: boolean
+  /**
+   * A permission area that decides the page when the backend names it: `view: true` opens it to any
+   * role, `view: false` hides it. Not named, the `adminOnly` rule applies.
+   */
+  grantArea?: string
   /** A small status note shown beside the link in the sidebar (e.g. "In Progress"). */
   badge?: string
   /** The top bar shows this page's "Sync" button (it re-imports the page's data from Shopify). */
@@ -225,6 +230,8 @@ export const NAV_ENTRIES: NavEntry[] = [
         to: '/hrms/payroll',
         label: 'Payroll',
         adminOnly: true,
+        // Finance (and any role the backend gives `payroll` view) sees it too.
+        grantArea: 'payroll',
         icon: PoundIcon,
         fillHeight: true,
         badge: 'In Progress',

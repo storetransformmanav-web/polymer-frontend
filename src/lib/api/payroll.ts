@@ -70,6 +70,8 @@ const paySchema = z.object({
   deductions: num,
   total_pay: num,
   total_pay_text: word,
+  net_pay: z.unknown().optional(),
+  net_pay_text: z.unknown().optional(),
   lines: z
     .array(payLineSchema)
     .nullish()
@@ -135,6 +137,22 @@ const rowSchema = z.object({
   payslip_status: word,
   pay: paySchema.nullish().transform((value) => value ?? null),
   note: maybeWord,
+  // Pay confirmation. Only `can_confirm` / `can_undo` are named by the API guide; the other names
+  // are likely ones, read as they come (see `utils/confirmation.ts`) so none can fail the list.
+  confirmation: z.unknown().optional(),
+  confirmation_status: z.unknown().optional(),
+  confirmation_label: z.unknown().optional(),
+  can_confirm: z.unknown().optional(),
+  can_undo: z.unknown().optional(),
+  confirmed_by: z.unknown().optional(),
+  confirmed_by_name: z.unknown().optional(),
+  confirmed_at: z.unknown().optional(),
+  changed_since_confirmation: z.unknown().optional(),
+  needs_reconfirm: z.unknown().optional(),
+  net_pay: z.unknown().optional(),
+  net_pay_text: z.unknown().optional(),
+  downloaded: z.unknown().optional(),
+  downloaded_at: z.unknown().optional(),
 })
 
 const totalsSchema = z.object({
@@ -143,6 +161,8 @@ const totalsSchema = z.object({
   worked: word,
   overtime: word,
   total_pay_text: word,
+  confirmed: z.unknown().optional(),
+  not_confirmed: z.unknown().optional(),
 })
 
 export const payrollResponseSchema = z.object({
@@ -180,6 +200,56 @@ export type PayrollSort = (typeof PAYROLL_SORTS)[number]
 export const PAYROLL_SALARY_TYPES = ['annual', 'monthly', 'hourly', 'none'] as const
 export const PAYROLL_PAYMENTS = ['paid', 'pending'] as const
 export const PAYROLL_ROLES = ['driver', 'warehouse', 'office', 'hr', 'admin'] as const
+export const PAYROLL_CONFIRMATIONS = ['confirmed', 'not_confirmed'] as const
+export type PayrollConfirmationStatus = (typeof PAYROLL_CONFIRMATIONS)[number]
+
+/** `POST /hr/payroll/confirm`: one or many employees for one month or week. */
+export interface PayrollConfirmBody {
+  employees: string[]
+  status: PayrollConfirmationStatus
+  period: PayrollPeriodKind
+  month?: string
+  week?: string
+  /** Confirm although the backend warned about something (a missing check-out…). */
+  accept_warnings?: boolean
+  reason?: string
+}
+
+export interface PayrollConfirmAnswer {
+  message: string
+  warnings: string[]
+  /** The backend says nothing was changed and waits for the warnings to be accepted. */
+  blocked: boolean
+}
+
+const record = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '')
+
+/** The answer's shape is not documented, so it is read leniently: it can never fail a saved change. */
+export function readPayrollConfirm(data: unknown): PayrollConfirmAnswer {
+  const top = record(data)
+  const source = { ...top, ...record(top.result) }
+  const list = Array.isArray(source.warnings) ? source.warnings : []
+  const warnings = list.flatMap((item): string[] => {
+    if (typeof item === 'string') return [item]
+    const entry = record(item)
+    const message = text(entry.message) || text(entry.warning) || text(entry.label)
+    const who = text(entry.full_name) || text(entry.employee_code) || text(entry.employee)
+    return message ? [who ? `${who}: ${message}` : message] : []
+  })
+  return {
+    message: text(source.message),
+    warnings,
+    blocked:
+      source.needs_confirmation === true ||
+      source.requires_accept_warnings === true ||
+      source.applied === false,
+  }
+}
 
 /** The query of `GET /hr/payroll` and `GET /hr/payroll/export` (the export has no paging). */
 export interface PayrollParams {
@@ -193,6 +263,10 @@ export interface PayrollParams {
   salary_type?: string
   /** `paid` or `pending`: only the employees whose month is in that state. */
   payment?: string
+  /** `confirmed` or `not_confirmed`. */
+  confirmation?: string
+  /** For the export only: the ticked employee IDs, with commas. */
+  employees?: string
   sort?: PayrollSort
   order?: 'asc' | 'desc'
   page?: number

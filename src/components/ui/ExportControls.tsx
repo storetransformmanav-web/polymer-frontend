@@ -105,11 +105,13 @@ export function ExportButton({
   disabled,
   onClick,
   opensDialog = true,
+  label = 'Export',
 }: {
   disabled: boolean
   onClick: () => void
   /** False for a button that saves the file at once. */
   opensDialog?: boolean
+  label?: string
 }) {
   return (
     <button
@@ -120,7 +122,7 @@ export function ExportButton({
       className="border-border bg-bg text-text hover:border-accent hover:text-accent hover:bg-accent-tint inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[0.85rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
     >
       <DownloadIcon width={16} height={16} />
-      Export
+      {label}
     </button>
   )
 }

@@ -49,6 +49,9 @@ import {
   type Payroll,
   type PayrollParams,
   type PayrollSettingsAnswer,
+  readPayrollConfirm,
+  type PayrollConfirmAnswer,
+  type PayrollConfirmBody,
 } from './payroll.ts'
 import {
   payslipMessageSchema,
@@ -238,6 +241,8 @@ export const ENDPOINTS = {
     payroll: '/hr/payroll',
     /** `GET` the same payroll as a CSV file. */
     payrollExport: '/hr/payroll/export',
+    /** `POST` sets one or many employees to Confirmed or Not confirmed. */
+    payrollConfirm: '/hr/payroll/confirm',
     /** `POST` a staff CSV (multipart) — checked with `dry_run=true`, imported with `false`. */
     importEmployees: '/hr/import/employees',
     /** `GET` one employee's payroll and every day of the period (`ref` = employee ID or CRM user ID). */
@@ -6164,6 +6169,12 @@ export const api = {
         { timeout: PRODUCT_IMPORT_TIMEOUT_MS },
       )
       return readStaffImport(data)
+    },
+
+    /** Confirms or un-confirms pay (`POST /hr/payroll/confirm`). Never retried. */
+    async confirmPayroll(body: PayrollConfirmBody): Promise<PayrollConfirmAnswer> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.hr.payrollConfirm, body)
+      return readPayrollConfirm(data)
     },
 
     /** The payroll as the text of a CSV file (`GET /hr/payroll/export`, same filters, no paging). */

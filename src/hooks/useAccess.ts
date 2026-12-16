@@ -31,8 +31,15 @@ const ADMIN_ROLES = new Set(['admin', 'hr'])
  * An `adminOnly` page is for the `admin` and `hr` roles (any letter case; only a role that is
  * known and is neither hides it). The "office" role may open only its own list of pages.
  */
-const roleAllows = (role: string | null | undefined, item: NavItem) => {
-  if (item.adminOnly && role && !ADMIN_ROLES.has(role.trim().toLowerCase())) return false
+const roleAllows = (
+  permissions: Permissions,
+  role: string | null | undefined,
+  item: NavItem,
+) => {
+  const granted = item.grantArea ? permissions?.[item.grantArea]?.view : undefined
+  if (granted === false) return false
+  const needsRole = item.adminOnly && granted !== true
+  if (needsRole && role && !ADMIN_ROLES.has(role.trim().toLowerCase())) return false
   return !isOfficeRole(role) || OFFICE_PATHS.has(item.to)
 }
 
@@ -48,12 +55,14 @@ export function visibleNavEntries(
 ): NavEntry[] {
   return entries.flatMap((entry): NavEntry[] => {
     if (!isNavGroup(entry)) {
-      return roleAllows(role, entry) && mayView(permissions, entry.area, role)
+      return roleAllows(permissions, role, entry) &&
+        mayView(permissions, entry.area, role)
         ? [entry]
         : []
     }
     const items = entry.items.filter(
-      (item: NavItem) => roleAllows(role, item) && mayView(permissions, item.area, role),
+      (item: NavItem) =>
+        roleAllows(permissions, role, item) && mayView(permissions, item.area, role),
     )
     return items.length > 0 ? [{ ...entry, items }] : []
   })
@@ -82,7 +91,7 @@ export function useCanOpen(item?: NavItem): boolean {
   const permissions = usePermissions()
   const role = useRole()
   if (!item) return true
-  return roleAllows(role, item) && mayView(permissions, item.area, role)
+  return roleAllows(permissions, role, item) && mayView(permissions, item.area, role)
 }
 
 /** True when the signed-in user has the "office" role. */
