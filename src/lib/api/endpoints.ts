@@ -197,6 +197,9 @@ export const ENDPOINTS = {
     list: '/roles',
     /** `GET` the roles; `POST` adds one. `PUT` on `detail` — saves a role's permissions (`{ permissions: { area: { view, manage } } }`). */
     detail: (role: string) => `/roles/${encodeURIComponent(role)}`,
+    /** `PATCH` — saves one switch pair (`{ view, manage }`) of one area of a role. */
+    permission: (role: string, area: string) =>
+      `/roles/${encodeURIComponent(role)}/permissions/${encodeURIComponent(area)}`,
   },
   hr: {
     /** `GET` the signed-in person's own profile (account, employment, tax, emergency contact, PIN status). */
@@ -6622,6 +6625,22 @@ export const api = {
           ? (data as { message?: unknown }).message
           : ''
       return { message: typeof message === 'string' ? message : '' }
+    },
+
+    /**
+     * Saves one area of a role (`PATCH /roles/{name}/permissions/{area}`, `{ view, manage }` — only
+     * the switches the area has). Never retried; it changes every user with the role.
+     */
+    async setPermission(
+      role: string,
+      area: string,
+      access: Partial<AreaAccess>,
+    ): Promise<{ message: string }> {
+      const data = await apiClient.patch<unknown>(
+        ENDPOINTS.roles.permission(role, area),
+        access,
+      )
+      return { message: readRoleSave(data).message }
     },
 
     /** Saves a role's permissions (`PUT /roles/{role}`). Never retried; changes every user with the role. */

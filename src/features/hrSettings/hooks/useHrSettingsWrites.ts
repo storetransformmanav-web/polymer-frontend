@@ -147,8 +147,9 @@ export function useDeleteRole() {
     // must be told before that happens.
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: KEY })
-      void client.invalidateQueries({ queryKey: ['roles'] })
-      void client.invalidateQueries({ queryKey: ['users'] })
+      // Only marked stale: nothing open shows them, and they are read when next opened.
+      void client.invalidateQueries({ queryKey: ['roles'], refetchType: 'none' })
+      void client.invalidateQueries({ queryKey: ['users'], refetchType: 'none' })
     },
   })
 }
@@ -162,10 +163,10 @@ export function useCreateRole() {
   return useMutation({
     mutationFn: (body: RoleCreateBody) => api.roles.create(body),
     retry: false,
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: KEY }),
-        client.invalidateQueries({ queryKey: ['roles'] }),
-      ]),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: KEY })
+      // The open window's own list of areas is not needed again; the roles are read when next opened.
+      void client.invalidateQueries({ queryKey: ['roles'], refetchType: 'none' })
+    },
   })
 }

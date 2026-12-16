@@ -4,10 +4,15 @@ import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import {
   CalendarIcon,
   ClockIcon,
+  ShieldCheckIcon,
   TrashIcon,
   UsersIcon,
 } from '../../../components/ui/icons.tsx'
-import { ROW_ACTION_DANGER, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
+import {
+  ROW_ACTION,
+  ROW_ACTION_DANGER,
+  ROW_ACTION_ICON,
+} from '../../../components/ui/rowActions.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { useCardEdit } from '../hooks/useCardEdit.ts'
 import { useDeleteRole, useSaveRoleSchedule } from '../hooks/useHrSettingsWrites.ts'
@@ -15,6 +20,7 @@ import { roleBody, roleChanges, roleDraft, roleErrors } from '../utils/draft.ts'
 import { DASH, minutes, weekDays, withUnit, type WeekDay } from '../utils/format.ts'
 import { DeleteRoleDialog } from './DeleteRoleDialog.tsx'
 import { EditControls, SettingInput } from './EditControls.tsx'
+import { RolePermissionsDialog } from './RolePermissionsDialog.tsx'
 import { SaveSettingsDialog } from './SaveSettingsDialog.tsx'
 import { CARD, CHIP, MUTED, Tile, TileValue } from './SettingsCard.tsx'
 
@@ -76,14 +82,18 @@ function Week({ days, onToggle }: { days: WeekDay[]; onToggle?: (key: string) =>
 export function RoleCard({
   role,
   onDeleted,
+  onPermissionsSaved,
 }: {
   role: HrRoleSettings
   /** Told the backend's message once the role is deleted. */
   onDeleted?: (message: string) => void
+  /** Administrators: opens the role's permissions; told the backend's message after a save. */
+  onPermissionsSaved?: (message: string) => void
 }) {
   const name = role.role_label || role.role
   const remove = useDeleteRole()
   const [deleting, setDeleting] = useState(false)
+  const [permissions, setPermissions] = useState(false)
   const mutation = useSaveRoleSchedule(role.role)
   const edit = useCardEdit({
     toDraft: roleDraft,
@@ -127,6 +137,17 @@ export function RoleCard({
               onSave={edit.review}
               onDiscard={edit.discard}
             />
+            {draft === null && onPermissionsSaved && (
+              <button
+                type="button"
+                aria-label={`Permissions of ${name}`}
+                title="Permissions"
+                onClick={() => setPermissions(true)}
+                className={ROW_ACTION}
+              >
+                <ShieldCheckIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+              </button>
+            )}
             {draft === null && onDeleted && (
               <button
                 type="button"
@@ -261,6 +282,17 @@ export function RoleCard({
         </form>
       </article>
 
+      {permissions && onPermissionsSaved && (
+        <RolePermissionsDialog
+          roleKey={role.role}
+          label={name}
+          onClose={() => setPermissions(false)}
+          onSaved={(message) => {
+            setPermissions(false)
+            onPermissionsSaved(message)
+          }}
+        />
+      )}
       {deleting && (
         <DeleteRoleDialog
           name={name}

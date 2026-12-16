@@ -94,6 +94,9 @@ export function HrSettingsPage() {
                     key={role.role}
                     role={role}
                     onDeleted={isAdmin ? (message) => setRoleAdded(message) : undefined}
+                    onPermissionsSaved={
+                      isAdmin ? (message) => setRoleAdded(message) : undefined
+                    }
                   />
                 ))}
               </div>
