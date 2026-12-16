@@ -97,7 +97,8 @@ export interface AttendanceRequestListParams {
 /** The form's body (`POST /hr/attendance/requests` and `.../preview`; the preview has no reason). */
 export interface AttendanceRequestBody {
   work_date: string
-  start_time: string
+  /** Left out for a forgotten check out (only the end is asked). */
+  start_time?: string
   end_time: string
   reason?: string
   /** HR entering hours for someone: the employee's code (approved at once). */

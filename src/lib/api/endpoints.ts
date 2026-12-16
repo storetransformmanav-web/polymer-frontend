@@ -215,6 +215,10 @@ export const ENDPOINTS = {
     attendance: '/hr/attendance',
     /** `GET` the monthly grid: one row per employee, one column per day, with each row's total hours. */
     attendanceMonthly: '/hr/attendance/monthly',
+    /** `GET` one employee's day (`employee`, `date`): its `missing_taps`. */
+    attendanceDetails: '/hr/attendance/details',
+    /** `POST` one tap HR adds (`{ employee, action, punched_at, reason }`). */
+    attendancePunches: '/hr/attendance/punches',
     /** `GET` the signed-in person's own attendance for a date range, with their current punch state. */
     attendanceMe: '/hr/attendance/me',
     /** `GET` the whole HRMS settings page in one call (`?year=` picks the holidays). Admins only. */
@@ -1157,6 +1161,11 @@ const attendanceItemSchema = z.object({
   log: z.array(attendanceLogSchema).nullish(),
   problems: z.array(z.string()).nullish(),
   employee: attendanceEmployeeSchema.nullish(),
+  // A manual-hours request on the day, when the answer carries one (`readCellRequest`).
+  request: z.unknown().optional(),
+  manual_request: z.unknown().optional(),
+  time_request: z.unknown().optional(),
+  hours_request: z.unknown().optional(),
 })
 
 const attendanceTotalsSchema = z.object({
@@ -1218,6 +1227,15 @@ export type AttendanceTotals = z.infer<typeof attendanceTotalsSchema>
 export type AttendanceCurrent = z.infer<typeof attendanceCurrentSchema>
 export type AttendanceListResponse = z.infer<typeof attendanceListResponseSchema>
 export type MyAttendanceResponse = z.infer<typeof myAttendanceResponseSchema>
+
+/** `POST /hr/attendance/punches`: a tap HR adds for someone. */
+export interface AttendancePunchBody {
+  employee: string
+  action: 'break_out' | 'check_out'
+  /** `YYYY-MM-DDTHH:MM:00`, UK time. */
+  punched_at: string
+  reason: string
+}
 
 /** Query parameters of `GET /hr/attendance` (the dates are `YYYY-MM-DD`; at most 93 days). */
 export interface AttendanceListParams {
@@ -6088,6 +6106,27 @@ export const api = {
     async attendance(params: AttendanceListParams): Promise<AttendanceListResponse> {
       const data = await apiClient.get(ENDPOINTS.hr.attendance, { params })
       return attendanceListResponseSchema.parse(data)
+    },
+
+    /** The taps one day is missing (`missing_taps`), wherever the answer keeps the day. */
+    async attendanceMissingTaps(employee: string, date: string): Promise<string[]> {
+      const data = await apiClient.get(ENDPOINTS.hr.attendanceDetails, {
+        params: { employee, date },
+      })
+      const top = (data ?? {}) as Record<string, unknown>
+      const day = (top.day ?? top.details ?? top.item ?? top.result ?? top) as Record<
+        string,
+        unknown
+      >
+      const list = top.missing_taps ?? day.missing_taps
+      return Array.isArray(list) ? list.filter((tap) => typeof tap === 'string') : []
+    },
+
+    /** Adds one tap (HR). Never retried. */
+    async addAttendancePunch(body: AttendancePunchBody): Promise<{ message: string }> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.hr.attendancePunches, body)
+      const message = (data as { message?: unknown } | null)?.message
+      return { message: typeof message === 'string' ? message : '' }
     },
 
     /** The month's grid (`GET /hr/attendance/monthly`): one row per employee, paged. */

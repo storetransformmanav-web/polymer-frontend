@@ -25,7 +25,7 @@ const TD = 'px-3 py-2.5 text-center align-middle whitespace-nowrap'
 const SKELETON_ROWS = 8
 const MESSAGE_BUTTON =
   'border-border bg-bg text-text hover:border-accent cursor-pointer rounded-lg border px-4 py-2 text-[0.82rem] font-semibold transition-colors'
-const PILL = 'h-6 w-28 justify-center'
+const PILL = 'h-6 w-48 justify-center whitespace-nowrap'
 
 interface Props {
   /** `mine`: no Employee column, Cancel only. `all`: HR — Approve and Reject on each waiting request. */

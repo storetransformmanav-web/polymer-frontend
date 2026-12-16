@@ -5,13 +5,14 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { useIsAdmin } from '../../../hooks/useAccess.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import type {
   AttendanceRequestBody,
   AttendanceRequestList,
   AttendanceRequestListParams,
 } from '../../../lib/api/attendanceRequests.ts'
-import { api } from '../../../lib/api/endpoints.ts'
+import { api, type AttendancePunchBody } from '../../../lib/api/endpoints.ts'
 
 export type RequestStatusTab = 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'
 
@@ -114,11 +115,33 @@ export function useRequestPreview(body: AttendanceRequestBody | null) {
   }
 }
 
-/** Sends a request (`POST /hr/attendance/requests`). Never retried; on success the lists and the attendance are read again. */
+/**
+ * Sends a request (`POST /hr/attendance/requests`). **An administrator's is approved at once**: one
+ * the backend leaves pending is then approved (`…/{id}/approve`); if it refuses, the request stays
+ * pending and the message says why. Never retried; on success the lists and the attendance are read
+ * again.
+ */
 export function useCreateTimeRequest() {
   const queryClient = useQueryClient()
+  const isAdmin = useIsAdmin()
   const mutation = useMutation({
-    mutationFn: (body: AttendanceRequestBody) => api.hr.createAttendanceRequest(body),
+    mutationFn: async (body: AttendanceRequestBody) => {
+      const sent = await api.hr.createAttendanceRequest(body)
+      const made = sent.request
+      if (!isAdmin || made?.status !== 'pending') return sent
+      try {
+        const approved = await api.hr.attendanceRequestAction(made.id, 'approve')
+        return {
+          request: approved.request ?? { ...made, status: 'approved' },
+          message: approved.message || sent.message,
+        }
+      } catch (error) {
+        return {
+          request: made,
+          message: `Request sent, but not approved: ${toUserMessage(error)}`,
+        }
+      }
+    },
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['time-requests'] }),
@@ -206,4 +229,40 @@ export function useStaffOptions(enabled: boolean) {
     return { ref: code || user.id, name: user.full_name || user.email }
   })
   return { people, isLoading: enabled && query.isPending }
+}
+
+/** The taps a day is missing; asked only for someone else's day (HR), when the window opens. */
+export function useMissingTaps(employee: string, date: string) {
+  const query = useQuery({
+    queryKey: ['attendance', 'missing-taps', employee, date],
+    queryFn: () => api.hr.attendanceMissingTaps(employee, date),
+    enabled: employee !== '',
+    staleTime: 0,
+    gcTime: 0,
+  })
+  return {
+    /** `null` until the answer arrives. */
+    missing: query.data ?? null,
+    error: query.isError ? toUserMessage(query.error) : null,
+  }
+}
+
+/** Adds one tap (`POST /hr/attendance/punches`). Never retried; the attendance is read again. */
+export function useAddPunch() {
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: (body: AttendancePunchBody) => api.hr.addAttendancePunch(body),
+    retry: false,
+    // The day's missing taps are not asked again while the window is still sending.
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          queryKey[0] === 'attendance' && queryKey[1] !== 'missing-taps',
+      }),
+  })
+  return {
+    send: mutation.mutateAsync,
+    isSending: mutation.isPending,
+    error: mutation.error ? toUserMessage(mutation.error) : null,
+  }
 }

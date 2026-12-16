@@ -1,6 +1,8 @@
 import { useAuth } from '../../../hooks/useAuth.ts'
 import { useIsAdminOrHr } from '../../../hooks/useAccess.ts'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
+import { readCellRequest } from '../../../lib/api/attendanceRequests.ts'
 import { ColumnsMenu } from '../../../components/ui/ColumnsMenu.tsx'
 import {
   DetailsHeader,
@@ -15,18 +17,35 @@ import {
   UsersIcon,
 } from '../../../components/ui/icons.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
-import type { AttendanceEmployee } from '../../../lib/api/endpoints.ts'
+import type { AttendanceEmployee, AttendanceItem } from '../../../lib/api/endpoints.ts'
 import { initials } from '../../../lib/format.ts'
-import { RequestHoursButton } from '../../timeRequests/index.ts'
+import {
+  AddCheckOutButton,
+  RequestHoursButton,
+  todayText,
+} from '../../timeRequests/index.ts'
 import { useEmployeeAttendance } from '../hooks/useAttendance.ts'
 import { useAttendanceColumns } from '../hooks/useAttendanceColumns.ts'
 import { ATTENDANCE_COLUMNS } from '../utils/columns.ts'
 import { employeeName } from '../utils/employee.ts'
 import { formatDay } from '../utils/format.ts'
+import { hasCheckOut, needsAttention } from '../utils/missing.ts'
 import { monthRange } from '../utils/month.ts'
 import { AttendanceKpis } from './AttendanceKpis.tsx'
 import { AttendanceList } from './AttendanceList.tsx'
 import { AttendanceToolbar } from './AttendanceToolbar.tsx'
+
+const isPending = (item: AttendanceItem) => readCellRequest(item)?.status === 'pending'
+
+/** What the check out window starts from: the day's check in and a break never ended. */
+function checkOutDay(item: AttendanceItem) {
+  const open = item.breaks?.find((pause) => pause.break_in_time && !pause.break_out_time)
+  return {
+    workDate: item.work_date,
+    checkIn: item.check_in_time ?? item.check_in_at?.slice(11, 16) ?? '',
+    openBreak: open?.break_in_time ?? '',
+  }
+}
 
 interface AttendanceDetailsViewProps {
   /** CRM user id or employee ID. */
@@ -59,6 +78,9 @@ export function AttendanceDetailsView({
   const columnChoice = useAttendanceColumns()
   const { user } = useAuth()
   const canReview = useIsAdminOrHr()
+  // Check out requests sent from here, by day, and the backend's last message.
+  const [asked, setAsked] = useState<ReadonlyMap<string, string>>(new Map())
+  const [sent, setSent] = useState('')
   const { filters, paging } = attendance
 
   const employee = preview ?? attendance.items[0]?.employee ?? null
@@ -79,6 +101,7 @@ export function AttendanceDetailsView({
       {refreshInBar && (
         <HeaderRefresh refreshing={attendance.isFetching} onRefresh={attendance.retry} />
       )}
+      {sent && <FormMessage tone="success">{sent}</FormMessage>}
       {/* Someone's own page (no list to go back to) has no name header: the page is theirs. */}
       {onBack && (
         <article className="border-border bg-bg shrink-0 rounded-2xl border">
@@ -179,15 +202,38 @@ export function AttendanceDetailsView({
           renderAction={
             requestFor === null
               ? undefined
-              : (item) => (
-                  <RequestHoursButton
-                    compact
-                    workDate={item.work_date}
-                    employee={requestFor}
-                    onDone={attendance.retry}
-                  />
-                )
+              : (item) => {
+                  // A past day with no check out asks for just that; any other day, for hours.
+                  if (
+                    !needsAttention(item.work_date, item, todayText()) ||
+                    hasCheckOut(item)
+                  )
+                    return (
+                      <RequestHoursButton
+                        compact
+                        workDate={item.work_date}
+                        employee={requestFor}
+                        onDone={attendance.retry}
+                      />
+                    )
+                  if (asked.has(item.work_date) || isPending(item)) return null
+                  return (
+                    <AddCheckOutButton
+                      day={checkOutDay(item)}
+                      employee={requestFor && { ref: forRef, name }}
+                      onDone={(message, endTime, approved) => {
+                        setSent(message || (approved ? 'Saved.' : 'Request sent.'))
+                        if (!approved)
+                          setAsked((current) =>
+                            new Map(current).set(item.work_date, endTime),
+                          )
+                        attendance.retry()
+                      }}
+                    />
+                  )
+                }
           }
+          asked={asked}
           onRetry={attendance.retry}
           onClearFilters={attendance.resetFilters}
         />

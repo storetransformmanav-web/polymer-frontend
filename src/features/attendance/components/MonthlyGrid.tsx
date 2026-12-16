@@ -38,6 +38,8 @@ import {
   WEEK_OFF,
   weekOffLabel,
 } from '../utils/month.ts'
+import { todayText } from '../../timeRequests/index.ts'
+import { needsAttention } from '../utils/missing.ts'
 
 /** Column widths in rem: the table is fixed-layout, and its least width follows the days shown. */
 const MEMBER_REM = 15
@@ -103,7 +105,14 @@ function cellSummary(cell: MonthCell, day: MonthDay): string {
  */
 function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay }) {
   if (!cell) return <span className="text-text-muted/60">–</span>
-  const kind = cellKind(cell)
+  const missing = needsAttention(cell.date, cell, todayText()) && !day.is_future
+  // Today is never highlighted: an unfinished day is still being worked.
+  const drawn = cellKind(cell)
+  const kind = missing
+    ? 'incomplete'
+    : day.is_today && drawn === 'incomplete'
+      ? 'live'
+      : drawn
   const summary = cellSummary(cell, day)
   const hasHours = (cell.worked_minutes ?? 0) > 0
   const holiday = day.holiday_name?.trim()
@@ -135,15 +144,18 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
       </span>
     )
   }
-  const value = hasHours
-    ? (cell.worked ?? formatMinutes(cell.worked_minutes))
-    : kind === WEEK_OFF
-      ? weekOffLabel(cell)
-      : kind === 'on_break'
-        ? 'On break'
-        : kind === 'leave'
-          ? 'On leave'
-          : humanize(kind === 'live' ? 'working' : kind)
+  const noOut = missing && !cell.check_out_time
+  const value = noOut
+    ? 'No out'
+    : hasHours
+      ? (cell.worked ?? formatMinutes(cell.worked_minutes))
+      : kind === WEEK_OFF
+        ? weekOffLabel(cell)
+        : kind === 'on_break'
+          ? 'On break'
+          : kind === 'leave'
+            ? 'On leave'
+            : humanize(kind === 'live' ? 'working' : kind)
   const under =
     kind === 'on_break' && hasHours
       ? 'On break'
@@ -155,7 +167,7 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
   return (
     <span
       title={summary}
-      className={`flex h-11 flex-col items-center justify-center rounded-lg border px-1 leading-tight ${CELL_STYLES[kind]}`}
+      className={`flex h-11 flex-col items-center justify-center rounded-lg border px-1 leading-tight ${CELL_STYLES[kind]} ${missing ? '!border-warning !border-2' : ''}`}
     >
       <span
         aria-hidden="true"

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useIsAdmin } from '../../../hooks/useAccess.ts'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { ClockIcon, SpinnerIcon } from '../../../components/ui/icons.tsx'
@@ -50,6 +51,7 @@ export function TimeRequestDialog({
   const [picked, setPicked] = useState('')
   const people = useStaffOptions(employee?.mode === 'pick')
   const { send, isSending, error, reset } = useCreateTimeRequest()
+  const isAdmin = useIsAdmin()
 
   const who = employee?.mode === 'fixed' ? employee.ref : picked
   const forSomeone = employee !== undefined
@@ -231,9 +233,11 @@ export function TimeRequestDialog({
           />
         </label>
 
-        {forSomeone && (
+        {(forSomeone || isAdmin) && (
           <p className="text-text-muted m-0 text-[0.78rem]">
-            Hours entered for someone else are approved at once.
+            {forSomeone
+              ? 'Hours entered for someone else are approved at once.'
+              : 'Your own request is approved at once.'}
           </p>
         )}
         {error && <FormMessage tone="error">{error}</FormMessage>}

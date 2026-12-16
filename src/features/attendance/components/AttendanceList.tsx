@@ -10,7 +10,10 @@ import {
   SearchIcon,
 } from '../../../components/ui/icons.tsx'
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
+import { readCellRequest } from '../../../lib/api/attendanceRequests.ts'
 import type { AttendanceItem } from '../../../lib/api/endpoints.ts'
+import { timeText, todayText } from '../../timeRequests/index.ts'
+import { hasCheckOut, needsAttention } from '../utils/missing.ts'
 import {
   ATTENDANCE_CHEVRON_COLUMN_REM,
   attendanceTableMinWidthRem,
@@ -52,6 +55,8 @@ interface AttendanceListProps {
   isStale: boolean
   /** A last **Action** column (Request hours) — what a row's button is; left out when not given. */
   renderAction?: (item: AttendanceItem) => ReactNode
+  /** Check out times sent from this page and waiting for approval, by day. */
+  asked?: ReadonlyMap<string, string>
   onRetry: () => void
   onClearFilters: () => void
 }
@@ -64,8 +69,21 @@ function Message({ children }: { children: ReactNode }) {
   )
 }
 
-function StatusPill({ item }: { item: AttendanceItem }) {
-  const { tone, label } = dayStatus(item)
+/** The check out being waited for on a day with none: from the answer, else sent from here. */
+function waitingFor(item: AttendanceItem, asked?: ReadonlyMap<string, string>): string {
+  if (hasCheckOut(item)) return ''
+  const request = readCellRequest(item)
+  if (request?.status === 'pending') return request.endTime || 'requested'
+  return asked?.get(item.work_date) ?? ''
+}
+
+const isMissing = (item: AttendanceItem, asked?: ReadonlyMap<string, string>) =>
+  needsAttention(item.work_date, item, todayText()) && !waitingFor(item, asked)
+
+function StatusPill({ item, waiting }: { item: AttendanceItem; waiting?: boolean }) {
+  const { tone, label } = waiting
+    ? { tone: 'neutral' as const, label: 'Waiting for approval' }
+    : dayStatus(item)
   return (
     <Badge tone={tone} className="min-w-32 px-2.5">
       {label}
@@ -90,6 +108,9 @@ function TagBadges({ tags }: { tags: string[] }) {
 const OVERTIME_ROW =
   'bg-info-bg/60 hover:bg-info-bg [&>td:first-child]:shadow-[inset_3px_0_0_var(--color-info)]'
 const PLAIN_ROW = 'even:bg-surface hover:bg-accent-tint/60'
+// A past day with no check out: an amber tint and an amber edge at the left.
+const MISSING_ROW =
+  'bg-warning-bg [&>td:first-child]:shadow-[inset_4px_0_0_var(--color-warning)]'
 
 const overtimeText = (item: AttendanceItem) =>
   item.is_overtime || (item.overtime_minutes ?? 0) > 0
@@ -145,18 +166,22 @@ const DASH = <span className="text-text-muted">—</span>
 function ColumnCell({
   column,
   item,
+  waiting,
 }: {
   column: AttendanceColumnDef
   item: AttendanceItem
+  /** The check out time waiting for approval, or ''. */
+  waiting: string
 }) {
   switch (column.id) {
     case 'date':
       return <DateCell item={item} />
     case 'status':
-      return <StatusPill item={item} />
+      return <StatusPill item={item} waiting={waiting !== ''} />
     case 'check_in':
       return <>{formatClock(item.check_in_at, item.check_in_time, true)}</>
     case 'check_out':
+      if (waiting && waiting !== 'requested') return <>{timeText(waiting)} (asked)</>
       return <>{formatClock(item.check_out_at, item.check_out_time, true)}</>
     case 'breaks':
       return (item.breaks?.length ?? 0) > 0 || (item.break_minutes ?? 0) > 0 ? (
@@ -381,6 +406,7 @@ export function AttendanceList({
   hasFilters,
   isStale,
   renderAction,
+  asked,
   onRetry,
   onClearFilters,
 }: AttendanceListProps) {
@@ -432,189 +458,214 @@ export function AttendanceList({
   const dim = isStale ? 'opacity-60' : ''
   const span = columns.length + 1 + (renderAction ? 1 : 0)
 
+  const missingCount = items.filter((item) => isMissing(item, asked)).length
+  const missingNote = !isPending && missingCount > 0 && (
+    <p className="text-warning border-border m-0 border-b px-3.5 py-2 text-[0.8rem] font-semibold">
+      {missingCount} {missingCount === 1 ? 'day needs' : 'days need'} a check out
+    </p>
+  )
+
   if (!isDesktop) {
     return (
-      <ul
-        aria-busy={isPending || isStale}
-        className={`flex flex-col gap-2.5 p-3 transition-opacity duration-150 ${dim}`}
-      >
-        {isPending
-          ? Array.from({ length: SKELETON_ROWS }, (_, index) => (
-              <li
-                key={index}
-                aria-hidden="true"
-                className="border-border bg-surface h-24 animate-pulse rounded-xl border"
-              />
-            ))
-          : items.map((item) => {
-              const key = rowKey(item)
-              const expandable = hasLog(item)
-              const isOpen = expandable && open.has(key)
-              return (
-                <li
-                  key={key}
-                  title={item.is_overtime ? 'Overtime day' : undefined}
-                  className={`rounded-xl border p-3 ${
-                    item.is_overtime ? 'border-info bg-info-bg/60' : 'border-border bg-bg'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    aria-expanded={expandable ? isOpen : undefined}
-                    disabled={!expandable}
-                    onClick={() => toggle(key)}
-                    className="flex w-full cursor-pointer items-start justify-between gap-3 border-none bg-transparent p-0 text-left disabled:cursor-default"
-                  >
-                    <span className="flex min-w-0 flex-col gap-1">
-                      <DayCell item={item} />
-                    </span>
-                    <StatusPill item={item} />
-                  </button>
-                  <p className="text-text-muted mt-2 flex flex-wrap gap-x-3 text-[0.8rem]">
-                    <span>
-                      In {formatClock(item.check_in_at, item.check_in_time, true)}
-                    </span>
-                    <span>
-                      Out {formatClock(item.check_out_at, item.check_out_time, true)}
-                    </span>
-                    <span>
-                      Worked {item.worked ?? formatMinutes(item.worked_minutes)}
-                    </span>
-                    {overtimeText(item) && (
-                      <span className="text-info font-bold">
-                        Overtime {overtimeText(item)}
-                      </span>
-                    )}
-                  </p>
-                  {!!item.tags?.length && (
-                    <div className="mt-2">
-                      <TagBadges tags={item.tags} />
-                    </div>
-                  )}
-                  {renderAction && (
-                    <div className="mt-2 flex items-center gap-2">
-                      {renderAction(item)}
-                    </div>
-                  )}
-                  {isOpen && (
-                    <div className="border-border mt-3 border-t pt-3">
-                      <Details item={item} stacked />
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-      </ul>
-    )
-  }
-
-  return (
-    <div
-      aria-busy={isPending || isStale}
-      className="relative max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
-    >
-      <table
-        style={{
-          minWidth: `${attendanceTableMinWidthRem(columns) + (renderAction ? ACTION_COLUMN_REM : 0)}rem`,
-        }}
-        className={`w-full table-fixed border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
-      >
-        <thead>
-          <tr>
-            <th className={TH} style={{ width: `${ATTENDANCE_CHEVRON_COLUMN_REM}rem` }}>
-              <span className="sr-only">Details</span>
-            </th>
-            {columns.map((column) => (
-              <th
-                key={column.id}
-                style={{ width: `${column.width}rem` }}
-                className={
-                  column.align === 'right'
-                    ? TH_RIGHT
-                    : column.align === 'center'
-                      ? TH_CENTER
-                      : TH
-                }
-              >
-                {column.label}
-              </th>
-            ))}
-            {renderAction && (
-              <th className={TH_CENTER} style={{ width: `${ACTION_COLUMN_REM}rem` }}>
-                Action
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
+      <>
+        {missingNote}
+        <ul
+          aria-busy={isPending || isStale}
+          className={`flex flex-col gap-2.5 p-3 transition-opacity duration-150 ${dim}`}
+        >
           {isPending
-            ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
-                <tr key={row} aria-hidden="true" className="border-border border-b">
-                  {Array.from({ length: span }, (_, cell) => (
-                    <td key={cell} className={TD}>
-                      <div className="bg-border/70 h-4 w-full max-w-24 animate-pulse rounded" />
-                    </td>
-                  ))}
-                </tr>
+            ? Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                <li
+                  key={index}
+                  aria-hidden="true"
+                  className="border-border bg-surface h-24 animate-pulse rounded-xl border"
+                />
               ))
             : items.map((item) => {
                 const key = rowKey(item)
                 const expandable = hasLog(item)
                 const isOpen = expandable && open.has(key)
-                const Chevron = isOpen ? ChevronDownIcon : ChevronRightIcon
                 return (
-                  <Fragment key={key}>
-                    <tr
-                      title={item.is_overtime ? 'Overtime day' : undefined}
-                      className={`border-border border-b transition-colors ${
-                        item.is_overtime ? OVERTIME_ROW : PLAIN_ROW
-                      }`}
+                  <li
+                    key={key}
+                    title={item.is_overtime ? 'Overtime day' : undefined}
+                    className={`rounded-xl border p-3 ${
+                      isMissing(item, asked)
+                        ? 'border-warning bg-warning-bg'
+                        : item.is_overtime
+                          ? 'border-info bg-info-bg/60'
+                          : 'border-border bg-bg'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={expandable ? isOpen : undefined}
+                      disabled={!expandable}
+                      onClick={() => toggle(key)}
+                      className="flex w-full cursor-pointer items-start justify-between gap-3 border-none bg-transparent p-0 text-left disabled:cursor-default"
                     >
-                      <td className={TD}>
-                        {expandable && (
-                          <button
-                            type="button"
-                            aria-expanded={isOpen}
-                            aria-label={`${isOpen ? 'Hide' : 'Show'} details for ${formatDay(item.work_date)}`}
-                            onClick={() => toggle(key)}
-                            className="text-text-muted hover:text-accent cursor-pointer border-none bg-transparent p-0.5"
-                          >
-                            <Chevron width={16} height={16} />
-                          </button>
-                        )}
-                      </td>
-                      {columns.map((column) => (
-                        <td
-                          key={column.id}
-                          className={`${TD} ${
-                            column.align === 'right'
-                              ? 'text-right'
-                              : column.align === 'center'
-                                ? 'text-center'
-                                : ''
-                          }`}
-                        >
-                          <ColumnCell column={column} item={item} />
-                        </td>
-                      ))}
-                      {renderAction && (
-                        <td className={`${TD} overflow-visible text-center`}>
-                          {renderAction(item)}
-                        </td>
+                      <span className="flex min-w-0 flex-col gap-1">
+                        <DayCell item={item} />
+                      </span>
+                      <StatusPill item={item} waiting={waitingFor(item, asked) !== ''} />
+                    </button>
+                    <p className="text-text-muted mt-2 flex flex-wrap gap-x-3 text-[0.8rem]">
+                      <span>
+                        In {formatClock(item.check_in_at, item.check_in_time, true)}
+                      </span>
+                      <span>
+                        Out {formatClock(item.check_out_at, item.check_out_time, true)}
+                      </span>
+                      <span>
+                        Worked {item.worked ?? formatMinutes(item.worked_minutes)}
+                      </span>
+                      {overtimeText(item) && (
+                        <span className="text-info font-bold">
+                          Overtime {overtimeText(item)}
+                        </span>
                       )}
-                    </tr>
-                    {isOpen && (
-                      <tr className="border-border bg-accent-tint/30 border-accent border-b border-l-2">
-                        <td colSpan={span} className="px-3 py-2.5">
-                          <Details item={item} />
-                        </td>
-                      </tr>
+                    </p>
+                    {!!item.tags?.length && (
+                      <div className="mt-2">
+                        <TagBadges tags={item.tags} />
+                      </div>
                     )}
-                  </Fragment>
+                    {renderAction && (
+                      <div className="mt-2 flex items-center gap-2">
+                        {renderAction(item)}
+                      </div>
+                    )}
+                    {isOpen && (
+                      <div className="border-border mt-3 border-t pt-3">
+                        <Details item={item} stacked />
+                      </div>
+                    )}
+                  </li>
                 )
               })}
-        </tbody>
-      </table>
-    </div>
+        </ul>
+      </>
+    )
+  }
+
+  return (
+    <>
+      {missingNote}
+      <div
+        aria-busy={isPending || isStale}
+        className="relative max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
+      >
+        <table
+          style={{
+            minWidth: `${attendanceTableMinWidthRem(columns) + (renderAction ? ACTION_COLUMN_REM : 0)}rem`,
+          }}
+          className={`w-full table-fixed border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
+        >
+          <thead>
+            <tr>
+              <th className={TH} style={{ width: `${ATTENDANCE_CHEVRON_COLUMN_REM}rem` }}>
+                <span className="sr-only">Details</span>
+              </th>
+              {columns.map((column) => (
+                <th
+                  key={column.id}
+                  style={{ width: `${column.width}rem` }}
+                  className={
+                    column.align === 'right'
+                      ? TH_RIGHT
+                      : column.align === 'center'
+                        ? TH_CENTER
+                        : TH
+                  }
+                >
+                  {column.label}
+                </th>
+              ))}
+              {renderAction && (
+                <th className={TH_CENTER} style={{ width: `${ACTION_COLUMN_REM}rem` }}>
+                  Action
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {isPending
+              ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
+                  <tr key={row} aria-hidden="true" className="border-border border-b">
+                    {Array.from({ length: span }, (_, cell) => (
+                      <td key={cell} className={TD}>
+                        <div className="bg-border/70 h-4 w-full max-w-24 animate-pulse rounded" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : items.map((item) => {
+                  const key = rowKey(item)
+                  const expandable = hasLog(item)
+                  const isOpen = expandable && open.has(key)
+                  const Chevron = isOpen ? ChevronDownIcon : ChevronRightIcon
+                  return (
+                    <Fragment key={key}>
+                      <tr
+                        title={item.is_overtime ? 'Overtime day' : undefined}
+                        className={`border-border border-b transition-colors ${
+                          isMissing(item, asked)
+                            ? MISSING_ROW
+                            : item.is_overtime
+                              ? OVERTIME_ROW
+                              : PLAIN_ROW
+                        }`}
+                      >
+                        <td className={TD}>
+                          {expandable && (
+                            <button
+                              type="button"
+                              aria-expanded={isOpen}
+                              aria-label={`${isOpen ? 'Hide' : 'Show'} details for ${formatDay(item.work_date)}`}
+                              onClick={() => toggle(key)}
+                              className="text-text-muted hover:text-accent cursor-pointer border-none bg-transparent p-0.5"
+                            >
+                              <Chevron width={16} height={16} />
+                            </button>
+                          )}
+                        </td>
+                        {columns.map((column) => (
+                          <td
+                            key={column.id}
+                            className={`${TD} ${
+                              column.align === 'right'
+                                ? 'text-right'
+                                : column.align === 'center'
+                                  ? 'text-center'
+                                  : ''
+                            }`}
+                          >
+                            <ColumnCell
+                              column={column}
+                              item={item}
+                              waiting={waitingFor(item, asked)}
+                            />
+                          </td>
+                        ))}
+                        {renderAction && (
+                          <td className={`${TD} overflow-visible text-center`}>
+                            {renderAction(item)}
+                          </td>
+                        )}
+                      </tr>
+                      {isOpen && (
+                        <tr className="border-border bg-accent-tint/30 border-accent border-b border-l-2">
+                          <td colSpan={span} className="px-3 py-2.5">
+                            <Details item={item} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }
