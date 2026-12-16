@@ -1,7 +1,12 @@
 import { Fragment, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
-import { ChevronRightIcon, EyeIcon, PencilIcon } from '../../../components/ui/icons.tsx'
+import {
+  CheckCircleIcon,
+  ChevronRightIcon,
+  EyeIcon,
+  PencilIcon,
+} from '../../../components/ui/icons.tsx'
 import {
   ROW_ACTION,
   ROW_ACTION_ICON,
@@ -67,9 +72,13 @@ function Avatar({ initials }: { initials: string }) {
 
 const PILL = 'rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold whitespace-nowrap'
 
+/** The confirmation button and badges share one size, so the column lines up. */
+const CONFIRM_BOX =
+  'inline-flex h-8 min-w-32 items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.76rem] font-bold whitespace-nowrap'
+
 /**
- * Paid or pending, and the **Yes** button that confirms the pay. Once confirmed it stays a plain
- * "Yes": the list has no way back.
+ * Paid or pending, and the **Yes, confirm** button. Once confirmed it is a green "Confirmed"
+ * badge: the list has no way back.
  */
 function ManagerCells({
   row,
@@ -81,6 +90,10 @@ function ManagerCells({
   const payment = rowPayment(row)
   const confirmation = rowConfirmation(row)
   const confirmed = confirmation?.tone === 'confirmed'
+  const changed = confirmation?.tone === 'changed'
+  const hover = [confirmation?.label, confirmation?.by, confirmation?.on]
+    .filter(Boolean)
+    .join(', ')
   return (
     <>
       <td className={`${TD} text-center`}>
@@ -93,40 +106,39 @@ function ManagerCells({
         )}
       </td>
       <td className={`${TD} text-center`}>
-        {/* A week has no confirmation; the button works only when the backend allows it. */}
+        {/* A week has no confirmation. One control per row: the state, or the way to confirm. */}
         {!confirmation && row.can_confirm !== true ? (
           '—'
-        ) : (
+        ) : confirmed ? (
           <span
-            title={[confirmation?.label, confirmation?.by, confirmation?.on]
-              .filter(Boolean)
-              .join(', ')}
-            className="inline-flex flex-col items-center gap-0.5"
+            title={hover}
+            className={`${CONFIRM_BOX} bg-success-bg text-success border-transparent`}
           >
-            {confirmed ? (
-              <span className={`${PILL} bg-success-bg text-success`}>Yes</span>
-            ) : (
-              <button
-                type="button"
-                aria-label={`Confirm pay for ${row.employee.full_name}`}
-                disabled={
-                  !onConfirm || !row.employee.employee_code || row.can_confirm !== true
-                }
-                onClick={() => onConfirm?.(row)}
-                className="border-accent text-accent hover:bg-accent-tint cursor-pointer rounded-lg border bg-transparent px-4 py-1 text-[0.78rem] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50"
-              >
-                Yes
-              </button>
-            )}
-            {confirmation && (
-              <span
-                className={`text-[0.72rem] font-semibold ${
-                  confirmation.tone === 'changed' ? 'text-warning' : 'text-text-muted'
-                }`}
-              >
-                {confirmation.label}
-              </span>
-            )}
+            <CheckCircleIcon width={14} height={14} />
+            {confirmation.label}
+          </span>
+        ) : onConfirm && row.employee.employee_code && row.can_confirm === true ? (
+          <button
+            type="button"
+            aria-label={`Confirm pay for ${row.employee.full_name}`}
+            title={hover || 'Confirm pay'}
+            onClick={() => onConfirm(row)}
+            className={`${CONFIRM_BOX} cursor-pointer bg-transparent transition-colors ${
+              changed
+                ? 'border-warning text-warning hover:bg-warning-bg'
+                : 'border-accent text-accent hover:bg-accent hover:text-accent-contrast'
+            }`}
+          >
+            <CheckCircleIcon width={14} height={14} />
+            {changed ? 'Confirm again' : 'Yes, confirm'}
+          </button>
+        ) : (
+          // Not allowed by the backend: only what the row says, with nothing to press.
+          <span
+            title={hover}
+            className={`${CONFIRM_BOX} border-border text-text-muted border-dashed`}
+          >
+            {confirmation?.label}
           </span>
         )}
       </td>

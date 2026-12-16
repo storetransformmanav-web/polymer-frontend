@@ -203,7 +203,7 @@ describe('confirming pay', () => {
     ).toBeEnabled()
   })
 
-  it('shows the confirmation label, and lets Yes work only when allowed', async () => {
+  it('shows the confirmation label, and offers nothing to press unless allowed', async () => {
     vi.spyOn(api.hr, 'payroll').mockResolvedValue(
       answer({
         ...ROW,
@@ -214,8 +214,8 @@ describe('confirming pay', () => {
 
     expect(await screen.findByText('Not confirmed yet')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Confirm pay for Alex Morgan' }),
-    ).toBeDisabled()
+      screen.queryByRole('button', { name: 'Confirm pay for Alex Morgan' }),
+    ).not.toBeInTheDocument()
   })
 
   it('leaves the pay columns out of the running month for a manager only', async () => {
