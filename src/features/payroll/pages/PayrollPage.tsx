@@ -15,7 +15,6 @@ import {
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { useAccess } from '../../../hooks/useAccess.ts'
-import { ApiError } from '../../../lib/api/ApiError.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { PAYROLL_MAX_PAGE_SIZE, type PayrollRow } from '../../../lib/api/payroll.ts'
 import type { ConfirmRequest } from '../components/ConfirmPayDialog.tsx'
@@ -80,11 +79,7 @@ export function PayrollPage() {
   const confirmWrite = useConfirmPayroll()
   const { sent, remember } = useSentConfirmations()
   // Why a confirmation was not saved, shown above the table (there is no window).
-  const [problem, setProblem] = useState<{
-    messages: string[]
-    /** Set when accepting the warnings may save it. */
-    anyway: ConfirmRequest | null
-  } | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   const navigate = useNavigate()
   const { '*': splat } = useParams()
   const { search } = useLocation()
@@ -116,10 +111,13 @@ export function PayrollPage() {
       ?.employee.full_name
 
   useEffect(() => {
-    if (!notice) return undefined
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS)
+    if (!notice && !problem) return undefined
+    const timer = window.setTimeout(() => {
+      setNotice(null)
+      setProblem(null)
+    }, NOTICE_MS)
     return () => window.clearTimeout(timer)
-  }, [notice])
+  }, [notice, problem])
 
   const totals = data?.totals
   const settings = data?.settings
@@ -175,65 +173,61 @@ export function PayrollPage() {
         name: rowsByCode.get(code)?.employee.full_name || code,
       })),
   }
-  /** Sends at once, with no question; the row shows Yes first and goes back if it is not saved. */
-  async function sendConfirmation(request: ConfirmRequest, acceptWarnings = false) {
+  /**
+   * Sends at once, with no question; the row shows Yes first and goes back only if it can't be
+   * saved. Where the backend asks for its warnings to be accepted (`can_accept`), the same
+   * request is sent once more with `accept_warnings`, and the reasons are shown afterwards.
+   */
+  async function sendConfirmation(request: ConfirmRequest) {
     if (!period) return
+    const month = period.date_from.slice(0, 7)
     const codes = request.employees.map((item) => item.code)
-    const keys = codes.map(sentKey)
-    const confirming = request.status === 'confirmed'
+    const { status } = request
     setNotice(null)
     setProblem(null)
-    remember(keys, { status: request.status, saving: true })
+    remember(codes.map(sentKey), { status, saving: true })
     try {
-      const answer = await confirmWrite.save({
-        month: period.date_from.slice(0, 7),
-        employees: codes,
-        status: request.status,
-        ...(acceptWarnings ? { accept_warnings: true } : {}),
-      })
-      // Only those the backend lets through can be sent again.
-      const again = {
-        ...request,
-        employees: answer.skipped.length
-          ? request.employees.filter((item) =>
-              answer.skipped.some((skip) => skip.canAccept && skip.code === item.code),
-            )
-          : request.employees,
-      }
-      const offer =
-        confirming && !acceptWarnings && again.employees.length > 0 ? again : null
-      if (answer.blocked) {
-        remember(keys, null)
-        setProblem({
-          messages: answer.warnings.length
-            ? answer.warnings
-            : [answer.message || 'Nothing was saved.'],
-          anyway: offer,
+      let answer = await confirmWrite.save({ month, employees: codes, status })
+      const accept = answer.skipped.length
+        ? codes.filter((code) =>
+            answer.skipped.some((skip) => skip.canAccept && skip.code === code),
+          )
+        : answer.blocked
+          ? codes
+          : []
+      let unsaved = answer.skipped.length
+        ? answer.skipped.filter((skip) => !skip.canAccept).map((skip) => skip.code)
+        : []
+      const reasons = [...answer.warnings]
+      if (accept.length) {
+        answer = await confirmWrite.save({
+          month,
+          employees: accept,
+          status,
+          accept_warnings: true,
         })
+        unsaved = [
+          ...unsaved,
+          ...(answer.blocked && !answer.skipped.length
+            ? accept
+            : answer.skipped.map((skip) => skip.code)),
+        ]
+        reasons.push(...answer.warnings.filter((line) => !reasons.includes(line)))
+      }
+      const saved = codes.filter((code) => !unsaved.includes(code))
+      remember(saved.map(sentKey), { status, saving: false })
+      remember(unsaved.map(sentKey), null)
+      const text = [answer.message, ...reasons].filter(Boolean).join(' ')
+      if (saved.length === 0) {
+        setProblem(text || 'Nothing was saved.')
         return
       }
-      remember(keys, { status: request.status, saving: false })
-      remember(
-        answer.skipped.map((skip) => sentKey(skip.code)),
-        null,
-      )
       setTicked(() => NONE)
-      if (answer.skipped.length) {
-        setNotice(answer.message || 'Saved.')
-        setProblem({ messages: answer.warnings, anyway: offer })
-        return
-      }
-      setNotice(
-        [answer.message, ...answer.warnings].filter(Boolean).join(' ') || 'Saved.',
-      )
+      if (unsaved.length) setProblem(text || 'Some were not saved.')
+      else setNotice(text || 'Saved.')
     } catch (error) {
-      remember(keys, null)
-      const refused =
-        error instanceof ApiError && (error.status === 409 || error.status === 422)
-      setProblem({
-        messages: [toUserMessage(error)],
-        anyway: confirming && refused && !acceptWarnings ? request : null,
-      })
+      remember(codes.map(sentKey), null)
+      setProblem(toUserMessage(error))
     }
   }
   const counted = (value: unknown) =>
@@ -335,34 +329,7 @@ export function PayrollPage() {
           </div>
         )}
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
-        {problem && (
-          <div
-            role="alert"
-            className="bg-warning-bg text-warning border-warning flex flex-wrap items-center gap-3 border px-3.5 py-2.5 text-[0.82rem]"
-          >
-            <span className="min-w-0 flex-1 break-words">
-              {problem.messages.join(' ')}
-            </span>
-            {problem.anyway && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (problem.anyway) void sendConfirmation(problem.anyway, true)
-                }}
-                className={SMALL_BUTTON}
-              >
-                Confirm anyway
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setProblem(null)}
-              className={SMALL_BUTTON}
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
+        {problem && <FormMessage tone="error">{problem}</FormMessage>}
 
         <KpiCards compact items={cards} />
 

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Badge, type BadgeTone } from '../../../components/ui/Badge.tsx'
 import {
   AlertTriangleIcon,
   CheckIcon,
@@ -82,8 +83,16 @@ function TypeCell({ item }: { item: LeaveItem }) {
   )
 }
 
-/** The status pill: one size, so the column lines up. */
+/** The status and part-of-day pills: one size, so the columns line up. */
 const PILL_SIZE = 'h-6 w-36 justify-center'
+
+/** A colour for each part of the day, none of them the status pill's green. */
+function partOfDayTone(item: LeaveItem): BadgeTone {
+  const part = partOfDayText(item)
+  if (part === 'Morning') return 'warning'
+  if (part === 'Afternoon') return 'violet'
+  return 'info'
+}
 
 /** The outline of an action button on the All employees tab (over the shared borderless look). */
 const OUTLINE = 'border! border-solid!'
@@ -296,7 +305,11 @@ export function LeaveList({
                     </td>
                     <td className={TD}>{dayText(item.startDate)}</td>
                     <td className={TD}>{endDayText(item)}</td>
-                    <td className={TD}>{partOfDayText(item)}</td>
+                    <td className={TD}>
+                      <Badge tone={partOfDayTone(item)} className={PILL_SIZE}>
+                        {partOfDayText(item)}
+                      </Badge>
+                    </td>
                     <td
                       className={TD}
                       title={appliedText(item.createdAt, formatDateTime)}

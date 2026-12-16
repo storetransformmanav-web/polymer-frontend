@@ -144,54 +144,23 @@ describe('confirming pay', () => {
     expect(yes).not.toBeInTheDocument()
   })
 
-  it('offers Yes again with the warning, and confirms anyway only when asked', async () => {
+  it('accepts the warnings by itself, stays Yes and says why', async () => {
     const user = userEvent.setup()
-    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
-    const confirm = vi
-      .spyOn(api.hr, 'confirmPayroll')
-      .mockResolvedValueOnce(
-        readPayrollConfirm({
-          needs_confirmation: true,
-          warnings: ['A check-out is missing.'],
-        }),
+    vi.spyOn(api.hr, 'payroll')
+      .mockResolvedValueOnce(answer(ROW))
+      .mockResolvedValue(
+        answer({ ...ROW, confirmation: { status: 'confirmed', label: 'Confirmed' } }),
       )
-      .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
-    open(signedIn('admin', HR))
-
-    const yes = await screen.findByRole('button', {
-      name: 'Confirm pay for Alex Morgan',
-    })
-    await user.click(yes)
-    expect(await screen.findByText('A check-out is missing.')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Confirm pay for Alex Morgan' }),
-    ).toBeEnabled()
-    await user.click(screen.getByRole('button', { name: 'Confirm anyway' }))
-
-    expect(confirm).toHaveBeenLastCalledWith(
-      expect.objectContaining({ accept_warnings: true }),
-    )
-  })
-
-  it('treats a skipped employee as not saved, and offers to confirm anyway', async () => {
-    const user = userEvent.setup()
-    vi.spyOn(api.hr, 'payroll').mockResolvedValue(
-      answer({
-        ...ROW,
-        confirmation: { status: 'not_confirmed', can_confirm: true, can_undo: false },
-      }),
-    )
     const confirm = vi
       .spyOn(api.hr, 'confirmPayroll')
       .mockResolvedValueOnce(
         readPayrollConfirm({
-          message: 'November 2026: nobody confirmed, 1 skipped',
           changed: [],
           skipped: [
             {
               employee_code: 'PBP-2001',
               full_name: 'Alex Morgan',
-              reason: 'Please check first: the total pay is £0.00.',
+              reason: 'Please check first: no salary is saved.',
               can_accept: true,
             },
           ],
@@ -204,15 +173,34 @@ describe('confirming pay', () => {
       name: 'Confirm pay for Alex Morgan',
     })
     await user.click(yes)
-    expect(await screen.findByRole('alert')).toHaveTextContent('the total pay is £0.00')
-    expect(
-      screen.getByRole('button', { name: 'Confirm pay for Alex Morgan' }),
-    ).toBeEnabled()
-    await user.click(screen.getByRole('button', { name: 'Confirm anyway' }))
 
+    expect(await screen.findByText(/no salary is saved/)).toBeInTheDocument()
     expect(confirm).toHaveBeenLastCalledWith(
       expect.objectContaining({ employees: ['PBP-2001'], accept_warnings: true }),
     )
+    expect(yes).not.toBeInTheDocument()
+  })
+
+  it('keeps Yes to press again when the backend can’t accept it', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    const confirm = vi.spyOn(api.hr, 'confirmPayroll').mockResolvedValue(
+      readPayrollConfirm({
+        changed: [],
+        skipped: [{ employee_code: 'PBP-2001', reason: 'This month is paid.' }],
+      }),
+    )
+    open(signedIn('hr', HR))
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Confirm pay for Alex Morgan' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This month is paid.')
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByRole('button', { name: 'Confirm pay for Alex Morgan' }),
+    ).toBeEnabled()
   })
 
   it('shows the confirmation label, and lets Yes work only when allowed', async () => {
