@@ -7,6 +7,7 @@ import {
   readRoleFeatures,
   readRoleSave,
   type AreaAccess,
+  type RoleCreateBody,
   type RoleFeature,
 } from './rolePermissions.ts'
 import { apiClient, refreshCsrfSession } from './client.ts'
@@ -194,7 +195,7 @@ export const ENDPOINTS = {
   },
   roles: {
     list: '/roles',
-    /** `PUT` — saves a role's permissions (`{ permissions: { area: { view, manage } } }`). */
+    /** `GET` the roles; `POST` adds one. `PUT` on `detail` — saves a role's permissions (`{ permissions: { area: { view, manage } } }`). */
     detail: (role: string) => `/roles/${encodeURIComponent(role)}`,
   },
   hr: {
@@ -6602,6 +6603,25 @@ export const api = {
         })),
         features,
       }
+    },
+
+    /** Adds a role (`POST /roles`: `name`, `label`, optional `description`). Never retried. */
+    async create(body: RoleCreateBody): Promise<{ message: string }> {
+      const data = await apiClient.post<unknown>(ENDPOINTS.roles.list, body)
+      return { message: readRoleSave(data).message }
+    },
+
+    /**
+     * Deletes a role (`DELETE /roles/{name}`). Never retried. The backend decides whether it may go
+     * (a role with users, or one it keeps, answers with its own message).
+     */
+    async remove(role: string): Promise<{ message: string }> {
+      const data = await apiClient.delete<unknown>(ENDPOINTS.roles.detail(role))
+      const message =
+        typeof data === 'object' && data !== null && 'message' in data
+          ? (data as { message?: unknown }).message
+          : ''
+      return { message: typeof message === 'string' ? message : '' }
     },
 
     /** Saves a role's permissions (`PUT /roles/{role}`). Never retried; changes every user with the role. */

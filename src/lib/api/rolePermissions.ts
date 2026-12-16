@@ -80,6 +80,16 @@ export function readAreaAccess(value: unknown): Record<string, AreaAccess> {
   return result
 }
 
+/** The body of `POST /roles`: a new role. Its switches are set afterwards, from a user's Permissions. */
+export interface RoleCreateBody {
+  /** The role's key, as the backend stores it. */
+  name: string
+  /** The words people see. */
+  label: string
+  description?: string
+  permissions?: Record<string, Partial<AreaAccess>>
+}
+
 /** The answer of `PUT /roles/{role}`: the backend's message and, when it sends them, the new switches. */
 export function readRoleSave(data: unknown): {
   message: string

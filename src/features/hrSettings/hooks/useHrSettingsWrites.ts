@@ -7,6 +7,7 @@ import {
   type HrRoleScheduleBody,
   type HrSettings,
 } from '../../../lib/api/endpoints.ts'
+import type { RoleCreateBody } from '../../../lib/api/rolePermissions.ts'
 
 const KEY = ['hr-settings']
 
@@ -130,5 +131,41 @@ export function useSaveHrGeneral() {
     retry: false,
     onSuccess: ({ general }) =>
       apply((settings) => ({ ...settings, general: general ?? settings.general })),
+  })
+}
+
+/**
+ * Deletes a role (`DELETE /roles/{name}`). Never retried. When the backend confirms, the settings
+ * and every list of roles are read again, so the role leaves every place it was offered.
+ */
+export function useDeleteRole() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (role: string) => api.roles.remove(role),
+    retry: false,
+    // Not awaited: the role's card leaves once the settings are read again, and the page's message
+    // must be told before that happens.
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: KEY })
+      void client.invalidateQueries({ queryKey: ['roles'] })
+      void client.invalidateQueries({ queryKey: ['users'] })
+    },
+  })
+}
+
+/**
+ * Adds a role (`POST /roles`). Never retried. The settings (one card per role) and every list of
+ * roles are read again, so the new role shows wherever roles are offered.
+ */
+export function useCreateRole() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: RoleCreateBody) => api.roles.create(body),
+    retry: false,
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: KEY }),
+        client.invalidateQueries({ queryKey: ['roles'] }),
+      ]),
   })
 }

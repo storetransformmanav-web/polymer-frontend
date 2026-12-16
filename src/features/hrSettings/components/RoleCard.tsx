@@ -1,10 +1,19 @@
+import { useState } from 'react'
 import type { HrRoleSettings } from '../../../lib/api/endpoints.ts'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { CalendarIcon, ClockIcon, UsersIcon } from '../../../components/ui/icons.tsx'
+import {
+  CalendarIcon,
+  ClockIcon,
+  TrashIcon,
+  UsersIcon,
+} from '../../../components/ui/icons.tsx'
+import { ROW_ACTION_DANGER, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
+import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { useCardEdit } from '../hooks/useCardEdit.ts'
-import { useSaveRoleSchedule } from '../hooks/useHrSettingsWrites.ts'
+import { useDeleteRole, useSaveRoleSchedule } from '../hooks/useHrSettingsWrites.ts'
 import { roleBody, roleChanges, roleDraft, roleErrors } from '../utils/draft.ts'
 import { DASH, minutes, weekDays, withUnit, type WeekDay } from '../utils/format.ts'
+import { DeleteRoleDialog } from './DeleteRoleDialog.tsx'
 import { EditControls, SettingInput } from './EditControls.tsx'
 import { SaveSettingsDialog } from './SaveSettingsDialog.tsx'
 import { CARD, CHIP, MUTED, Tile, TileValue } from './SettingsCard.tsx'
@@ -64,8 +73,17 @@ function Week({ days, onToggle }: { days: WeekDay[]; onToggle?: (key: string) =>
 }
 
 /** One role's working week and hours, editable. */
-export function RoleCard({ role }: { role: HrRoleSettings }) {
+export function RoleCard({
+  role,
+  onDeleted,
+}: {
+  role: HrRoleSettings
+  /** Told the backend's message once the role is deleted. */
+  onDeleted?: (message: string) => void
+}) {
   const name = role.role_label || role.role
+  const remove = useDeleteRole()
+  const [deleting, setDeleting] = useState(false)
   const mutation = useSaveRoleSchedule(role.role)
   const edit = useCardEdit({
     toDraft: roleDraft,
@@ -109,6 +127,20 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
               onSave={edit.review}
               onDiscard={edit.discard}
             />
+            {draft === null && onDeleted && (
+              <button
+                type="button"
+                aria-label={`Delete ${name}`}
+                title="Delete role"
+                onClick={() => {
+                  remove.reset()
+                  setDeleting(true)
+                }}
+                className={ROW_ACTION_DANGER}
+              >
+                <TrashIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={CHIP}>{withUnit(role.employees, 'employee')}</span>
@@ -229,6 +261,24 @@ export function RoleCard({ role }: { role: HrRoleSettings }) {
         </form>
       </article>
 
+      {deleting && (
+        <DeleteRoleDialog
+          name={name}
+          roleKey={role.role}
+          employees={role.employees ?? null}
+          deleting={remove.isPending}
+          error={remove.isError ? toUserMessage(remove.error) : null}
+          onCancel={() => setDeleting(false)}
+          onConfirm={() =>
+            remove.mutate(role.role, {
+              onSuccess: (answer) => {
+                setDeleting(false)
+                onDeleted?.(answer.message || `The role “${name}” was deleted.`)
+              },
+            })
+          }
+        />
+      )}
       {edit.confirming && (
         <SaveSettingsDialog
           name={name}

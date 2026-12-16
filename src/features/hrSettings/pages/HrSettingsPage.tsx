@@ -1,10 +1,15 @@
+import { useState } from 'react'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
+import { PlusIcon } from '../../../components/ui/icons.tsx'
+import { useIsAdmin } from '../../../hooks/useAccess.ts'
+import { AddRoleDialog } from '../components/AddRoleDialog.tsx'
 import { HolidaysCard } from '../components/HolidaysCard.tsx'
 import { LeaveTypesCard } from '../components/LeaveTypesCard.tsx'
 import { RoleCard } from '../components/RoleCard.tsx'
 import { OvertimeCard } from '../components/OvertimeCard.tsx'
 import { FixedRulesCard } from '../components/RuleCards.tsx'
-import { CARD, CARD_TITLE, MUTED } from '../components/SettingsCard.tsx'
+import { ADD_BUTTON, CARD, CARD_TITLE, MUTED } from '../components/SettingsCard.tsx'
 import { useHrSettings } from '../hooks/useHrSettings.ts'
 
 /**
@@ -15,6 +20,10 @@ export function HrSettingsPage() {
   const settings = useHrSettings()
   const { data, error } = settings
   const roles = data?.roles ?? []
+  // Adding and deleting roles is for administrators only (the backend enforces it too).
+  const isAdmin = useIsAdmin()
+  const [addingRole, setAddingRole] = useState(false)
+  const [roleAdded, setRoleAdded] = useState<string | null>(null)
 
   return (
     <div className="relative flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
@@ -51,6 +60,28 @@ export function HrSettingsPage() {
         ) : (
           <>
             <h2 className="sr-only">Working days and hours</h2>
+            {(isAdmin || roleAdded) && (
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                {roleAdded && (
+                  <div className="mr-auto">
+                    <FormMessage tone="success">{roleAdded}</FormMessage>
+                  </div>
+                )}
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoleAdded(null)
+                      setAddingRole(true)
+                    }}
+                    className={ADD_BUTTON}
+                  >
+                    <PlusIcon width={14} height={14} />
+                    Add Role
+                  </button>
+                )}
+              </div>
+            )}
             {roles.length === 0 ? (
               <p className={`${CARD} ${MUTED} m-0 px-4 py-8 text-center`}>
                 No roles to show.
@@ -59,7 +90,11 @@ export function HrSettingsPage() {
               // Wraps by the column's width; the cards of a short last row fill it.
               <div className="flex flex-wrap gap-3">
                 {roles.map((role) => (
-                  <RoleCard key={role.role} role={role} />
+                  <RoleCard
+                    key={role.role}
+                    role={role}
+                    onDeleted={isAdmin ? (message) => setRoleAdded(message) : undefined}
+                  />
                 ))}
               </div>
             )}
@@ -81,6 +116,15 @@ export function HrSettingsPage() {
           </>
         )}
       </div>
+      {isAdmin && addingRole && (
+        <AddRoleDialog
+          onClose={() => setAddingRole(false)}
+          onAdded={(message, name) => {
+            setAddingRole(false)
+            setRoleAdded(message || `The role “${name}” was added.`)
+          }}
+        />
+      )}
     </div>
   )
 }
