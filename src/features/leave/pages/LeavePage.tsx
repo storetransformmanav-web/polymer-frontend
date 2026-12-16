@@ -12,15 +12,20 @@ import {
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
-import { useIsAdminOrHr } from '../../../hooks/useAccess.ts'
+import { useCanSeeAllLeave, useIsAdminOrHr } from '../../../hooks/useAccess.ts'
 import type { LeaveItem } from '../../../lib/api/leave.ts'
 import { LeaveActionDialog } from '../components/LeaveActionDialog.tsx'
 import { LeaveApplyDialog } from '../components/LeaveApplyDialog.tsx'
 import { LeaveAssignDialog } from '../components/LeaveAssignDialog.tsx'
 import { LeaveBalanceCard } from '../components/LeaveBalanceCard.tsx'
+import { LeaveExport } from '../components/LeaveExport.tsx'
 import { LeaveList } from '../components/LeaveList.tsx'
 import { LeaveToolbar } from '../components/LeaveToolbar.tsx'
-import { useLeaveRequests, type LeaveStatusTab } from '../hooks/useLeaveRequests.ts'
+import {
+  toLeaveParams,
+  useLeaveRequests,
+  type LeaveStatusTab,
+} from '../hooks/useLeaveRequests.ts'
 import type { LeaveAction } from '../hooks/useLeaveWrites.ts'
 import { useMyLeave } from '../hooks/useMyLeave.ts'
 import { yearOptions } from '../utils/format.ts'
@@ -47,7 +52,8 @@ function ActivityBar({ active }: { active: boolean }) {
 }
 
 /**
- * HRMS → Leave, one page for everyone. Figure cards on top, then — for HR and administrators only —
+ * HRMS → Leave, one page for everyone. Figure cards on top, then — for HR, administrators and
+ * Finance only —
  * two tabs: **My leave** (own balances, Apply for leave, own requests with Cancel) and **All
  * employees** (everyone's requests, Pending first, with ✓ Approve / ✕ Reject). Anyone else sees just
  * their own leave, with no tabs and no request for everyone's. The cards follow the tab: the
@@ -56,12 +62,13 @@ function ActivityBar({ active }: { active: boolean }) {
  */
 export function LeavePage() {
   const canReview = useIsAdminOrHr()
+  const canSeeAll = useCanSeeAllLeave()
   const [tab, setTab] = useState<Tab>('mine')
-  const showing: Tab = canReview ? tab : 'mine'
+  const showing: Tab = canSeeAll ? tab : 'mine'
 
   const [year, setYear] = useState(() => new Date().getFullYear())
   const mine = useMyLeave(year)
-  const requests = useLeaveRequests(canReview)
+  const requests = useLeaveRequests(canSeeAll)
   const [applying, setApplying] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [acting, setActing] = useState<{ item: LeaveItem; action: LeaveAction } | null>(
@@ -149,7 +156,7 @@ export function LeavePage() {
       {/* The compact cards of the Orders page: small type, the caption in an (i) after the title. */}
       {cards.length > 0 && <KpiCards compact items={cards} />}
 
-      {canReview && (
+      {canSeeAll && (
         <div
           role="tablist"
           aria-label="Leave sections"
@@ -184,8 +191,8 @@ export function LeavePage() {
 
       <div
         id="leave-tabpanel"
-        role={canReview ? 'tabpanel' : undefined}
-        aria-labelledby={canReview ? `leave-tab-${showing}` : undefined}
+        role={canSeeAll ? 'tabpanel' : undefined}
+        aria-labelledby={canSeeAll ? `leave-tab-${showing}` : undefined}
         // On a window too short for the table this area scrolls, rather than squashing the table.
         className="relative flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
       >
@@ -253,10 +260,15 @@ export function LeavePage() {
               hasFilters={requests.hasFilters}
               onChange={requests.setFilters}
               onReset={requests.resetFilters}
-              onAssign={() => {
-                setNotice(null)
-                setAssigning(true)
-              }}
+              onAssign={
+                canReview
+                  ? () => {
+                      setNotice(null)
+                      setAssigning(true)
+                    }
+                  : undefined
+              }
+              exportControl={<LeaveExport params={toLeaveParams(filters)} />}
             />
             <section
               aria-label="All employees' leave requests"
@@ -280,7 +292,7 @@ export function LeavePage() {
                       ? requests.data.leaveTypes
                       : (mine.data?.leaveTypes ?? [])
                   }
-                  onNotice={setNotice}
+                  onNotice={canReview ? setNotice : undefined}
                 />
               </HighlightQuery>
               {requests.data && requests.data.total > 0 && (

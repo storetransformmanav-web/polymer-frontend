@@ -234,6 +234,8 @@ export const ENDPOINTS = {
     holiday: (date: string) => `/hr/holidays/${encodeURIComponent(date)}`,
     /** `GET` every employee's leave requests (HR / administrators); `POST` applies for leave. */
     leave: '/hr/leave',
+    /** `GET` every employee's leave as a CSV file, with the list's filters and no paging. */
+    leaveExport: '/hr/leave/export',
     /** `GET` the signed-in person's own balances and requests (`?year=`). */
     leaveMe: '/hr/leave/me',
     /** `GET` one employee's balances and requests (`ref` = employee code or CRM user id; HR / administrators). */
@@ -6429,6 +6431,26 @@ export const api = {
     async leaveList(params: LeaveListParams): Promise<LeaveList> {
       const data = await apiClient.get(ENDPOINTS.hr.leave, { params })
       return readLeaveList(data)
+    },
+
+    /**
+     * The requests matching the list's filters as the CSV file the server builds (`GET
+     * /hr/leave/export`), with its name from `Content-Disposition` ('' when it names none).
+     */
+    async exportLeave(
+      params: Omit<LeaveListParams, 'page' | 'page_size'>,
+      signal?: AbortSignal,
+    ): Promise<{ blob: Blob; filename: string }> {
+      const file = await apiClient.getFile(ENDPOINTS.hr.leaveExport, {
+        params,
+        signal,
+        timeout: PRODUCT_EXPORT_TIMEOUT_MS,
+        headers: { Accept: 'text/csv, application/json;q=0.5' },
+      })
+      if (file.blob.size === 0 || file.blob.type.includes('json')) {
+        throw new ApiError('The server did not send a file. Nothing was downloaded.', {})
+      }
+      return { blob: file.blob, filename: dispositionFilename(file.disposition) }
     },
 
     /**

@@ -134,6 +134,15 @@ export function useIsAdminOrHr(): boolean {
   return role === 'admin' || role === 'hr'
 }
 
+/**
+ * True for the `admin`, `hr` and `finance` roles: they see every employee's leave and may export
+ * it. Finance only reads — assigning and editing stay with `useIsAdminOrHr`.
+ */
+export function useCanSeeAllLeave(): boolean {
+  const role = useRole()?.trim().toLowerCase()
+  return role === 'admin' || role === 'hr' || role === 'finance'
+}
+
 export function useIsOffice(): boolean {
   return isOfficeRole(useRole())
 }

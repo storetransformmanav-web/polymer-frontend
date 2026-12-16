@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import {
   CalendarIcon,
@@ -32,6 +32,8 @@ interface LeaveToolbarProps {
   onReset: () => void
   /** Opens the Assign leave window (HR / administrators); the button is left of Filters. */
   onAssign?: () => void
+  /** The Export CSV button, left of Assign leave. */
+  exportControl?: ReactNode
 }
 
 /**
@@ -47,6 +49,7 @@ export function LeaveToolbar({
   onChange,
   onReset,
   onAssign,
+  exportControl,
 }: LeaveToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [search, setSearch] = useDebouncedField(filters.search, (value) =>
@@ -110,6 +113,7 @@ export function LeaveToolbar({
               onChange={({ from, to }) => onChange({ from, to })}
             />
           </div>
+          {exportControl}
           {onAssign && (
             <button
               type="button"
