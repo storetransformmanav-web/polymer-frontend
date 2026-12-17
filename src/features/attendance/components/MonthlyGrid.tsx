@@ -125,7 +125,7 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
     return (
       <span
         title={summary}
-        className="text-text-muted flex h-11 items-center justify-center overflow-hidden px-0.5"
+        className="border-border-strong bg-surface text-text-muted flex h-11 items-center justify-center overflow-hidden rounded-lg border border-dashed px-1"
       >
         <span
           aria-hidden="true"
