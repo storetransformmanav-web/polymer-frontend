@@ -80,6 +80,54 @@ export function EmailSwitch({
   )
 }
 
+/** The list's Status column: a green switch, locked for an email that can't be switched off. */
+export function ListSwitch({
+  template,
+  disabled,
+  onChange,
+}: {
+  template: EmailTemplateSummary
+  disabled: boolean
+  onChange: () => void
+}) {
+  const track = 'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full'
+  const knob =
+    'bg-bg absolute top-0.5 left-0.5 grid h-4 w-4 place-items-center rounded-full shadow-sm'
+  if (!template.canSwitchOff) {
+    return (
+      <span
+        role="img"
+        aria-label="Always sent"
+        title="This email cannot be switched off"
+        className={`${track} bg-border-strong`}
+      >
+        <span className={`${knob} text-text-muted`}>
+          <LockIcon width={10} height={10} />
+        </span>
+      </span>
+    )
+  }
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={template.enabled}
+      aria-label={`Send ${template.name}`}
+      title={template.enabled ? 'On' : 'Off'}
+      disabled={disabled}
+      onClick={onChange}
+      className={`${track} focus-visible:outline-accent cursor-pointer border-none p-0 transition-colors focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-50 ${
+        template.enabled ? 'bg-accent' : 'bg-border-strong'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`${knob} transition-transform ${template.enabled ? 'translate-x-4' : ''}`}
+      />
+    </button>
+  )
+}
+
 /** Asked before anything is changed; a refusal stays here with the backend's message. */
 export function ConfirmEmailDialog({
   title,
