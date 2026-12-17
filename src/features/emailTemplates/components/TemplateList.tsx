@@ -124,7 +124,7 @@ export function TemplateList({ visible }: { visible: boolean }) {
             className="text-text min-w-0 flex-1 border-none bg-transparent text-[0.9rem] outline-none"
           />
         </label>
-        <div role="group" aria-label="Who gets it" className={SEGMENTS}>
+        <div role="group" aria-label="Who gets it" className={`${SEGMENTS} h-11`}>
           {TABS.map(([id, label]) => (
             <button
               key={id}

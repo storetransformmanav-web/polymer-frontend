@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { useAccess } from '../../../hooks/useAccess.ts'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { CalendarIcon, ChevronDownIcon, PlusIcon } from '../../../components/ui/icons.tsx'
+import { InfoTip } from '../../../components/ui/InfoTip.tsx'
 import { SELECT_THEME } from '../../../components/ui/SelectField.tsx'
 import {
   HR_SETTINGS_YEAR_MAX,
@@ -10,6 +12,7 @@ import {
 import { withUnit } from '../utils/format.ts'
 import { AddHolidayDialog } from './AddHolidayDialog.tsx'
 import { HolidayRow } from './HolidayRow.tsx'
+import { HolidayTransfer } from './HolidayTransfer.tsx'
 import { ADD_BUTTON, CARD, CARD_TITLE, HeadingTile, MUTED } from './SettingsCard.tsx'
 
 /** Every year the settings can show (the API's own limits). */
@@ -17,6 +20,12 @@ const YEARS = Array.from(
   { length: HR_SETTINGS_YEAR_MAX - HR_SETTINGS_YEAR_MIN + 1 },
   (_, index) => HR_SETTINGS_YEAR_MIN + index,
 )
+/**
+ * The year list opens **under** its box (the browser otherwise picks the side with more room and
+ * covers the cards above), short enough to fit there, and as wide as the box.
+ */
+const YEAR_LIST =
+  '[&::picker(select)]:[position-try-order:normal] [&::picker(select)]:max-h-60! [&::picker(select)]:min-w-28 [&_option]:tabular-nums'
 const TH = 'bg-table-head sticky top-0 z-[1] px-4 py-[9px] text-left'
 
 /** The chosen year's holidays, with arrows to move between years and a button to add one. */
@@ -34,10 +43,13 @@ export function HolidaysCard({
   onYear: (year: number) => void
 }) {
   const [adding, setAdding] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const { canManage } = useAccess('attendance')
   /** The backend's message after an add, rename or delete, until another year is chosen. */
   const [added, setAdded] = useState<string | null>(null)
   const showYear = (next: number) => {
     setAdded(null)
+    setExportError(null)
     onYear(next)
   }
   // Another year's rows are never shown under the chosen year's number.
@@ -52,19 +64,24 @@ export function HolidaysCard({
   return (
     <section aria-label="Holidays" className={`${CARD} overflow-clip`}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <HeadingTile>
             <CalendarIcon width={20} height={20} />
           </HeadingTile>
           <div className="min-w-0">
-            <h2 className={CARD_TITLE}>Holidays</h2>
-            <p className={`${MUTED} m-0`}>
-              {loading
-                ? 'Loading holidays…'
-                : ['Manage company holidays and non-working days.', summary]
-                    .filter(Boolean)
-                    .join(' · ')}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <h2 className={CARD_TITLE}>Holidays</h2>
+              <InfoTip
+                label="Holidays"
+                text={
+                  loading
+                    ? 'Loading holidays…'
+                    : ['Manage company holidays and non-working days.', summary]
+                        .filter(Boolean)
+                        .join(' · ')
+                }
+              />
+            </div>
           </div>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -75,7 +92,7 @@ export function HolidaysCard({
               aria-live="polite"
               value={year}
               onChange={(event) => showYear(Number(event.target.value))}
-              className={`border-border-strong bg-bg text-text focus-visible:outline-accent h-9 w-28 cursor-pointer appearance-none rounded-lg border pr-8 pl-9 text-[13px] font-bold tabular-nums outline-none focus-visible:outline-2 ${SELECT_THEME}`}
+              className={`border-border-strong bg-bg text-text focus-visible:outline-accent h-9 w-28 cursor-pointer appearance-none border pr-8 pl-9 text-[13px] font-bold tabular-nums outline-none focus-visible:outline-2 ${SELECT_THEME} ${YEAR_LIST}`}
             >
               {YEARS.map((value) => (
                 <option key={value} value={value}>
@@ -94,6 +111,9 @@ export function HolidaysCard({
               className="text-text-muted pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2"
             />
           </label>
+          {canManage && (
+            <HolidayTransfer year={year} onMessage={setAdded} onError={setExportError} />
+          )}
           <button
             type="button"
             onClick={() => {
@@ -107,6 +127,12 @@ export function HolidaysCard({
           </button>
         </div>
       </div>
+
+      {exportError && (
+        <div className="px-4 pb-3">
+          <FormMessage tone="error">{exportError}</FormMessage>
+        </div>
+      )}
 
       {added && (
         <div className="px-4 pb-3">

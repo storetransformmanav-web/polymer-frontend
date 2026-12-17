@@ -36,7 +36,7 @@ const TERM = 'text-hr-muted self-center'
 const VALUE = 'text-text m-0 min-w-0 text-right font-semibold break-words'
 
 const dayClass = (working: boolean) =>
-  `relative min-w-0 rounded-[7px] border px-0 py-1.5 text-center text-[10px] font-semibold @[15rem]:text-[11px] ${
+  `relative min-w-0 border px-0 py-1.5 text-center text-[10px] font-semibold @[15rem]:text-[11px] ${
     working
       ? 'bg-hr-accent border-hr-accent text-accent-contrast'
       : 'border-border-strong text-hr-muted border-dashed'
@@ -118,7 +118,7 @@ export function RoleCard({
           <div className="flex min-h-7 items-center gap-2">
             <span
               aria-hidden="true"
-              className="bg-accent-tint text-hr-accent flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+              className="bg-accent-tint text-hr-accent flex h-7 w-7 shrink-0 items-center justify-center"
             >
               <UsersIcon width={15} height={15} />
             </span>
@@ -165,7 +165,7 @@ export function RoleCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={CHIP}>{withUnit(role.employees, 'employee')}</span>
             {role.configured === false && (
-              <span className="bg-warning-bg text-warning rounded-full px-[9px] py-[3px] text-[11px] font-semibold whitespace-nowrap">
+              <span className="bg-warning-bg text-warning px-[9px] py-[3px] text-[11px] font-semibold whitespace-nowrap">
                 Not configured
               </span>
             )}

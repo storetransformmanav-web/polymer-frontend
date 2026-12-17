@@ -12,9 +12,9 @@ import { RoleCard } from './RoleCard.tsx'
 import { ADD_BUTTON, CARD, CARD_TITLE, HeadingTile, MUTED } from './SettingsCard.tsx'
 
 const ARROW =
-  'border-border-strong bg-bg text-text hover:border-accent flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors disabled:cursor-default disabled:opacity-40 disabled:hover:border-border-strong'
+  'border-border-strong bg-bg text-text hover:border-accent flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center border transition-colors disabled:cursor-default disabled:opacity-40 disabled:hover:border-border-strong'
 const STAT =
-  'border-border-strong bg-bg text-text inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-[14px] font-semibold whitespace-nowrap'
+  'border-border-strong bg-bg text-text inline-flex items-center gap-2 border px-3.5 py-2 text-[14px] font-semibold whitespace-nowrap'
 
 /**
  * "Roles & Work Schedule": one card holding every role's card in a row. The head says how many roles

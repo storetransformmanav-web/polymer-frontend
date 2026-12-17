@@ -170,6 +170,12 @@ import {
   type ProductSales,
   type ProductSalesParams,
 } from './productSales.ts'
+import {
+  buildHolidayImportForm,
+  readHolidayImport,
+  type HolidayImportAnswer,
+  type HolidayImportOptions,
+} from './holidayImport.ts'
 
 /**
  * Every backend endpoint the app calls lives in this one file: the path,
@@ -264,6 +270,10 @@ export const ENDPOINTS = {
     settingsGeneral: '/hr/settings/general',
     /** `POST` a new holiday. */
     holidays: '/hr/holidays',
+    /** `GET` a year's holidays as a file (`?year=`). */
+    holidaysExport: '/hr/holidays/export',
+    /** `POST` a holidays file (multipart `file`, `dry_run`, `existing`). */
+    holidaysImport: '/hr/holidays/import',
     /** The holiday on this date (`YYYY-MM-DD`): `PUT` renames it, `DELETE` removes it. */
     holiday: (date: string) => `/hr/holidays/${encodeURIComponent(date)}`,
     /** `GET` every employee's leave requests (HR / administrators); `POST` applies for leave. */
@@ -6266,6 +6276,31 @@ export const api = {
     async addHoliday(body: HrHolidayBody): Promise<HrHolidaySaved> {
       const data = await apiClient.post<unknown>(ENDPOINTS.hr.holidays, body)
       return hrHolidaySavedSchema.parse(data)
+    },
+
+    /** A year's holidays as the server's own file. */
+    async exportHolidays(year: number): Promise<{ blob: Blob; filename: string }> {
+      const file = await apiClient.getFile(ENDPOINTS.hr.holidaysExport, {
+        params: { year },
+        timeout: PRODUCT_EXPORT_TIMEOUT_MS,
+      })
+      if (file.blob.size === 0 || file.blob.type.includes('json')) {
+        throw new ApiError('The server did not send a file. Nothing was downloaded.', {})
+      }
+      return { blob: file.blob, filename: dispositionFilename(file.disposition) }
+    },
+
+    /** Checks (`dryRun`) or imports a holidays file. Never retried. */
+    async importHolidays(
+      file: File,
+      options: HolidayImportOptions,
+    ): Promise<HolidayImportAnswer> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.hr.holidaysImport,
+        buildHolidayImportForm(file, options),
+        { timeout: PRODUCT_IMPORT_TIMEOUT_MS },
+      )
+      return readHolidayImport(data)
     },
 
     /** Renames the holiday on a date (`PUT /hr/holidays/{date}`). Never retried. */

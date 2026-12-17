@@ -35,7 +35,7 @@ export function HrSettingsPage() {
         {error && (
           <div
             role="alert"
-            className="bg-danger-bg text-danger flex flex-wrap items-center gap-3 rounded-lg px-4 py-3"
+            className="bg-danger-bg text-danger flex flex-wrap items-center gap-3 px-4 py-3"
           >
             <span>{error}</span>
             <button
@@ -100,7 +100,7 @@ export function HrSettingsPage() {
 }
 
 function Skeleton() {
-  const block = 'bg-bg border-border-strong animate-pulse rounded-[14px] border'
+  const block = 'bg-bg border-border-strong animate-pulse border'
   return (
     <div role="status" className="flex flex-col gap-4">
       <span className="sr-only">Loading settings…</span>

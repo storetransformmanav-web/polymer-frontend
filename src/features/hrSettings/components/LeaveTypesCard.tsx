@@ -6,6 +6,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from '../../../components/ui/icons.tsx'
+import { InfoTip } from '../../../components/ui/InfoTip.tsx'
 import {
   ROW_ACTION,
   ROW_ACTION_DANGER,
@@ -41,12 +42,13 @@ export function LeaveTypesCard() {
             <CalendarCheckIcon width={20} height={20} />
           </HeadingTile>
           <div className="min-w-0">
-            <h2 className={CARD_TITLE}>Leave Types</h2>
-            <p className={`${MUTED} m-0`}>
-              {leaveTypes.isPending
-                ? 'Loading leave types…'
-                : 'Manage leave categories, yearly allowance and pay rules.'}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <h2 className={CARD_TITLE}>Leave Types</h2>
+              <InfoTip
+                label="Leave Types"
+                text="Manage leave categories, yearly allowance and pay rules."
+              />
+            </div>
           </div>
         </div>
         <button

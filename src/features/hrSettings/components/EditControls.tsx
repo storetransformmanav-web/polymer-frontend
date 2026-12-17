@@ -69,7 +69,7 @@ export function SettingInput({
       <input
         aria-label={label}
         aria-invalid={error ? true : undefined}
-        className={`bg-bg text-text focus-visible:outline-accent h-8 w-full min-w-0 rounded-lg border px-2 text-[13px] focus-visible:outline-2 ${
+        className={`bg-bg text-text focus-visible:outline-accent h-8 w-full min-w-0 border px-2 text-[13px] focus-visible:outline-2 ${
           error ? 'border-danger' : 'border-border-strong'
         } ${className}`}
         {...input}
