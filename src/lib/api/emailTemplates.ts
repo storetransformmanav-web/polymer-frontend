@@ -32,6 +32,8 @@ export interface EmailTemplateGroup {
 
 export interface EmailTemplateList {
   ready: boolean
+  /** Whether the server can send email; null when the answer doesn't say. */
+  configured: boolean | null
   message: string
   groups: EmailTemplateGroup[]
 }
@@ -177,7 +179,19 @@ export function readEmailTemplateList(data: unknown): EmailTemplateList {
     .filter((id) => found[id].length > 0)
     .map((id) => ({ id, label: labels[id], items: found[id] }))
   if (ready && groups.length === 0) throw unexpected('email templates')
-  return { ready, message: text(answer, 'message'), groups }
+  const configured = first(
+    answer,
+    'email_configured',
+    'mail_configured',
+    'smtp_configured',
+    'configured',
+  )
+  return {
+    ready,
+    configured: typeof configured === 'boolean' ? configured : null,
+    message: text(answer, 'message'),
+    groups,
+  }
 }
 
 function readPlaceholders(value: unknown): EmailPlaceholder[] {

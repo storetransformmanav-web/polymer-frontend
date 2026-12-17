@@ -1077,3 +1077,33 @@ export function ExcelIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function UserPlusIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="8" cy="6.5" r="3" />
+      <path d="M2.5 16.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5" />
+      <path d="M15.5 6v5M13 8.5h5" />
+    </svg>
+  )
+}
+
+export function BellIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13L5 13.5Z" />
+      <path d="M8.5 17.2a1.8 1.8 0 0 0 3 0" />
+    </svg>
+  )
+}
+
+export function CalendarXIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3" y="4" width="14" height="13" rx="1.6" />
+      <path d="M3 8h14" />
+      <path d="M7 2.5V5.5M13 2.5V5.5" />
+      <path d="m8 10.8 4 4M12 10.8l-4 4" />
+    </svg>
+  )
+}

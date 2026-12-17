@@ -1,20 +1,28 @@
-import { useState } from 'react'
+import { createElement, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import {
+  BellIcon,
+  CalendarCheckIcon,
+  CalendarIcon,
+  CalendarXIcon,
+  CheckCircleIcon,
+  ChevronDownIcon,
+  ClockIcon,
+  DatabaseIcon,
+  FileTextIcon,
+  LockIcon,
   MailIcon,
   PencilIcon,
   SearchIcon,
+  ShieldCheckIcon,
+  UserPlusIcon,
   UsersIcon,
+  XCircleIcon,
 } from '../../../components/ui/icons.tsx'
-import {
-  ROW_ACTION,
-  ROW_ACTION_ICON,
-  ROW_ACTIONS,
-} from '../../../components/ui/rowActions.ts'
+import { ROW_ACTION, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
-import { formatDateTime } from '../../../lib/format.ts'
 import type { EmailTemplateSummary } from '../../../lib/api/emailTemplates.ts'
 import { MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useEmailTemplates, useEmailWrite } from '../hooks/useEmailTemplates.ts'
@@ -26,35 +34,98 @@ import {
   NotReady,
   Skeleton,
 } from './shared.tsx'
-import { CARD, SEGMENTS, segment } from './styles.ts'
+import { CARD } from './styles.ts'
 
 const TABS = [
-  ['all', 'All emails'],
+  ['all', 'All templates'],
   ['staff', 'Staff'],
   ['admin', 'Admin & HR'],
 ] as const
 
 export const LIST_PATH = '/hrms/email-templates'
 
-const TH =
-  'bg-table-head border-border-strong sticky top-0 z-10 border-b px-3 py-2.5 font-bold'
-const TD = 'border-border border-b px-3 py-2 align-middle'
-// Which columns fit is decided by the list's own width, not the window's.
-const MEDIUM = 'hidden @[44rem]:table-cell'
-const WIDE = 'hidden @[62rem]:table-cell'
+/** A picture for an email, guessed from its key and name; an envelope when nothing matches. */
+const ICONS: [RegExp, typeof MailIcon][] = [
+  [/salary|pay/, DatabaseIcon],
+  [/welcome|new user/, UserPlusIcon],
+  [/pin/, LockIcon],
+  [/otp|login code|verif/, ShieldCheckIcon],
+  [/remind/, BellIcon],
+  [/reject/, CalendarXIcon],
+  [/cancel/, XCircleIcon],
+  [/approv/, CalendarCheckIcon],
+  [/new.leave/, FileTextIcon],
+  [/missing|check.?in/, ClockIcon],
+  [/leave|attendance/, CalendarIcon],
+]
 
-/** When an email's wording was last changed and by whom; a dash for the original wording. */
-function Updated({ item }: { item: EmailTemplateSummary }) {
-  const at = item.editedAt
-  if (at && !Number.isNaN(Date.parse(at))) {
-    return (
-      <>
-        <span className="block">{formatDateTime(at)}</span>
-        {item.editedBy && <span className="block">by {item.editedBy}</span>}
-      </>
-    )
-  }
-  return <>{editedLabel(item) || '—'}</>
+const iconFor = (item: EmailTemplateSummary) => {
+  const words = `${item.key} ${item.name}`.toLowerCase().replaceAll('_', ' ')
+  return ICONS.find(([pattern]) => pattern.test(words))?.[1] ?? MailIcon
+}
+
+const STATE_PILL =
+  'border-accent/20 bg-accent-tint text-accent inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[0.82rem] font-bold'
+
+function TemplateCard({
+  item,
+  disabled,
+  onSwitch,
+}: {
+  item: EmailTemplateSummary
+  disabled: boolean
+  onSwitch: () => void
+}) {
+  const path = `${LIST_PATH}/${encodeURIComponent(item.key)}`
+  const edited = editedLabel(item)
+  return (
+    <li className="border-border bg-bg hover:border-accent/60 flex min-w-0 flex-col gap-2.5 rounded-[12px] border p-3 shadow-xs transition-colors">
+      <div className="flex flex-1 items-start gap-3">
+        <span className="bg-accent-tint text-accent grid h-11 w-11 shrink-0 place-items-center rounded-[10px]">
+          {createElement(iconFor(item), { width: 22, height: 22 })}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link
+              to={path}
+              className="text-text hover:text-accent text-[0.9rem] font-bold break-words hover:underline"
+            >
+              {item.name}
+            </Link>
+            {edited && (
+              <span
+                title={edited}
+                className="bg-violet-bg text-violet rounded-full px-2.5 py-0.5 text-[0.7rem] font-semibold"
+              >
+                Edited
+              </span>
+            )}
+          </div>
+          <p
+            title={item.who ? `To: ${item.who}` : undefined}
+            className="text-text-muted m-0 text-[0.76rem]"
+          >
+            {item.when}
+          </p>
+        </div>
+        <ListSwitch template={item} disabled={disabled} onChange={onSwitch} />
+        <Link
+          to={path}
+          aria-label={`Edit ${item.name}`}
+          title="Edit"
+          className={`${ROW_ACTION} ring-border-strong shrink-0 ring-1 ring-inset`}
+        >
+          <PencilIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
+        </Link>
+      </div>
+      <p className="border-border m-0 flex items-center gap-2.5 border-t px-1 pt-2.5 text-[0.76rem]">
+        <MailIcon width={15} height={15} className="text-accent shrink-0" />
+        <span className="min-w-0 truncate" title={item.subject}>
+          {item.subject}
+        </span>
+      </p>
+    </li>
+  )
 }
 
 export function TemplateList({ visible }: { visible: boolean }) {
@@ -64,10 +135,16 @@ export function TemplateList({ visible }: { visible: boolean }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('all')
   const [asking, setAsking] = useState<EmailTemplateSummary | null>(null)
   const [message, setMessage] = useState('')
+  const [folded, setFolded] = useState<string[]>([])
 
   const ready = list.data?.ready !== false
   const words = search.trim().toLowerCase()
-  const groups = (list.data?.groups ?? [])
+  const all = list.data?.groups ?? []
+  const count = (id: string) =>
+    all
+      .filter((group) => id === 'all' || group.id === id)
+      .reduce((total, group) => total + group.items.length, 0)
+  const groups = all
     .filter((group) => tab === 'all' || group.id === tab)
     .map((group) => ({
       ...group,
@@ -112,31 +189,70 @@ export function TemplateList({ visible }: { visible: boolean }) {
         />
       )}
 
-      <div className={`${CARD} flex flex-wrap items-center gap-3 p-3`}>
-        <label className="border-border bg-surface focus-within:border-accent flex h-11 min-w-56 flex-1 items-center gap-2 rounded-lg border px-3">
-          <SearchIcon width={16} height={16} className="text-text-muted shrink-0" />
-          <span className="sr-only">Search emails</span>
-          <input
-            value={search}
-            maxLength={MAX_TEXT}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name, title or subject"
-            className="text-text min-w-0 flex-1 border-none bg-transparent text-[0.9rem] outline-none"
-          />
-        </label>
-        <div role="group" aria-label="Who gets it" className={`${SEGMENTS} h-11`}>
+      <header className="border-border flex flex-wrap items-center gap-3 border-b pb-3">
+        <span className="bg-accent-tint text-accent border-accent/20 grid h-12 w-12 shrink-0 place-items-center rounded-[12px] border">
+          <MailIcon width={26} height={26} />
+        </span>
+        {/* <div className="min-w-0 flex-1 basis-60">
+          <h1 className="text-text m-0 text-[1.4rem] leading-tight font-bold">
+            Email Templates
+          </h1>
+          <p className="text-text m-0 text-[0.85rem]">
+            Manage the emails the system sends to staff, and to admins &amp; HR.
+          </p>
+        </div> */}
+        {list.data?.configured !== undefined && list.data.configured !== null && (
+          <span
+            className={
+              list.data.configured
+                ? STATE_PILL
+                : `${STATE_PILL} !bg-warning-bg !text-warning`
+            }
+          >
+            <CheckCircleIcon width={16} height={16} />
+            {list.data.configured ? 'Email configured' : 'Email not configured'}
+          </span>
+        )}
+        {list.data && ready && (
+          <span className={STATE_PILL}>
+            <CheckCircleIcon width={16} height={16} />
+            Ready
+          </span>
+        )}
+      </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Who gets it" className="flex flex-wrap gap-2">
           {TABS.map(([id, label]) => (
             <button
               key={id}
               type="button"
               aria-pressed={tab === id}
               onClick={() => setTab(id)}
-              className={segment(tab === id)}
+              className={`text-text inline-flex h-10 cursor-pointer items-center gap-3 rounded-[10px] border px-4 text-[0.82rem] font-bold transition-colors ${
+                tab === id
+                  ? 'bg-accent-tint border-accent/20 border-b-accent border-b-2'
+                  : 'bg-bg border-border hover:border-accent'
+              }`}
             >
               {label}
+              <span className="bg-accent-tint rounded-full px-2.5 py-0.5 text-[0.74rem]">
+                {count(id)}
+              </span>
             </button>
           ))}
         </div>
+        <label className="border-border-strong bg-bg focus-within:border-accent flex h-10 w-full items-center gap-2 rounded-[10px] border px-3 sm:w-80">
+          <SearchIcon width={16} height={16} className="text-text-muted shrink-0" />
+          <span className="sr-only">Search emails</span>
+          <input
+            value={search}
+            maxLength={MAX_TEXT}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search templates..."
+            className="text-text min-w-0 flex-1 border-none bg-transparent text-[0.85rem] outline-none"
+          />
+        </label>
       </div>
 
       {list.isPending ? (
@@ -148,115 +264,56 @@ export function TemplateList({ visible }: { visible: boolean }) {
           </p>
         )
       ) : (
-        // The cards share the height that is left, and each scrolls its own rows (the page
-        // only scrolls on a window too short for both).
-        <div className="@container relative flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-          {groups.map((group) => (
-            <section
-              key={group.id}
-              aria-label={group.label}
-              className={`${CARD} flex flex-col overflow-clip rounded-xl lg:min-h-[10rem]`}
-            >
-              <div className="flex shrink-0 flex-wrap items-center gap-3 px-4 py-3">
-                <UsersIcon width={22} height={22} className="text-accent" />
-                <h2 className="text-text m-0 text-[1rem] font-bold">{group.label}</h2>
-                <span className="bg-accent-tint text-text rounded-full px-3 py-0.5 text-[0.72rem] font-bold">
-                  {group.items.length}{' '}
-                  {group.items.length === 1 ? 'template' : 'templates'}
-                </span>
-              </div>
-              <div className="relative mx-2 mb-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-                <table className="w-full table-fixed border-separate border-spacing-0 text-left">
-                  <thead>
-                    <tr className="text-[0.76rem]">
-                      <th scope="col" className={`${TH} @[44rem]:w-[24%]`}>
-                        Email template
-                      </th>
-                      <th scope="col" className={`${TH} ${MEDIUM} @[62rem]:w-[20%]`}>
-                        When it’s sent
-                      </th>
-                      <th scope="col" className={`${TH} ${MEDIUM} @[62rem]:w-[14%]`}>
-                        Sent to
-                      </th>
-                      <th scope="col" className={`${TH} ${WIDE}`}>
-                        Subject
-                      </th>
-                      <th scope="col" className={`${TH} w-20 text-center`}>
-                        Status
-                      </th>
-                      <th scope="col" className={`${TH} ${WIDE} w-36`}>
-                        Updated
-                      </th>
-                      <th scope="col" className={`${TH} w-14`}>
-                        <span className="sr-only">Actions</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
+        // The sections take the height that is left and scroll inside it.
+        <div className="@container relative flex flex-col gap-3 *:shrink-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          {groups.map((group) => {
+            // A search opens every section, so a match is never hidden in a folded one.
+            const open = words !== '' || !folded.includes(group.id)
+            return (
+              <section
+                key={group.id}
+                aria-label={group.label}
+                className="border-border bg-bg overflow-clip rounded-[14px] border"
+              >
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() =>
+                    setFolded((now) =>
+                      now.includes(group.id)
+                        ? now.filter((id) => id !== group.id)
+                        : [...now, group.id],
+                    )
+                  }
+                  className="bg-accent-tint/60 hover:bg-accent-tint text-text flex w-full cursor-pointer items-center gap-3 border-none px-4 py-3 text-left"
+                >
+                  <UsersIcon width={24} height={24} className="text-accent" />
+                  <h2 className="m-0 text-[1.05rem] font-bold">{group.label}</h2>
+                  <span className="bg-accent-tint rounded-full px-3 py-0.5 text-[0.74rem] font-bold">
+                    {group.items.length}{' '}
+                    {group.items.length === 1 ? 'template' : 'templates'}
+                  </span>
+                  <ChevronDownIcon
+                    width={18}
+                    height={18}
+                    className={`ml-auto transition-transform ${open ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {open && (
+                  <ul className="m-0 grid list-none gap-3 p-3 @[44rem]:grid-cols-2 @[66rem]:grid-cols-3">
                     {group.items.map((item) => (
-                      <tr key={item.key} className="hover:bg-accent-tint/60">
-                        <td className={TD}>
-                          <div className="flex items-center gap-2.5">
-                            <span className="bg-accent-tint text-accent grid h-8 w-8 shrink-0 place-items-center rounded-lg">
-                              <MailIcon width={15} height={15} />
-                            </span>
-                            <div className="min-w-0">
-                              <Link
-                                to={`${LIST_PATH}/${encodeURIComponent(item.key)}`}
-                                className="text-text hover:text-accent mr-2 text-[0.82rem] font-bold break-words hover:underline"
-                              >
-                                {item.name}
-                              </Link>
-                              {editedLabel(item) && (
-                                <span className="bg-violet-bg text-violet inline-block rounded-full px-2.5 py-0.5 text-[0.7rem] font-semibold">
-                                  Edited
-                                </span>
-                              )}
-                              <div className="text-text-muted text-[0.74rem] @[44rem]:hidden">
-                                {[item.when, item.who && `To: ${item.who}`]
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className={`${TD} ${MEDIUM} text-[0.76rem]`}>{item.when}</td>
-                        <td className={`${TD} ${MEDIUM} text-[0.76rem]`}>{item.who}</td>
-                        <td className={`${TD} ${WIDE} text-[0.76rem] break-words`}>
-                          {item.subject}
-                        </td>
-                        <td className={`${TD} text-center`}>
-                          <ListSwitch
-                            template={item}
-                            disabled={!ready || write.isPending}
-                            onChange={() => ask(item)}
-                          />
-                        </td>
-                        <td className={`${TD} ${WIDE} text-[0.76rem]`}>
-                          <Updated item={item} />
-                        </td>
-                        <td className={TD}>
-                          <div className={ROW_ACTIONS}>
-                            <Link
-                              to={`${LIST_PATH}/${encodeURIComponent(item.key)}`}
-                              aria-label={`Edit ${item.name}`}
-                              title="Edit"
-                              className={`${ROW_ACTION} ring-border-strong ring-1 ring-inset`}
-                            >
-                              <PencilIcon
-                                width={ROW_ACTION_ICON}
-                                height={ROW_ACTION_ICON}
-                              />
-                            </Link>
-                          </div>
-                        </td>
-                      </tr>
+                      <TemplateCard
+                        key={item.key}
+                        item={item}
+                        disabled={!ready || write.isPending}
+                        onSwitch={() => ask(item)}
+                      />
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          ))}
+                  </ul>
+                )}
+              </section>
+            )
+          })}
         </div>
       )}
 
