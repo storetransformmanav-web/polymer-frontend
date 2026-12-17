@@ -68,6 +68,26 @@ describe('ProductSalesPanel', () => {
     expect(sales).toHaveBeenLastCalledWith('p1', { group_by: 'week', shop: 'uk' })
   })
 
+  it('reads figures sent in other forms rather than failing', () => {
+    const sales = productSalesResponseSchema.parse({
+      sales: {
+        ...answer.sales,
+        source: 'live',
+        period: { ...answer.sales.period, days: '30' },
+        units_sold: '5',
+        ranked_products: '1200',
+        label: null,
+        profit: { amount: '12.50', margin_percent: 40 },
+        trend: [{ period_start: '2026-11-18', revenue: '9', profit: { profit: '3' } }],
+        variants: null,
+      },
+    }).sales
+
+    expect(sales).toMatchObject({ units_sold: 5, profit: 12.5, margin_percent: 40 })
+    expect(sales.trend[0]).toMatchObject({ revenue: 9, orders: 0, profit: 3 })
+    expect(sales.variants).toEqual([])
+  })
+
   it('lists variants and customers', async () => {
     vi.spyOn(api.products, 'sales').mockResolvedValue(
       productSalesResponseSchema.parse({

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Letter } from 'react-letter'
 import { useNavigate } from 'react-router-dom'
 import {
   DetailsHeader,
@@ -59,7 +60,13 @@ export function TemplateEditor({
   const navigate = useNavigate()
 
   return (
-    <div className={active ? 'flex flex-col gap-3' : 'hidden'}>
+    <div
+      className={
+        active
+          ? 'relative flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto'
+          : 'hidden'
+      }
+    >
       <HeaderRefresh
         visible={active}
         refreshing={template.isFetching}
@@ -84,6 +91,8 @@ export function TemplateEditor({
     </div>
   )
 }
+
+const IMAGE_SCHEMAS = ['http', 'https', 'mailto', 'data']
 
 type Asking = 'save' | 'reset' | 'switch' | null
 
@@ -244,8 +253,9 @@ function Editor({
       {!template.ready && <NotReady />}
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
 
-      <article className={`${CARD} rounded-xl`}>
+      <article className={`${CARD} flex flex-col rounded-xl lg:min-h-[32rem] lg:flex-1`}>
         <DetailsHeader
+          className="shrink-0 p-3 sm:p-4"
           visual={
             <HeaderTile>
               <MailIcon width={26} height={26} />
@@ -281,9 +291,10 @@ function Editor({
           onBack={() => void navigate(LIST_PATH)}
         />
 
-        <div className="bg-surface border-border flex flex-col gap-3 border-t p-3 sm:p-4">
-          <div className="grid items-start gap-3 @[60rem]:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-3">
+        {/* The header above and the buttons below stay put; only this part scrolls. */}
+        <div className="bg-surface border-border relative border-t p-3 sm:p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <div className="grid items-start gap-3 @[60rem]:grid-cols-2 lg:@[60rem]:h-full lg:@[60rem]:grid-rows-[minmax(0,1fr)] lg:@[60rem]:items-stretch">
+            <div className="relative flex min-w-0 flex-col gap-3 *:shrink-0 lg:@[60rem]:min-h-0 lg:@[60rem]:overflow-y-auto">
               <Section title="Message" icon={<PencilIcon width={15} height={15} />}>
                 {template.placeholders.length > 0 && (
                   <div className="bg-surface border-border flex flex-wrap items-center gap-1.5 rounded-lg border px-3 py-2">
@@ -327,7 +338,7 @@ function Editor({
 
             <section
               aria-label="Preview"
-              className={`${CARD} min-w-0 @[60rem]:sticky @[60rem]:top-0`}
+              className={`${CARD} flex min-w-0 flex-col lg:@[60rem]:min-h-0`}
             >
               <div className="bg-accent-tint border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
                 <h2 className="m-0 flex items-center gap-2 text-[0.85rem] font-bold">
@@ -368,69 +379,71 @@ function Editor({
                   {preview.data?.subject || '—'}
                 </dd>
               </dl>
-              <div className="bg-surface flex justify-center p-3">
+              <div className="bg-surface flex justify-center p-3 lg:@[60rem]:min-h-48 lg:@[60rem]:flex-1">
                 {preview.isError ? (
                   <LoadError
                     error={toUserMessage(preview.error)}
                     onRetry={() => void preview.refetch()}
                   />
                 ) : (
-                  <iframe
-                    title="Email preview"
-                    // No scripts, forms or navigation: the HTML is only drawn.
-                    sandbox=""
-                    referrerPolicy="no-referrer"
-                    srcDoc={preview.data?.html ?? ''}
+                  // Cleaned by the library, then drawn in an iframe with no scripts or forms.
+                  <div
                     aria-busy={preview.isFetching}
-                    className={`h-[28rem] bg-white ${
+                    className={`h-[28rem] w-full lg:@[60rem]:h-auto [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border [&_iframe]:bg-white [&>div]:h-full ${
                       phone
-                        ? 'border-border-strong w-full max-w-[22rem] rounded-2xl border-[6px]'
-                        : 'border-border w-full border'
+                        ? '[&_iframe]:border-border-strong max-w-[22rem] [&_iframe]:rounded-2xl [&_iframe]:border-[6px]'
+                        : '[&_iframe]:border-border'
                     } ${preview.isFetching ? 'opacity-60' : ''}`}
-                  />
+                  >
+                    <Letter
+                      useIframe
+                      html={preview.data?.html ?? ''}
+                      iframeTitle="Email preview"
+                      // A logo built into the email (`data:`) would otherwise be stripped.
+                      allowedSchemas={IMAGE_SCHEMAS}
+                    />
+                  </div>
                 )}
               </div>
             </section>
           </div>
+        </div>
 
-          <div
-            className={`${CARD} sticky bottom-0 z-10 flex flex-wrap items-center gap-2 px-4 py-2.5`}
+        <div className="bg-bg border-border sticky bottom-0 z-10 grid shrink-0 grid-cols-2 items-center gap-2 border-t px-3 py-2 sm:flex sm:flex-wrap sm:px-4 lg:static">
+          <span
+            className={`col-span-2 mr-auto text-[0.8rem] font-bold ${
+              changed.length ? 'text-warning' : 'text-text-muted'
+            }`}
           >
-            <span
-              className={`mr-auto text-[0.8rem] font-bold ${
-                changed.length ? 'text-warning' : 'text-text-muted'
-              }`}
-            >
-              {changed.length
-                ? `${changed.length} unsaved change${changed.length > 1 ? 's' : ''}`
-                : 'No unsaved changes'}
-            </span>
-            <button
-              type="button"
-              disabled={!template.ready || busy}
-              onClick={() => ask('reset')}
-              className={`${BUTTON} text-danger`}
-            >
-              <RefreshIcon width={15} height={15} />
-              Reset
-            </button>
-            <button type="button" onClick={showPreview} className={BUTTON}>
-              <EyeIcon width={15} height={15} />
-              Preview
-            </button>
-            <button type="button" disabled={busy} onClick={sendTest} className={BUTTON}>
-              <MailIcon width={15} height={15} />
-              Send test to me
-            </button>
-            <button
-              type="button"
-              disabled={!template.ready || busy || changed.length === 0}
-              onClick={() => ask('save')}
-              className={PRIMARY_BUTTON}
-            >
-              Save
-            </button>
-          </div>
+            {changed.length
+              ? `${changed.length} unsaved change${changed.length > 1 ? 's' : ''}`
+              : 'No unsaved changes'}
+          </span>
+          <button
+            type="button"
+            disabled={!template.ready || busy}
+            onClick={() => ask('reset')}
+            className={`${BUTTON} text-danger`}
+          >
+            <RefreshIcon width={15} height={15} />
+            Reset
+          </button>
+          <button type="button" onClick={showPreview} className={BUTTON}>
+            <EyeIcon width={15} height={15} />
+            Preview
+          </button>
+          <button type="button" disabled={busy} onClick={sendTest} className={BUTTON}>
+            <MailIcon width={15} height={15} />
+            Send test to me
+          </button>
+          <button
+            type="button"
+            disabled={!template.ready || busy || changed.length === 0}
+            onClick={() => ask('save')}
+            className={PRIMARY_BUTTON}
+          >
+            Save
+          </button>
         </div>
       </article>
 

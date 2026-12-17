@@ -61,8 +61,8 @@ export function EmailTemplatesPage() {
   }
 
   return (
-    <div className="relative flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-      <div className="@container flex w-full shrink-0 flex-col gap-3 text-[0.85rem]">
+    <div className="relative flex flex-col lg:min-h-0 lg:flex-1">
+      <div className="@container flex w-full flex-col gap-3 text-[0.85rem] lg:min-h-0 lg:flex-1">
         <OpenTabsBar
           tabs={tabs.map((id) => ({ id, label: names.get(id) ?? id }))}
           activeId={key || null}
@@ -77,7 +77,7 @@ export function EmailTemplatesPage() {
           onClear={() => askToClose(tabs)}
         />
 
-        <div className={key ? 'hidden' : 'flex flex-col gap-3'}>
+        <div className={key ? 'hidden' : 'flex flex-col gap-3 lg:min-h-0 lg:flex-1'}>
           <TemplateList visible={!key} />
         </div>
         {tabs.map((id) => (

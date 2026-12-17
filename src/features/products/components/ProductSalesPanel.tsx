@@ -87,7 +87,7 @@ function TableCard({
 function Figures({ sales }: { sales: ProductSales }) {
   const money = (value: number | null) =>
     value === null ? '—' : formatPrice(value, sales.currency || 'GBP')
-  const margin = sales.margin_percent ?? sales.margin
+  const margin = sales.margin_percent
   const items: Kpi[] = [
     {
       label: 'Units sold',

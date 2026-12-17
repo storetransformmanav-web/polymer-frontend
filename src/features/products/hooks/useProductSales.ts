@@ -1,8 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { z } from 'zod'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import type { ProductSalesParams } from '../../../lib/api/productSales.ts'
+import { schemaDetail } from '../../../lib/errorDetail.ts'
 
 export interface ProductSalesFilters {
   /** `YYYY-MM-DD` or ''; both empty leaves the period to the backend. */
@@ -35,7 +37,11 @@ export function useProductSales(productId: string, shop: string | undefined) {
     isPending: query.isPending,
     isFetching: query.isFetching,
     isShowingPrevious: query.isPlaceholderData,
-    error: query.isError ? toUserMessage(query.error) : null,
+    // While developing, an answer that doesn't fit also names the field.
+    error: query.isError
+      ? toUserMessage(query.error) +
+        (query.error instanceof z.ZodError ? schemaDetail(query.error.issues[0]) : '')
+      : null,
     hasFilters: filters.from !== '' || filters.to !== '' || filters.groupBy !== 'auto',
     setFilters: (changes: Partial<ProductSalesFilters>) =>
       setFilters((current) => ({ ...current, ...changes })),

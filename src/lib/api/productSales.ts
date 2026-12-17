@@ -6,25 +6,42 @@
  */
 import { z } from 'zod'
 
-const amount = z.coerce.number()
-/** A figure that may be absent: null stays null. */
-const figure = z
-  .union([z.number(), z.string()])
-  .nullish()
-  .transform((value) => {
-    if (value === null || value === undefined || value === '') return null
-    const number = Number(value)
-    return Number.isFinite(number) ? number : null
-  })
-const text = z.string().nullish()
-
 type Raw = Record<string, unknown>
 
+const isRaw = (value: unknown): value is Raw =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 const pick = (row: Raw, ...keys: string[]) =>
   keys.map((key) => row[key]).find((value) => value !== null && value !== undefined)
 const words = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
-const numberOf = (value: unknown) => figure.catch(null).parse(value)
+
+/** A number sent as a number, as text, or inside an object (`{ amount }`); else null. */
+function numberOf(value: unknown): number | null {
+  if (isRaw(value)) {
+    return numberOf(pick(value, 'amount', 'value', 'total', 'profit', 'gross_profit'))
+  }
+  if (typeof value !== 'number' && typeof value !== 'string') return null
+  const number = Number(value)
+  return value !== '' && Number.isFinite(number) ? number : null
+}
+
+/** The margin written inside a profit object, when it is sent that way. */
+const marginIn = (profit: unknown) =>
+  isRaw(profit) ? numberOf(pick(profit, 'margin_percent', 'margin')) : null
+
+/*
+ * One field in an unexpected form must not blank the whole tab, so each is read on its own:
+ * what can't be read shows as a dash (or 0 for a count).
+ */
+const figure = z.unknown().optional().transform(numberOf)
+const count = z
+  .unknown()
+  .optional()
+  .transform((value) => numberOf(value) ?? 0)
+const text = z
+  .unknown()
+  .optional()
+  .transform((value) => words(value) || null)
 
 const variantSchema = z.record(z.string(), z.unknown()).transform((row) => ({
   id: words(pick(row, 'variant_id', 'id')),
@@ -34,7 +51,7 @@ const variantSchema = z.record(z.string(), z.unknown()).transform((row) => ({
   revenue: numberOf(row.revenue),
   orders: numberOf(row.orders),
   profit: numberOf(row.profit),
-  margin: numberOf(pick(row, 'margin_percent', 'margin')),
+  margin: numberOf(pick(row, 'margin_percent', 'margin')) ?? marginIn(row.profit),
 }))
 
 const customerSchema = z.record(z.string(), z.unknown()).transform((row) => ({
@@ -48,45 +65,71 @@ const customerSchema = z.record(z.string(), z.unknown()).transform((row) => ({
   revenue: numberOf(pick(row, 'revenue', 'total_spent')),
 }))
 
-export const productSalesSchema = z.object({
-  product_id: z.string(),
-  currency: text,
-  period: z.object({
-    date_from: z.string(),
-    date_to: z.string(),
-    days: z.number().nullish(),
-    previous_from: text,
-    previous_to: text,
-    group_by: text,
-  }),
-  units_sold: z.number(),
-  revenue: amount,
-  orders: z.number(),
-  customers: z.number().nullish(),
-  average_price: figure,
-  units_change_percent: figure,
-  revenue_change_percent: figure,
-  last_sold_on: text,
-  rank: figure,
-  ranked_products: figure,
-  level: text,
-  label: text,
-  trend: z.array(
-    z.object({
-      period_start: z.string(),
-      units_sold: z.number(),
-      revenue: amount,
-      orders: z.number(),
-      profit: figure,
-    }),
-  ),
-  variants: z.array(variantSchema).default([]),
-  top_customers: z.array(customerSchema).default([]),
+/** A list whose unreadable rows are left out; anything that is no list is empty. */
+const rows = <Row extends z.ZodType>(row: Row) =>
+  z
+    .unknown()
+    .optional()
+    .transform((value): z.output<Row>[] =>
+      (Array.isArray(value) ? value : []).flatMap((item) => {
+        const parsed = row.safeParse(item)
+        return parsed.success ? [parsed.data] : []
+      }),
+    )
+
+const pointSchema = z.object({
+  period_start: z.string(),
+  units_sold: count,
+  revenue: count,
+  orders: count,
   profit: figure,
-  margin: figure,
-  margin_percent: figure,
-  costs_hidden: z.boolean().nullish(),
 })
+
+/** The margin may be its own field or written inside a profit object. */
+const withMargin = (value: unknown) =>
+  isRaw(value)
+    ? {
+        ...value,
+        margin_percent:
+          numberOf(pick(value, 'margin_percent', 'margin')) ?? marginIn(value.profit),
+      }
+    : value
+
+export const productSalesSchema = z.preprocess(
+  withMargin,
+  z.object({
+    product_id: z.string(),
+    currency: text,
+    period: z.object({
+      date_from: z.string(),
+      date_to: z.string(),
+      previous_from: text,
+      previous_to: text,
+      group_by: text,
+    }),
+    units_sold: count,
+    revenue: count,
+    orders: count,
+    customers: figure,
+    average_price: figure,
+    units_change_percent: figure,
+    revenue_change_percent: figure,
+    last_sold_on: text,
+    rank: figure,
+    ranked_products: figure,
+    level: text,
+    label: text,
+    trend: rows(pointSchema),
+    variants: rows(variantSchema),
+    top_customers: rows(customerSchema),
+    profit: figure,
+    margin_percent: figure,
+    costs_hidden: z
+      .unknown()
+      .optional()
+      .transform((value) => value === true),
+  }),
+)
 
 export const productSalesResponseSchema = z.object({ sales: productSalesSchema })
 
