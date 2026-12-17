@@ -31,6 +31,7 @@ import {
   CELL_LEGEND,
   CELL_STYLES,
   cellKind,
+  emptyDayNote,
   isOnLeave,
   isWeekOff,
   leaveName,
@@ -70,7 +71,9 @@ function Message({ children }: { children: ReactNode }) {
 function cellSummary(cell: MonthCell, day: MonthDay): string {
   const lines = [formatDayLongName(cell.date)]
   if (day.holiday_name) lines.push(day.holiday_name)
-  if (cell.status) lines.push(cell.status_label?.trim() || humanize(cell.status))
+  const note = emptyDayNote(cell)
+  if (note) lines.push(note)
+  else if (cell.status) lines.push(cell.status_label?.trim() || humanize(cell.status))
   if (isOnLeave(cell)) {
     const name = leaveName(cell)
     lines.push(name ? `On leave: ${name}` : 'On leave')
@@ -116,6 +119,24 @@ function DayValue({ cell, day }: { cell: MonthCell | undefined; day: MonthDay })
   const summary = cellSummary(cell, day)
   const hasHours = (cell.worked_minutes ?? 0) > 0
   const holiday = day.holiday_name?.trim()
+  // A day the backend labels "-" says why in its note ("Before the joining date").
+  const note = hasHours ? '' : emptyDayNote(cell)
+  if (note) {
+    return (
+      <span
+        title={summary}
+        className="text-text-muted flex h-11 items-center justify-center overflow-hidden px-0.5"
+      >
+        <span
+          aria-hidden="true"
+          className="line-clamp-3 max-w-full text-[0.6rem] leading-[1.15] font-semibold break-words"
+        >
+          {note}
+        </span>
+        <span className="sr-only">{summary}</span>
+      </span>
+    )
+  }
   // What makes it a day off: the holiday's name, else the member's own week off.
   const onLeave = isOnLeave(cell)
   const dayOff =

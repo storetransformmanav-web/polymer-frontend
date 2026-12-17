@@ -13,7 +13,7 @@ const BUTTON =
 const fallbackName = () => `leave_all_${new Date().toISOString().slice(0, 10)}.csv`
 
 /**
- * **Export CSV** on All employees: it asks first, then one `GET /hr/leave/export` with the filters
+ * **Export** on All employees: it asks first, then one `GET /hr/leave/export` with the filters
  * on screen (no paging). The server builds the file and names it; it is saved as sent. A refusal
  * shows the backend's message and nothing is saved.
  */
@@ -44,7 +44,7 @@ export function LeaveExport({ params }: { params: LeaveListParams }) {
         <ExportStatus state={state} onCancel={cancel} onDismiss={dismiss} />
       </div>
       <ExportButton
-        label="Export CSV"
+        label="Export"
         disabled={state.status === 'running'}
         onClick={() => setAsking(true)}
       />

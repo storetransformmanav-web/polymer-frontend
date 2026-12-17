@@ -100,6 +100,16 @@ const LEAVE_WORD = /(^|_)leave($|_)/i
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
+/**
+ * Why a day has nothing to show: the backend's `note`, when it labels the day "-". '' otherwise.
+ */
+export function emptyDayNote(cell: MonthCell): string {
+  const dashed = [cell.label, cell.status_label].some((word) =>
+    ['-', '–', '—'].includes(textOf(word)),
+  )
+  return dashed ? textOf(cell.note) : ''
+}
+
 /** The day's `leave` as an object, when the backend sends one. */
 const leaveObject = (cell: MonthCell) =>
   typeof cell.leave === 'object' && cell.leave !== null

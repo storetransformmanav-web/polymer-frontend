@@ -32,7 +32,7 @@ interface LeaveToolbarProps {
   onReset: () => void
   /** Opens the Assign leave window (HR / administrators); the button is left of Filters. */
   onAssign?: () => void
-  /** The Export CSV button, left of Assign leave. */
+  /** The Export button, left of Assign leave. */
   exportControl?: ReactNode
 }
 
