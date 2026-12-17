@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { isRouteErrorResponse, useRouteError } from 'react-router-dom'
+import { recordSecurityEvent } from '../../lib/securityMonitor.ts'
 import { ErrorFallback } from '../ErrorFallback.tsx'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
@@ -9,7 +11,16 @@ import { NotFoundPage } from './NotFoundPage.tsx'
  */
 export function RouteErrorPage() {
   const error = useRouteError()
+  const missing = isRouteErrorResponse(error) && error.status === 404
 
-  if (isRouteErrorResponse(error) && error.status === 404) return <NotFoundPage />
+  useEffect(() => {
+    if (!missing) {
+      recordSecurityEvent('render_error', {
+        errorName: error instanceof Error ? error.name : 'Unknown',
+      })
+    }
+  }, [missing, error])
+
+  if (missing) return <NotFoundPage />
   return <ErrorFallback error={error} />
 }

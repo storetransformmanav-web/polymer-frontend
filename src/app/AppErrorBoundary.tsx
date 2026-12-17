@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { recordSecurityEvent } from '../lib/securityMonitor.ts'
 import { ErrorFallback } from './ErrorFallback.tsx'
 
 interface AppErrorBoundaryProps {
@@ -25,10 +26,10 @@ export class AppErrorBoundary extends Component<
     return { error, hasError: true }
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo) {
+  componentDidCatch(error: Error, _info: ErrorInfo) {
     // Nothing is logged to the console on purpose: a production console can
-    // be read by anyone with the page open. Wire an error-reporting service
-    // here (e.g. Sentry) if you adopt one.
+    // be read by anyone with the page open. Only the error's class name is kept.
+    recordSecurityEvent('render_error', { errorName: error.name })
   }
 
   render() {

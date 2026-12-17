@@ -7,7 +7,6 @@ import {
   CalendarCheckIcon,
   CalendarIcon,
   CalendarXIcon,
-  CheckCircleIcon,
   ChevronDownIcon,
   ClockIcon,
   DatabaseIcon,
@@ -63,9 +62,6 @@ const iconFor = (item: EmailTemplateSummary) => {
   const words = `${item.key} ${item.name}`.toLowerCase().replaceAll('_', ' ')
   return ICONS.find(([pattern]) => pattern.test(words))?.[1] ?? MailIcon
 }
-
-const STATE_PILL =
-  'border-accent/20 bg-accent-tint text-accent inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[0.82rem] font-bold'
 
 function TemplateCard({
   item,
@@ -188,38 +184,6 @@ export function TemplateList({ visible }: { visible: boolean }) {
           onRetry={() => void list.refetch()}
         />
       )}
-
-      <header className="border-border flex flex-wrap items-center gap-3 border-b pb-3">
-        <span className="bg-accent-tint text-accent border-accent/20 grid h-12 w-12 shrink-0 place-items-center rounded-[12px] border">
-          <MailIcon width={26} height={26} />
-        </span>
-        {/* <div className="min-w-0 flex-1 basis-60">
-          <h1 className="text-text m-0 text-[1.4rem] leading-tight font-bold">
-            Email Templates
-          </h1>
-          <p className="text-text m-0 text-[0.85rem]">
-            Manage the emails the system sends to staff, and to admins &amp; HR.
-          </p>
-        </div> */}
-        {list.data?.configured !== undefined && list.data.configured !== null && (
-          <span
-            className={
-              list.data.configured
-                ? STATE_PILL
-                : `${STATE_PILL} !bg-warning-bg !text-warning`
-            }
-          >
-            <CheckCircleIcon width={16} height={16} />
-            {list.data.configured ? 'Email configured' : 'Email not configured'}
-          </span>
-        )}
-        {list.data && ready && (
-          <span className={STATE_PILL}>
-            <CheckCircleIcon width={16} height={16} />
-            Ready
-          </span>
-        )}
-      </header>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Who gets it" className="flex flex-wrap gap-2">

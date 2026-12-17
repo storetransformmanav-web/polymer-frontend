@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { Provider as ReduxProvider } from 'react-redux'
 import { env } from '../../config/env.ts'
 import { useDevToolsGuard } from '../../hooks/useDevToolsGuard.ts'
 import { queryClient } from '../queryClient.ts'
+import { startSecurityMonitoring } from '../securityMonitoring.ts'
 import { store } from '../store/store.ts'
 import { SessionBootstrap } from './SessionBootstrap.tsx'
 
@@ -22,6 +23,7 @@ import { SessionBootstrap } from './SessionBootstrap.tsx'
 export function AppProviders({ children }: { children: ReactNode }) {
   // Right-click menu and developer-tools shortcuts off (production builds; see config/env.ts).
   useDevToolsGuard(env.blockDevTools)
+  useEffect(() => startSecurityMonitoring(), [])
 
   return (
     <ReduxProvider store={store}>

@@ -34,6 +34,8 @@ export const env = {
    * their tools) unless `VITE_BLOCK_DEVTOOLS` says otherwise.
    */
   blockDevTools: readFlag(import.meta.env.VITE_BLOCK_DEVTOOLS, import.meta.env.PROD),
+  /** Where browser security events are posted (an API path); empty keeps them in memory only. */
+  securityEventsPath: requireEnv('VITE_SECURITY_EVENTS_PATH', ''),
   /** OAuth client ID for Google sign-in; empty hides the Google button. */
   googleClientId: requireEnv('VITE_GOOGLE_CLIENT_ID', ''),
   mode: import.meta.env.MODE,

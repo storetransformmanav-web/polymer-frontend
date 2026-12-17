@@ -1,8 +1,11 @@
+import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useCanOpen, useIsOffice } from '../../hooks/useAccess.ts'
+import { noteNavigation } from '../../lib/securityMonitor.ts'
 import { setStoreTimeZone } from '../../lib/storeTime.ts'
 import { useAppSelector } from '../store/hooks.ts'
 import { ALL_SHOPS, shopValue } from '../store/shopSlice.ts'
+import { ModuleErrorBoundary } from '../ModuleErrorBoundary.tsx'
 import { SHOPIFY_HOME } from '../router/navigation.ts'
 import { useSessionGuard } from '../../hooks/useSessionGuard.ts'
 import { AppBar } from './AppBar.tsx'
@@ -29,6 +32,7 @@ export function DashboardLayout() {
   // The Add user form and the profile page fill the window too (from `lg`): the page does not scroll,
   // their cards do, inside their own box under a fixed header — like Add lock.
   const { pathname } = useLocation()
+  useEffect(() => noteNavigation(pathname), [pathname])
   const fill =
     activeItem?.fillHeight === true ||
     pathname === '/users/new' ||
@@ -72,7 +76,9 @@ export function DashboardLayout() {
             fill ? 'lg:flex lg:min-h-0 lg:flex-col lg:overflow-clip lg:pb-6' : ''
           }`}
         >
-          {canView ? <Outlet key={timeZone} /> : <NoAccessPage />}
+          <ModuleErrorBoundary resetKey={pathname}>
+            {canView ? <Outlet key={timeZone} /> : <NoAccessPage />}
+          </ModuleErrorBoundary>
         </main>
       </div>
     </div>

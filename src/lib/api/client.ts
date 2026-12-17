@@ -6,6 +6,7 @@ import axios, {
 import { z } from 'zod'
 import { env } from '../../config/env.ts'
 import { readIdleTimeoutMinutes } from '../idleTimeout.ts'
+import { noteRejectedInput, recordSecurityEvent } from '../securityMonitor.ts'
 import { findSensitiveParams } from '../urlSecurity.ts'
 import { ApiError } from './ApiError.ts'
 import { CSRF_PATH, getCsrfToken, setCsrfToken } from './csrf.ts'
@@ -197,9 +198,22 @@ axiosInstance.interceptors.response.use(
       error.config?.sessionEpoch !== undefined &&
       error.config.sessionEpoch !== sessionEpoch
     const signingIn = SIGN_IN_PATHS.has(error.config?.url ?? '')
-    if (error.response?.status === 401 && signedIn && !stale && !signingIn) {
-      const message = error.response.data?.message
+    // Decided before the handler runs: it marks the session as over.
+    const sessionDied = error.response?.status === 401 && signedIn && !stale && !signingIn
+    if (sessionDied) {
+      const message = error.response?.data?.message
       unauthorizedHandler?.(typeof message === 'string' && message ? message : undefined)
+    }
+
+    // Monitoring takes the call's method, path (ids blanked) and status, never its body.
+    const status = error.response?.status
+    const call = { api: error.config?.url, method: error.config?.method, status }
+    if (sessionDied) {
+      recordSecurityEvent('unauthorised', call)
+    } else if (status === 403) {
+      recordSecurityEvent('forbidden', call)
+    } else if (status === 400 || status === 422) {
+      noteRejectedInput(call)
     }
 
     return Promise.reject(
@@ -255,6 +269,7 @@ async function request<T>(
 ): Promise<T> {
   const inUrl = findSensitiveParams(path, config?.params)
   if (inUrl.length > 0) {
+    recordSecurityEvent('credential_in_url', { api: path, method: config?.method })
     // Names only — never the value.
     throw new ApiError(
       `Refused to send “${inUrl[0]}” in the URL. Credentials go in the request body, never in the address.`,
