@@ -3,6 +3,7 @@ import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { Badge, type BadgeTone } from '../../../components/ui/Badge.tsx'
 import type { PayrollDay } from '../../../lib/api/payroll.ts'
 import { dayLabel, minutesText, moneyText, timeText } from '../utils/format.ts'
+import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 const PAGE_SIZES = [10, 25, 50] as const
 
@@ -105,10 +106,14 @@ export function PayrollDaysTable({ days, currency, isStale }: PayrollDaysTablePr
                     {day.overtime_minutes > 0 ? minutesText(day.overtime_minutes) : '—'}
                   </td>
                   <td className={`${TD} text-right tabular-nums`}>
-                    {moneyText(day.day_pay, currency)}
+                    <Sensitive label="earned">
+                      {moneyText(day.day_pay, currency)}
+                    </Sensitive>
                   </td>
                   <td className={`${TD} text-right tabular-nums`}>
-                    {moneyText(day.deduction, currency)}
+                    <Sensitive label="deducted">
+                      {moneyText(day.deduction, currency)}
+                    </Sensitive>
                   </td>
                   <td
                     className={`${TD} text-text-muted max-w-[22rem] truncate`}

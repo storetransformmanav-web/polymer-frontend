@@ -21,7 +21,12 @@ import { ordersReducer } from './ordersSlice.ts'
 import { loadProductMedia, saveProductMedia } from './productMediaStorage.ts'
 import { productMediaRestored, productsReducer } from './productsSlice.ts'
 import { shopReducer } from './shopSlice.ts'
-import { SIDEBAR_STORAGE_KEY, THEME_STORAGE_KEY, uiReducer } from './uiSlice.ts'
+import {
+  PRIVACY_STORAGE_KEY,
+  SIDEBAR_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  uiReducer,
+} from './uiSlice.ts'
 
 type ProductsState = ReturnType<typeof productsReducer>
 
@@ -79,9 +84,25 @@ function rootReducer(
   })
 }
 
-/** What is written to localStorage: only what the app needs to draw itself again. */
+/**
+ * What is written to localStorage: only what the app needs to draw itself again — no name, email,
+ * phone or sign-in history, the switched-from admin's included. `GET /auth/me` gives them back.
+ */
 function storedSession(session: Session): Session {
-  return { ...session, user: { ...session.user, phone: null, last_login_at: null } }
+  const { switchedBy, user, ...rest } = session
+  return {
+    ...rest,
+    user: { ...user, email: null, full_name: null, phone: null, last_login_at: null },
+    ...(switchedBy ? { switchedBy: { expires_at: switchedBy.expires_at } } : {}),
+  }
+}
+
+/** Whether the same person may now see something different. */
+function accessChanged(before: Session, after: Session): boolean {
+  return (
+    before.user.role !== after.user.role ||
+    JSON.stringify(before.user.permissions) !== JSON.stringify(after.user.permissions)
+  )
 }
 
 /**
@@ -143,6 +164,11 @@ export function createAppStore() {
         previousSession !== null &&
         auth.session !== null &&
         previousSession.user.id !== auth.session.user.id
+      const permissionsChanged =
+        !otherUser &&
+        previousSession !== null &&
+        auth.session !== null &&
+        accessChanged(previousSession, auth.session)
       previousSession = auth.session
       setSessionActive(auth.session !== null)
       // The CSRF token belongs to the session: gone with it (and never written anywhere).
@@ -153,6 +179,9 @@ export function createAppStore() {
       if (!auth.session || otherUser) {
         endSessionRequests()
         queryClient.clear()
+      } else if (permissionsChanged) {
+        // What was read under the old role or permissions goes; screens on show ask again.
+        void queryClient.resetQueries()
       }
       try {
         if (auth.session) {
@@ -170,6 +199,7 @@ export function createAppStore() {
         // are plain preferences and stay.
         if (!auth.session || otherUser) {
           window.localStorage.removeItem('polymer-crm:collection-arrangements')
+          window.sessionStorage.removeItem('polymer-crm:payroll-filters')
         }
       } catch {
         // localStorage unavailable — the session just won't survive a reload.
@@ -200,6 +230,14 @@ export function createAppStore() {
         window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(ui.sidebarCollapsed))
       } catch {
         // localStorage unavailable — collapse state just won't persist.
+      }
+    }
+
+    if (ui.privacyMode !== previousUi.privacyMode) {
+      try {
+        window.localStorage.setItem(PRIVACY_STORAGE_KEY, String(ui.privacyMode))
+      } catch {
+        // localStorage unavailable — privacy mode just won't persist.
       }
     }
 

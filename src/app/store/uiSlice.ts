@@ -6,6 +6,8 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 export const THEME_STORAGE_KEY = 'polymer-crm:theme'
 export const SIDEBAR_STORAGE_KEY = 'polymer-crm:sidebar-collapsed'
 
+export const PRIVACY_STORAGE_KEY = 'polymer-crm:privacy-mode'
+
 export type Theme = 'light' | 'dark' | 'system'
 
 function getStoredTheme(): Theme {
@@ -27,16 +29,27 @@ function getStoredSidebarCollapsed(): boolean {
   }
 }
 
+function getStoredPrivacyMode(): boolean {
+  try {
+    return window.localStorage.getItem(PRIVACY_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
 export interface UiState {
   /** Defaults to 'light' when nothing is stored — doesn't defer to the
    *  OS preference unless the user explicitly picks 'system'. */
   theme: Theme
   sidebarCollapsed: boolean
+  /** Masks pay and personal details until each is revealed. Off unless chosen. */
+  privacyMode: boolean
 }
 
 const initialState: UiState = {
   theme: getStoredTheme(),
   sidebarCollapsed: getStoredSidebarCollapsed(),
+  privacyMode: getStoredPrivacyMode(),
 }
 
 /**
@@ -57,8 +70,11 @@ const uiSlice = createSlice({
     sidebarCollapsedSet(state, action: PayloadAction<boolean>) {
       state.sidebarCollapsed = action.payload
     },
+    privacyModeSet(state, action: PayloadAction<boolean>) {
+      state.privacyMode = action.payload
+    },
   },
 })
 
-export const { themeSet, sidebarCollapsedSet } = uiSlice.actions
+export const { themeSet, sidebarCollapsedSet, privacyModeSet } = uiSlice.actions
 export const uiReducer = uiSlice.reducer

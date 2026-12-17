@@ -228,6 +228,7 @@ describe('UsersPage', () => {
         .map((header) => header.textContent)
       expect(headers).toEqual([
         'User',
+        'Employee Code',
         'Role',
         'Status',
         'Email Reminders',
@@ -236,6 +237,7 @@ describe('UsersPage', () => {
         'Sign-in',
         'Last Login',
         'Created',
+        'Created by',
         'Actions',
       ])
 
@@ -897,11 +899,10 @@ describe('UsersPage', () => {
       expect(view.getAllByText('user2@polymer.co').length).toBeGreaterThan(0)
       expect(view.getByText('+44 20 7946 0000')).toBeInTheDocument()
       expect(view.getAllByText('Office').length).toBeGreaterThan(0)
-      expect(view.getAllByText('Status: Active').length).toBeGreaterThan(0)
+      expect(view.getByRole('button', { name: 'Status: Active' })).toBeInTheDocument()
       expect(view.getByText('Email code')).toBeInTheDocument()
-      expect(view.getByText('user-2')).toBeInTheDocument()
       // The dates are in the header, each with its name.
-      expect(view.getAllByText('User since:').length).toBeGreaterThan(0)
+      expect(view.getByTitle('Created at')).toHaveTextContent(/8 Oct 2026/)
       expect(view.getByText(/8 Oct 2026/)).toBeInTheDocument()
       expect(view.getByText(/14 Oct 2026/)).toBeInTheDocument()
     })
@@ -1022,13 +1023,13 @@ describe('UsersPage', () => {
       ).not.toBeNull()
     })
 
-    it('reads the details ahead of the click when the pointer reaches View', async () => {
+    it('asks for nothing when the pointer only reaches View', async () => {
       const user = userEvent.setup()
       renderPage()
       await screen.findByText('First2 Last2')
 
       await user.hover(screen.getByRole('button', { name: 'View First2 Last2' }))
-      await waitFor(() => expect(detail).toHaveBeenCalledWith('user-2'))
+      expect(detail).not.toHaveBeenCalled()
 
       await user.click(screen.getByRole('button', { name: 'View First2 Last2' }))
       await screen.findByRole('article', { name: 'User First2 Last2' })

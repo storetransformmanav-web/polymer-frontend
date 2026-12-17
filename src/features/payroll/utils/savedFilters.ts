@@ -2,7 +2,10 @@ import { z } from 'zod'
 import { PAYROLL_PERIODS, PAYROLL_SORTS } from '../../../lib/api/payroll.ts'
 import type { PayrollFilters } from '../hooks/usePayroll.ts'
 
-/** This tab only, so a page refresh keeps the period and filters. */
+/**
+ * This tab only, so a page refresh keeps the period and filters. The search text is left out: it
+ * is usually a person's name.
+ */
 const KEY = 'polymer-crm:payroll-filters'
 
 const savedSchema = z.object({
@@ -34,7 +37,10 @@ export function readSavedFilters(user: string): PayrollFilters | null {
 
 export function saveFilters(user: string, filters: PayrollFilters): void {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ user, filters }))
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ user, filters: { ...filters, search: '' } }),
+    )
   } catch {
     // No storage: the filters simply don't survive a refresh.
   }

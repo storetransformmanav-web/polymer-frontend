@@ -21,6 +21,7 @@ import { UserTextCell, type AskUserUpdate } from './UserEditCells.tsx'
 import { UserEmployeeCell, UserManagerCell, UserPinCell } from './UserEmployeeCells.tsx'
 import { UserStoreAccess } from './UserStoreAccess.tsx'
 import type { UserUpdateRequest } from './UserUpdateDialog.tsx'
+import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 const dateTimeOrNull = (value: string | null | undefined) =>
   value ? formatDateTime(value) : null
@@ -55,6 +56,9 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
   if (!user) return <DetailSkeleton />
   const box = (field: ProfileField) =>
     editor && <UserProfileInput field={field} editor={editor} />
+  const masked = (label: string, node: ReactNode) => (
+    <Sensitive label={label}>{node}</Sensitive>
+  )
   const cell = (
     field: EmployeeField,
     label: string,
@@ -111,20 +115,23 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
               )}
             </Row>
             <Row label="Email">
-              {box('email') ?? (
-                <UserTextCell
-                  user={user}
-                  field="email"
-                  onAsk={onAsk}
-                  after={<CopyButton value={user.email} label="Copy email" />}
-                />
-              )}
+              {box('email') ??
+                masked(
+                  'Email',
+                  <UserTextCell
+                    user={user}
+                    field="email"
+                    onAsk={onAsk}
+                    after={<CopyButton value={user.email} label="Copy email" />}
+                  />,
+                )}
             </Row>
             <Row label="Phone">
-              {box('phone') ?? <UserTextCell user={user} field="phone" onAsk={onAsk} />}
+              {box('phone') ??
+                masked('Phone', <UserTextCell user={user} field="phone" onAsk={onAsk} />)}
             </Row>
             <Row label="Date of birth">
-              {cell('date_of_birth', 'Date of birth', 'date')}
+              {masked('Date of birth', cell('date_of_birth', 'Date of birth', 'date'))}
             </Row>
             <Row label="Sign-in">
               {user.google_linked ? (
@@ -135,10 +142,14 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
             </Row>
           </dl>
           <dl className="border-border m-0 mt-3 border-t pt-3">
-            <Row label="Address line 1">{cell('address_line1', 'Address line 1')}</Row>
-            <Row label="Address line 2">{cell('address_line2', 'Address line 2')}</Row>
-            <Row label="City">{cell('city', 'City')}</Row>
-            <Row label="Postcode">{cell('postcode', 'Postcode')}</Row>
+            <Row label="Address line 1">
+              {masked('Address line 1', cell('address_line1', 'Address line 1'))}
+            </Row>
+            <Row label="Address line 2">
+              {masked('Address line 2', cell('address_line2', 'Address line 2'))}
+            </Row>
+            <Row label="City">{masked('City', cell('city', 'City'))}</Row>
+            <Row label="Postcode">{masked('Postcode', cell('postcode', 'Postcode'))}</Row>
           </dl>
         </DetailSection>
       </div>
@@ -177,9 +188,15 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
               </Row>
             </div>
             <div className="border-border min-w-0 md:border-l md:pl-4">
-              <Row label="Tax code">{cell('tax_code', 'Tax code')}</Row>
-              <Row label="NI number">{cell('ni_number', 'NI number')}</Row>
-              <Row label="NI category">{cell('ni_category', 'NI category')}</Row>
+              <Row label="Tax code">
+                {masked('Tax code', cell('tax_code', 'Tax code'))}
+              </Row>
+              <Row label="NI number">
+                {masked('NI number', cell('ni_number', 'NI number'))}
+              </Row>
+              <Row label="NI category">
+                {masked('NI category', cell('ni_category', 'NI category'))}
+              </Row>
             </div>
           </dl>
         </DetailSection>
@@ -193,10 +210,14 @@ export function UserOverviewPanel({ user, onAsk, editor }: OverviewProps) {
         >
           <dl className="m-0 grid md:grid-cols-2">
             <div className="min-w-0 md:pr-4">
-              <Row label="Contact name">{cell('emergency_name', 'Contact name')}</Row>
+              <Row label="Contact name">
+                {masked('Contact name', cell('emergency_name', 'Contact name'))}
+              </Row>
             </div>
             <div className="border-border min-w-0 md:border-l md:pl-4">
-              <Row label="Contact phone">{cell('emergency_phone', 'Contact phone')}</Row>
+              <Row label="Contact phone">
+                {masked('Contact phone', cell('emergency_phone', 'Contact phone'))}
+              </Row>
             </div>
           </dl>
         </DetailSection>

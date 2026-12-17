@@ -23,6 +23,21 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
   return failureCount < 1
 }
 
+/** Queries holding pay, employment or personal records, by the start of their key. */
+const SENSITIVE_QUERIES = [
+  'payroll',
+  'profile',
+  'users',
+  'user-details',
+  'user-activity',
+  'attendance',
+  'leave',
+  'time-requests',
+]
+
+/** How long such a record stays in memory once no screen is showing it (the usual is 5 min). */
+const SENSITIVE_GC_MS = 60_000
+
 /**
  * Single QueryClient for the app. Server-state defaults (staleTime,
  * retry) live here — feature `hooks/use*.ts` files should rely on
@@ -41,3 +56,7 @@ export const queryClient = new QueryClient({
     },
   },
 })
+
+for (const key of SENSITIVE_QUERIES) {
+  queryClient.setQueryDefaults([key], { gcTime: SENSITIVE_GC_MS })
+}

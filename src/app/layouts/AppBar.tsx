@@ -11,6 +11,7 @@ import { useShops } from '../../hooks/useShops.ts'
 import { ShopSwitcher } from './ShopSwitcher.tsx'
 import { useActiveNavItem } from './useActiveNavItem.ts'
 import { StoreClock } from './StoreClock.tsx'
+import { PrivacyToggle } from './PrivacyToggle.tsx'
 import { UserMenu } from './UserMenu.tsx'
 
 /**
@@ -89,6 +90,7 @@ export function AppBar() {
         {canSync && activeItem?.syncs === 'customers' && <SyncCustomersButton />}
         {canSync && activeItem?.syncs === 'collections' && <SyncCollectionsButton />}
         {canSync && activeItem?.syncs === 'inventory' && <SyncInventoryButton />}
+        <PrivacyToggle />
         <UserMenu />
       </div>
     </header>

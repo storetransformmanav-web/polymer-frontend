@@ -18,6 +18,7 @@ import type { PayrollRow, PayrollSort } from '../../../lib/api/payroll.ts'
 import { shortNote } from '../utils/format.ts'
 import { rowConfirmation, rowDownloaded, rowNetPay } from '../utils/confirmation.ts'
 import { paymentTone, rowPayment } from '../utils/payslipView.ts'
+import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 const TH =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-3 text-left text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
@@ -152,7 +153,11 @@ function FinanceCells({ row, currency }: { row: PayrollRow; currency: string }) 
   const downloaded = rowDownloaded(row)
   return (
     <>
-      <td className={`${TD} tabular-nums`}>{rowNetPay(row, currency) || '—'}</td>
+      <td className={`${TD} tabular-nums`}>
+        <Sensitive label={`net pay of ${row.employee.full_name}`}>
+          {rowNetPay(row, currency) || '—'}
+        </Sensitive>
+      </td>
       <td className={TD}>
         <div>{confirmation?.by || confirmation?.label || '—'}</div>
         {confirmation?.on && (
@@ -233,20 +238,28 @@ export function PayrollBreakdown({
               <span>{line.label}</span>
               <span className="text-text-muted">{line.detail || '—'}</span>
               <span className="text-right tabular-nums">
-                {formatCurrency(line.amount, currency)}
+                <Sensitive label={line.label}>
+                  {formatCurrency(line.amount, currency)}
+                </Sensitive>
               </span>
             </div>
           ))}
           <div className="bg-accent-tint flex justify-between px-2.5 py-2 text-[0.85rem] font-bold">
             <span>Total pay</span>
             <span className="tabular-nums">
-              {row.pay.total_pay_text || formatCurrency(row.pay.total_pay, currency)}
+              <Sensitive label="total pay">
+                {row.pay.total_pay_text || formatCurrency(row.pay.total_pay, currency)}
+              </Sensitive>
             </span>
           </div>
         </div>
       ) : (
         <div className="bg-warning-bg text-warning border-warning min-w-0 flex-[1_1_440px] self-start border px-3.5 py-3 text-[0.82rem]">
-          {row.salary_text && <div className="font-bold">{row.salary_text}</div>}
+          {row.salary_text && (
+            <div className="font-bold">
+              <Sensitive label="salary">{row.salary_text}</Sensitive>
+            </div>
+          )}
           {row.note}
         </div>
       )}
@@ -459,7 +472,11 @@ export function PayrollTable({
                       <td className={TD}>{row.employee.role_label || '—'}</td>
                       <td className={TD}>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span>{row.salary_text || '—'}</span>
+                          <span>
+                            <Sensitive label={`salary of ${row.employee.full_name}`}>
+                              {row.salary_text || '—'}
+                            </Sensitive>
+                          </span>
                           {row.salary_type && <Pill>{row.salary_type}</Pill>}
                         </div>
                       </td>
@@ -487,12 +504,18 @@ export function PayrollTable({
                             }`}
                           >
                             {row.pay ? (
-                              row.pay.total_pay_text ||
-                              formatCurrency(row.pay.total_pay, currency)
+                              <Sensitive label={`total pay of ${row.employee.full_name}`}>
+                                {row.pay.total_pay_text ||
+                                  formatCurrency(row.pay.total_pay, currency)}
+                              </Sensitive>
                             ) : (
                               <>
                                 {row.salary_text && (
-                                  <span className="block">{row.salary_text}</span>
+                                  <span className="block">
+                                    <Sensitive label="salary">
+                                      {row.salary_text}
+                                    </Sensitive>
+                                  </span>
                                 )}
                                 <span className="block">
                                   {shortNote(row.note) || '—'}

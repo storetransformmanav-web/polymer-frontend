@@ -44,6 +44,7 @@ import {
   withoutFooterRows,
   withoutSummaryRows,
 } from '../utils/format.ts'
+import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 const CARD = 'border-border bg-bg flex flex-col overflow-hidden rounded-2xl border'
 const NAV_BUTTON =
@@ -76,10 +77,13 @@ function InfoRow({
   icon: Icon,
   label,
   value,
+  sensitive = false,
 }: {
   icon?: typeof UsersIcon
   label: string
   value: ReactNode
+  /** A pay figure: masked in privacy mode. */
+  sensitive?: boolean
 }) {
   return (
     <div className="border-border flex items-center justify-between gap-3 border-b py-2 text-[0.84rem] last:border-b-0">
@@ -87,7 +91,9 @@ function InfoRow({
         {Icon && <Icon width={16} height={16} />}
         {label}
       </span>
-      <span className="text-right font-semibold tabular-nums">{value}</span>
+      <span className="text-right font-semibold tabular-nums">
+        {sensitive ? <Sensitive label={label}>{value}</Sensitive> : value}
+      </span>
     </div>
   )
 }
@@ -361,6 +367,7 @@ export function PayrollEmployeePage({
                 <InfoRow
                   icon={PoundIcon}
                   label="Total pay"
+                  sensitive
                   value={row.pay.total_pay_text || money(row.pay.total_pay)}
                 />
               )}
@@ -369,25 +376,34 @@ export function PayrollEmployeePage({
                 label="Salary type"
                 value={<span className="capitalize">{row?.salary_type || dash}</span>}
               />
-              <InfoRow icon={PoundIcon} label="Salary" value={row?.salary_text || dash} />
+              <InfoRow
+                icon={PoundIcon}
+                label="Salary"
+                sensitive
+                value={row?.salary_text || dash}
+              />
               <InfoRow
                 icon={ClockIcon}
                 label="Hourly rate"
+                sensitive
                 value={money(row?.hourly_rate)}
               />
               <InfoRow
                 icon={CalendarIcon}
                 label="Period salary"
+                sensitive
                 value={money(row?.period_salary)}
               />
               <InfoRow
                 icon={CalendarIcon}
                 label="Day rate"
+                sensitive
                 value={money(row?.day_rate)}
               />
               <InfoRow
                 icon={ClockIcon}
                 label="Overtime rate"
+                sensitive
                 value={
                   settings?.overtime_rate_text ||
                   (settings ? money(settings.overtime_rate) : dash)

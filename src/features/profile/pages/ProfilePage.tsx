@@ -52,6 +52,7 @@ import { RevealedPin, type ViewedPin } from '../components/RevealedPin.tsx'
 import { SecurityPinDialog } from '../components/SecurityPinDialog.tsx'
 import { useProfile } from '../hooks/useProfile.ts'
 import { useManagerOptions } from '../../users/index.ts'
+import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 /** How long the "saved" line stays. */
 const NOTICE_MS = 6000
@@ -122,6 +123,23 @@ const UK_FIELD: Partial<Record<ProfileUpdateField, UkField>> = {
 }
 
 /** The profile's date fields: a date box, shown as a day ("4 May 1990"). */
+/** What privacy mode masks. */
+const PERSONAL_FIELDS = new Set<ProfileUpdateField>([
+  'phone',
+  'address_line1',
+  'address_line2',
+  'city',
+  'postcode',
+  'home_contact_name',
+  'home_contact_phone',
+  'emergency_name',
+  'emergency_phone',
+  'date_of_birth',
+  'tax_code',
+  'ni_number',
+  'ni_category',
+])
+
 const DATE_FIELDS = new Set<ProfileUpdateField>([
   'date_of_birth',
   'joining_date',
@@ -227,7 +245,7 @@ export function ProfilePage() {
     leaving_date: employee?.leaving_date?.slice(0, 10) ?? '',
     date_of_birth: employee?.date_of_birth?.slice(0, 10) ?? '',
   }
-  const edit = (
+  const editValue = (
     field: ProfileUpdateField,
     label: string,
     value: string | null | undefined,
@@ -279,6 +297,12 @@ export function ProfilePage() {
         }}
       />
     )
+  }
+  /** `editValue`, masked in privacy mode when the field is a personal one. */
+  const edit = (...args: Parameters<typeof editValue>): ReactNode => {
+    const [field, label] = args
+    const node = editValue(...args)
+    return PERSONAL_FIELDS.has(field) ? <Sensitive label={label}>{node}</Sensitive> : node
   }
   // The status as the dropdown knows it: the employment status when it is one of its values,
   // else the account's active flag.
@@ -373,7 +397,9 @@ export function ProfilePage() {
               <HeaderChip icon={PhoneIcon} label="Phone">
                 {labelled(
                   'Phone',
-                  <span className="whitespace-nowrap">{profile.phone}</span>,
+                  <Sensitive label="Phone">
+                    <span className="whitespace-nowrap">{profile.phone}</span>
+                  </Sensitive>,
                 )}
               </HeaderChip>
             )}
@@ -383,8 +409,10 @@ export function ProfilePage() {
                   <span aria-hidden="true" className="text-text-muted font-normal">
                     Email:
                   </span>
-                  <span className="font-semibold break-all">{profile.email}</span>
-                  <CopyButton value={profile.email} label="Copy email" />
+                  <Sensitive label="Email">
+                    <span className="font-semibold break-all">{profile.email}</span>
+                    <CopyButton value={profile.email} label="Copy email" />
+                  </Sensitive>
                 </span>
               </HeaderChip>
             )}

@@ -3,6 +3,7 @@ import { ChevronRightIcon } from '../../../components/ui/icons.tsx'
 import { formatCurrency } from '../../../lib/format.ts'
 import { usePayslipYear } from '../hooks/usePayroll.ts'
 import { formatDay, paymentTone } from '../utils/payslipView.ts'
+import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 const STEP =
   'border-border bg-bg text-text hover:border-accent inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border disabled:pointer-events-none disabled:opacity-50'
@@ -82,8 +83,12 @@ export function PayslipYearPanel({
                   {item.month_label || item.month}
                 </td>
                 <td className="px-3 py-2.5 tabular-nums">
-                  {item.net_pay_text ||
-                    (item.net_pay != null ? formatCurrency(item.net_pay, currency) : '—')}
+                  <Sensitive label={`net pay, ${item.month_label || item.month}`}>
+                    {item.net_pay_text ||
+                      (item.net_pay != null
+                        ? formatCurrency(item.net_pay, currency)
+                        : '—')}
+                  </Sensitive>
                 </td>
                 <td className="px-3 py-2.5">
                   <span

@@ -14,6 +14,7 @@ import { PayslipDialog } from './PayslipDialog.tsx'
 import { ConfirmPayDialog } from './ConfirmPayDialog.tsx'
 import { detailRows, detailText, record } from '../utils/payslipDetails.ts'
 import { formatDay, paymentTone } from '../utils/payslipView.ts'
+import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 const BUTTON =
   'border-border bg-bg text-text hover:border-accent inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
@@ -58,13 +59,19 @@ function LinesTable({
                 </span>
               )}
             </span>
-            <span className="tabular-nums">{formatCurrency(line.amount, currency)}</span>
+            <span className="tabular-nums">
+              <Sensitive label={line.label}>
+                {formatCurrency(line.amount, currency)}
+              </Sensitive>
+            </span>
           </li>
         ))}
       </ul>
       <div className="bg-accent-tint mt-auto flex justify-between px-4 py-2.5 text-[0.86rem] font-bold">
         <span>{totalLabel}</span>
-        <span className="tabular-nums">{total}</span>
+        <span className="tabular-nums">
+          <Sensitive label={totalLabel}>{total}</Sensitive>
+        </span>
       </div>
     </section>
   )
@@ -88,7 +95,7 @@ function DetailsCard({ title, rows }: { title: string; rows: [string, string][] 
           >
             <dt className="text-text-muted">{label}</dt>
             <dd className="m-0 min-w-0 text-right font-semibold break-words whitespace-pre-line">
-              {value}
+              <Sensitive label={label}>{value}</Sensitive>
             </dd>
           </div>
         ))}
@@ -323,7 +330,9 @@ export function PayslipPanel({
         <dl className="border-border bg-surface m-0 flex justify-between gap-4 border px-4 py-3 text-[0.9rem]">
           <dt className="text-text-muted">Salary</dt>
           <dd className="m-0 font-bold">
-            {payslip.salary_text || pay?.salary_text || row.salary_text || '—'}
+            <Sensitive label="salary">
+              {payslip.salary_text || pay?.salary_text || row.salary_text || '—'}
+            </Sensitive>
           </dd>
         </dl>
       ) : pay ? (
@@ -347,7 +356,7 @@ export function PayslipPanel({
           <div className="border-border bg-accent-tint flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3">
             <span className="text-[0.85rem] font-semibold">Net pay</span>
             <span className="text-accent text-[1.3rem] font-bold tabular-nums">
-              {text(pay.net_pay_text, pay.net_pay)}
+              <Sensitive label="net pay">{text(pay.net_pay_text, pay.net_pay)}</Sensitive>
             </span>
           </div>
           <PayDetails pay={pay} currency={currency} />

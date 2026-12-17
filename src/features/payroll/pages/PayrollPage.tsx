@@ -37,6 +37,7 @@ import {
 import { PayrollEmployeePage } from './PayrollEmployeePage.tsx'
 import { rowConfirmation } from '../utils/confirmation.ts'
 import { periodQuery } from '../utils/format.ts'
+import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 const NOTICE_MS = 8000
 const LIST_PATH = '/hrms/payroll'
@@ -263,7 +264,7 @@ export function PayrollPage() {
     },
     {
       label: 'Total pay',
-      value: totals?.total_pay_text || dash,
+      value: <Sensitive label="total pay">{totals?.total_pay_text || dash}</Sensitive>,
       info: 'What the backend worked out for this period',
       icon: PoundIcon,
       tone: 'good',

@@ -89,13 +89,13 @@ describe('nothing of one person is left for the next', () => {
     expect(app.store.getState().orders.filters.shop).toBe('first-person-store')
   })
 
-  it('writes no phone number or sign-in history to the browser', async () => {
+  it('writes no email, phone number or sign-in history to the browser', async () => {
     const app = await loadApp()
 
     app.store.dispatch(app.auth.idleTimeoutUpdated(30))
 
     const stored = window.localStorage.getItem('polymer-crm:session') ?? ''
-    expect(stored).toContain('admin@example.com')
+    expect(stored).not.toContain('admin@example.com')
     expect(stored).not.toContain('07000000000')
     expect(stored).not.toContain('2026-01-01')
     expect(stored).not.toMatch(/token|password|otp/i)
