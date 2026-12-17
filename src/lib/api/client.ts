@@ -305,6 +305,8 @@ type RequestOptions = AxiosRequestConfig & {
 
 // Changes on their way to the server, by what they would do.
 const writesInFlight = new Map<string, Promise<unknown>>()
+// Reads on their way, by address and query: an identical one asked meanwhile shares the answer.
+const readsInFlight = new Map<string, Promise<unknown>>()
 
 /**
  * Called when a session is left (sign-out, a 401, another user): answers still on their way are
@@ -313,6 +315,7 @@ const writesInFlight = new Map<string, Promise<unknown>>()
 export function endSessionRequests() {
   sessionEpoch += 1
   writesInFlight.clear()
+  readsInFlight.clear()
 }
 
 /** A form's fields as comparable values. */
@@ -340,6 +343,24 @@ function writeKey(path: string, config: AxiosRequestConfig): string | null {
 }
 
 /**
+ * One request for identical reads made at the same moment (two parts of a page, or React running
+ * an effect twice). Nothing is kept once it is answered, and a change empties the list, so a read
+ * made after a save is never given an answer from before it. A read the caller can cancel is
+ * always its own.
+ */
+function read<T>(path: string, config: AxiosRequestConfig): Promise<T> {
+  if (config.signal) return request<T>(path, config)
+  const key = JSON.stringify([path, config.params ?? null, config.responseType ?? null])
+  const running = readsInFlight.get(key)
+  if (running) return running as Promise<T>
+  const sent: Promise<T> = request<T>(path, config).finally(() => {
+    if (readsInFlight.get(key) === sent) readsInFlight.delete(key)
+  })
+  readsInFlight.set(key, sent)
+  return sent
+}
+
+/**
  * The one guard against duplicate submissions, behind every screen's own disabled button: while a
  * change is in flight, an identical one is not sent again.
  */
@@ -347,8 +368,12 @@ function send<T>(
   path: string,
   { refuseDuplicate = false, ...config }: RequestOptions,
 ): Promise<T> {
+  if (config.method === 'GET') return read<T>(path, config)
+  readsInFlight.clear()
   const key = writeKey(path, config)
-  if (key === null) return request<T>(path, config)
+  if (key === null) {
+    return request<T>(path, config).finally(() => readsInFlight.clear())
+  }
 
   const running = writesInFlight.get(key)
   if (running) {
@@ -363,6 +388,7 @@ function send<T>(
     )
   }
   const sent: Promise<T> = request<T>(path, config).finally(() => {
+    readsInFlight.clear()
     if (writesInFlight.get(key) === sent) writesInFlight.delete(key)
   })
   writesInFlight.set(key, sent)

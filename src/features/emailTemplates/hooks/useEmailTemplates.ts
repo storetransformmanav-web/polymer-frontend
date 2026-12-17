@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { api } from '../../../lib/api/endpoints.ts'
 import type { EmailTemplateBody } from '../../../lib/api/emailTemplates.ts'
 
@@ -29,6 +34,8 @@ export function useEmailPreview(key: string, body: EmailTemplateBody) {
     queryKey: ['email-preview', key, body],
     queryFn: () => api.emailTemplates.preview(key, body),
     staleTime: Infinity,
+    // The last preview stays on screen while the next one is made.
+    placeholderData: keepPreviousData,
     gcTime: 0,
     retry: false,
   })

@@ -94,6 +94,9 @@ export function TemplateEditor({
 
 const IMAGE_SCHEMAS = ['http', 'https', 'mailto', 'data']
 
+/** How long the typing must pause before the preview is made again. */
+const PREVIEW_DELAY_MS = 600
+
 type Asking = 'save' | 'reset' | 'switch' | null
 
 function Editor({
@@ -106,7 +109,6 @@ function Editor({
   const navigate = useNavigate()
   const write = useEmailWrite()
   const [edits, setEdits] = useState<Partial<Draft>>({})
-  const [previewed, setPreviewed] = useState<EmailTemplateBody | null>(null)
   const [phone, setPhone] = useState(false)
   const [asking, setAsking] = useState<Asking>(null)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>()
@@ -116,10 +118,18 @@ function Editor({
   const draft: Draft = { ...savedDraft(template), ...edits }
   const changed = changedFields(template, draft)
   const current = toBody(template, draft)
-  // Until Preview is pressed it shows the saved wording.
-  const sent = previewed ?? toBody(template, savedDraft(template))
+  // Live: the preview is asked for again once the typing pauses.
+  const typed = JSON.stringify(current)
+  const [sent, setSent] = useState<EmailTemplateBody>(current)
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setSent(JSON.parse(typed) as EmailTemplateBody),
+      PREVIEW_DELAY_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [typed])
   const preview = useEmailPreview(template.key, sent)
-  const outOfDate = JSON.stringify(current) !== JSON.stringify(sent)
+  const updating = preview.isFetching || typed !== JSON.stringify(sent)
   const busy = write.isPending
 
   // The page asks before a tab with unsaved changes is closed or left.
@@ -134,7 +144,8 @@ function Editor({
   }
 
   function showPreview() {
-    if (outOfDate) setPreviewed(current)
+    // Without waiting for the pause; the same text is simply asked for again.
+    if (typed !== JSON.stringify(sent)) setSent(current)
     else void preview.refetch()
   }
 
@@ -168,7 +179,6 @@ function Editor({
         {
           onSuccess: (answer) => {
             setEdits({})
-            setPreviewed(null)
             done('Saved.')(answer)
           },
         },
@@ -179,7 +189,6 @@ function Editor({
         {
           onSuccess: (answer) => {
             setEdits({})
-            setPreviewed(null)
             done('Back to the original wording.')(answer)
           },
         },
@@ -344,6 +353,12 @@ function Editor({
                 <h2 className="m-0 flex items-center gap-2 text-[0.85rem] font-bold">
                   <EyeIcon width={15} height={15} />
                   Preview
+                  <span
+                    role="status"
+                    className="text-text-muted text-[0.72rem] font-normal"
+                  >
+                    {updating ? 'Updating…' : 'Live'}
+                  </span>
                 </h2>
                 <div role="group" aria-label="Preview size" className={SEGMENTS}>
                   {[false, true].map((small) => (
@@ -359,18 +374,6 @@ function Editor({
                   ))}
                 </div>
               </div>
-              {outOfDate && (
-                <div className="bg-warning-bg text-warning flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[0.78rem] font-bold">
-                  <span>You have changed the text since this preview.</span>
-                  <button
-                    type="button"
-                    onClick={showPreview}
-                    className="cursor-pointer border-none bg-transparent p-0 font-bold text-inherit underline"
-                  >
-                    Update preview
-                  </button>
-                </div>
-              )}
               <dl className="border-border m-0 grid grid-cols-[4rem_minmax(0,1fr)] gap-1 border-b px-4 py-3 text-[0.8rem]">
                 <dt className="text-text-muted">To</dt>
                 <dd className="m-0">{template.who || '—'}</dd>
