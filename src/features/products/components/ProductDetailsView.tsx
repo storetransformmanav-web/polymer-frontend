@@ -50,16 +50,19 @@ import { ProductActivityPanel } from './ProductActivityPanel.tsx'
 import { ProductSalesPanel } from './ProductSalesPanel.tsx'
 import { DetailSkeleton as PanelSkeleton } from '../../../components/ui/DetailSection.tsx'
 
-type TabId =
-  | 'overview'
-  | 'variants'
-  | 'inventory'
-  | 'media'
-  | 'seo'
-  | 'metafields'
-  | 'lock'
-  | 'sales'
-  | 'activity'
+const TAB_IDS = [
+  'overview',
+  'variants',
+  'inventory',
+  'media',
+  'seo',
+  'metafields',
+  'lock',
+  'sales',
+  'activity',
+] as const
+
+type TabId = (typeof TAB_IDS)[number]
 
 interface ProductDetailsViewProps {
   id: string
@@ -74,6 +77,9 @@ interface ProductDetailsViewProps {
    * the edit reached the store.
    */
   savedStatus?: string | null
+  /** The tab to open on (a page that keeps it in its address); Overview when unknown. */
+  initialTab?: string | null
+  onTabChange?: (tab: string) => void
 }
 
 /**
@@ -88,6 +94,8 @@ export function ProductDetailsView({
   backLabel = 'Back to list',
   onSaved,
   savedStatus = null,
+  initialTab,
+  onTabChange,
 }: ProductDetailsViewProps) {
   const details = useProductDetails(id)
   const { product, preview } = details
@@ -96,7 +104,9 @@ export function ProductDetailsView({
   // Files the store is still processing (also remembered across a page refresh) are looked for
   // on whichever tab is open, not only on the Media tab.
   usePendingMediaSync(product)
-  const [tab, setTab] = useState<TabId>('overview')
+  const [tab, setTab] = useState<TabId>(
+    () => TAB_IDS.find((known) => known === initialTab) ?? 'overview',
+  )
   // The Edit Variants page replaces the tab strip while it is open (it has its own strip).
   const [editingVariants, setEditingVariants] = useState(false)
   // The status picked in the header, waiting for "Yes, update" (it is also changed in Shopify).
@@ -333,7 +343,10 @@ export function ProductDetailsView({
                 type="button"
                 aria-selected={selected}
                 aria-controls="product-tabpanel"
-                onClick={() => setTab(item.id)}
+                onClick={() => {
+                  setTab(item.id)
+                  onTabChange?.(item.id)
+                }}
                 className={`-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-0 border-b-2 bg-transparent px-3 py-3 text-[0.85rem] font-semibold whitespace-nowrap transition-colors ${
                   selected
                     ? 'border-accent text-text'

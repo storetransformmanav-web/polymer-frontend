@@ -1,5 +1,6 @@
 import { SalesChart } from '../../../components/ui/SalesChart.tsx'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { InAppBar } from '../../../components/ui/AppBarSlot.tsx'
 import { ExportButton, ExportStatus } from '../../../components/ui/ExportControls.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
@@ -45,7 +46,10 @@ export function AnalyticsPage() {
   // A product's orders (from an order count) or its details (from its name): shown here in place of
   // the dashboard, which stays mounted behind it with its period and the list it was on.
   const [orders, setOrders] = useState<ProductOrdersTarget | null>(null)
-  const [productId, setProductId] = useState<string | null>(null)
+  // The opened product and its tab are in the address, so a page refresh stays on them.
+  const [address, setAddress] = useSearchParams()
+  const productId = address.get('product')
+  const showProduct = (id: string) => setAddress({ product: id })
   const inPlace = Boolean(orders || productId)
   const [askExport, setAskExport] = useState(false)
   const csv = useCsvExport()
@@ -88,7 +92,11 @@ export function AnalyticsPage() {
           <ProductDetailsView
             key={productId}
             id={productId}
-            onBack={() => setProductId(null)}
+            onBack={() => setAddress({})}
+            initialTab={address.get('tab')}
+            onTabChange={(tab) =>
+              setAddress({ product: productId, tab }, { replace: true })
+            }
             backLabel="Back to analytics"
           />
         </div>
@@ -146,7 +154,7 @@ export function AnalyticsPage() {
               overview={overview}
               params={params}
               onShowOrders={setOrders}
-              onShowProduct={setProductId}
+              onShowProduct={showProduct}
             />
           </div>
         ) : (

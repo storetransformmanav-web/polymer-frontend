@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom'
+import { Highlight } from '../../../components/ui/Highlight.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import type { ProductSales } from '../../../lib/api/productSales.ts'
 import { formatPrice } from '../../../lib/format.ts'
 import { formatCount, formatDayShort } from '../../../lib/salesFormat.ts'
 import { useProductSalesOrders } from '../hooks/useProductSalesOrders.ts'
+import { TableSearch } from './TableSearch.tsx'
 
 const TH =
   'bg-table-head border-border-strong text-text border-b px-3 py-2.5 text-[0.7rem] font-bold tracking-wide uppercase'
@@ -42,20 +44,27 @@ export function ProductSalesOrders({
         <h2 className="text-text m-0 text-[0.95rem] font-bold">
           Every order with this product
         </h2>
-        <SelectField
-          id="product-sales-variant"
-          label="Variant"
-          inline
-          value={list.variantId}
-          options={[
-            { value: '', label: 'All variants' },
-            ...variants.map((variant) => ({
-              value: variant.id,
-              label: variant.title || variant.sku || variant.id,
-            })),
-          ]}
-          onChange={list.setVariant}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <TableSearch
+            label="Search orders"
+            value={list.search}
+            onChange={list.setSearch}
+          />
+          <SelectField
+            id="product-sales-variant"
+            label="Variant"
+            inline
+            value={list.variantId}
+            options={[
+              { value: '', label: 'All variants' },
+              ...variants.map((variant) => ({
+                value: variant.id,
+                label: variant.title || variant.sku || variant.id,
+              })),
+            ]}
+            onChange={list.setVariant}
+          />
+        </div>
       </div>
 
       {list.error ? (
@@ -71,10 +80,14 @@ export function ProductSalesOrders({
         </div>
       ) : !result ? (
         <p role="status" className={NOTE}>
-          Loading orders…
+          {list.search.trim() ? 'Searching orders…' : 'Loading orders…'}
         </p>
       ) : result.orders.length === 0 ? (
-        <p className={NOTE}>No orders with this product in this period.</p>
+        <p className={NOTE}>
+          {list.search.trim()
+            ? 'No orders match your search.'
+            : 'No orders with this product in this period.'}
+        </p>
       ) : (
         <>
           <div className="max-h-[26rem] overflow-auto">
@@ -105,7 +118,10 @@ export function ProductSalesOrders({
                             }`}
                             className="text-text hover:text-accent hover:underline"
                           >
-                            {order.number ? `#${order.number}` : 'View order'}
+                            <Highlight
+                              text={order.number ? `#${order.number}` : 'View order'}
+                              query={list.search.replaceAll('#', '')}
+                            />
                           </Link>
                         ) : (
                           '—'
@@ -118,13 +134,21 @@ export function ProductSalesOrders({
                             to={`/customers/${encodeURIComponent(order.customerId)}`}
                             className="text-text hover:text-accent hover:underline"
                           >
-                            {order.customer || 'Customer'}
+                            <Highlight
+                              text={order.customer || 'Customer'}
+                              query={list.search}
+                            />
                           </Link>
                         ) : (
-                          order.customer || '—'
+                          <Highlight text={order.customer || '—'} query={list.search} />
                         )}
                       </td>
-                      <td className={TD}>{order.sku || order.variant || '—'}</td>
+                      <td className={TD}>
+                        <Highlight
+                          text={order.sku || order.variant || '—'}
+                          query={list.search}
+                        />
+                      </td>
                       <td className={NUMBER}>{formatCount(order.quantity)}</td>
                       <td className={NUMBER}>
                         {order.revenue === null
@@ -143,6 +167,12 @@ export function ProductSalesOrders({
               </tbody>
             </table>
           </div>
+          {list.capped && (
+            <p className="border-border text-text-muted m-0 border-t px-4 py-2 text-[0.75rem]">
+              Only the first 2,000 orders were searched. Choose a shorter period to search
+              the rest.
+            </p>
+          )}
           <PaginationFooter
             compact
             page={list.page}

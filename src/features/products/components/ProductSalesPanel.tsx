@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import { DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
@@ -11,6 +11,7 @@ import {
   UsersIcon,
   XIcon,
 } from '../../../components/ui/icons.tsx'
+import { Highlight } from '../../../components/ui/Highlight.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { SalesChart } from '../../../components/ui/SalesChart.tsx'
 import { SALES_RANGE_PRESETS } from '../../../components/ui/salesRangePresets.ts'
@@ -19,7 +20,9 @@ import { PRODUCT_SALES_GROUPS, type ProductSales } from '../../../lib/api/produc
 import { formatPrice } from '../../../lib/format.ts'
 import { formatCount, formatDayShort, formatPeriod } from '../../../lib/salesFormat.ts'
 import { useProductSales } from '../hooks/useProductSales.ts'
+import { matchesSearch } from '../utils/tableSearch.ts'
 import { ProductSalesOrders } from './ProductSalesOrders.tsx'
+import { TableSearch } from './TableSearch.tsx'
 
 const GROUP_LABELS = {
   auto: 'Automatic',
@@ -48,27 +51,35 @@ function Change({ percent }: { percent: number | null }) {
 function TableCard({
   title,
   count,
+  shown,
   empty,
+  search,
   head,
   children,
 }: {
   title: string
   count: number
+  /** How many rows match the search: the same as `count` without one. */
+  shown: number
   empty: string
+  search: ReactNode
   head: ReactNode
   children: ReactNode
 }) {
   return (
     <section aria-label={title} className={`${CARD} overflow-hidden`}>
-      <h2 className="text-text m-0 flex items-center gap-2 px-4 py-3 text-[0.95rem] font-bold">
-        {title}
-        <span className="bg-accent-tint text-accent rounded-full px-2 py-0.5 text-[0.72rem]">
-          {count}
-        </span>
-      </h2>
-      {count === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <h2 className="text-text m-0 flex items-center gap-2 text-[0.95rem] font-bold">
+          {title}
+          <span className="bg-accent-tint text-accent rounded-full px-2 py-0.5 text-[0.72rem]">
+            {shown === count ? count : `${shown} of ${count}`}
+          </span>
+        </h2>
+        {count > 0 && search}
+      </div>
+      {shown === 0 ? (
         <p className="border-border text-text-muted m-0 border-t px-4 py-10 text-center text-[0.85rem]">
-          {empty}
+          {count === 0 ? empty : 'Nothing matches your search.'}
         </p>
       ) : (
         <div className="max-h-[22rem] overflow-auto">
@@ -127,6 +138,15 @@ function Tables({ sales }: { sales: ProductSales }) {
   const money = (value: number | null) =>
     value === null ? '—' : formatPrice(value, sales.currency || 'GBP')
   const profit = !sales.costs_hidden && sales.variants.some((row) => row.profit !== null)
+  // Both lists come whole in the answer, so searching them asks for nothing.
+  const [variantSearch, setVariantSearch] = useState('')
+  const [customerSearch, setCustomerSearch] = useState('')
+  const variants = sales.variants.filter((row) =>
+    matchesSearch(variantSearch.trim(), row.title, row.sku),
+  )
+  const customers = sales.top_customers.filter((row) =>
+    matchesSearch(customerSearch.trim(), row.name, row.email),
+  )
   const th = (label: string, right = false) => (
     <th scope="col" className={`${TH} ${right ? 'text-right' : 'text-left'}`}>
       {label}
@@ -137,7 +157,15 @@ function Tables({ sales }: { sales: ProductSales }) {
       <TableCard
         title="Sales by variant"
         count={sales.variants.length}
+        shown={variants.length}
         empty="No variant sold in this period."
+        search={
+          <TableSearch
+            label="Search variants"
+            value={variantSearch}
+            onChange={setVariantSearch}
+          />
+        }
         head={
           <>
             {th('Variant')}
@@ -148,13 +176,15 @@ function Tables({ sales }: { sales: ProductSales }) {
           </>
         }
       >
-        {sales.variants.map((row, index) => (
+        {variants.map((row, index) => (
           <tr key={row.id || index} className="hover:bg-accent-tint/60">
             <td className={TD}>
-              <span className="text-text block font-semibold">{row.title || '—'}</span>
+              <span className="text-text block font-semibold">
+                <Highlight text={row.title || '—'} query={variantSearch} />
+              </span>
               {row.sku && (
                 <span className="text-text-muted block text-[0.72rem]">
-                  SKU {row.sku}
+                  SKU <Highlight text={row.sku} query={variantSearch} />
                 </span>
               )}
             </td>
@@ -177,7 +207,15 @@ function Tables({ sales }: { sales: ProductSales }) {
       <TableCard
         title="Top customers"
         count={sales.top_customers.length}
+        shown={customers.length}
         empty="No customer bought this product in this period."
+        search={
+          <TableSearch
+            label="Search customers"
+            value={customerSearch}
+            onChange={setCustomerSearch}
+          />
+        }
         head={
           <>
             {th('Customer')}
@@ -187,7 +225,7 @@ function Tables({ sales }: { sales: ProductSales }) {
           </>
         }
       >
-        {sales.top_customers.map((row, index) => (
+        {customers.map((row, index) => (
           <tr key={row.id || index} className="hover:bg-accent-tint/60">
             <td className={TD}>
               {row.id ? (
@@ -195,15 +233,23 @@ function Tables({ sales }: { sales: ProductSales }) {
                   to={`/customers/${encodeURIComponent(row.id)}`}
                   className="text-text hover:text-accent block font-semibold hover:underline"
                 >
-                  {row.name || row.email || 'Customer'}
+                  <Highlight
+                    text={row.name || row.email || 'Customer'}
+                    query={customerSearch}
+                  />
                 </Link>
               ) : (
                 <span className="text-text block font-semibold">
-                  {row.name || row.email || 'Guest'}
+                  <Highlight
+                    text={row.name || row.email || 'Guest'}
+                    query={customerSearch}
+                  />
                 </span>
               )}
               {row.name && row.email && (
-                <span className="text-text-muted block text-[0.72rem]">{row.email}</span>
+                <span className="text-text-muted block text-[0.72rem]">
+                  <Highlight text={row.email} query={customerSearch} />
+                </span>
               )}
             </td>
             <td className={NUMBER}>{formatCount(row.orders)}</td>
