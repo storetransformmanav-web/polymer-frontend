@@ -148,15 +148,16 @@ export function TemplateList({ visible }: { visible: boolean }) {
           </p>
         )
       ) : (
-        // The cards take the height that is left and scroll inside it.
-        <div className="@container relative flex flex-col gap-3 *:shrink-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        // The cards share the height that is left, and each scrolls its own rows (the page
+        // only scrolls on a window too short for both).
+        <div className="@container relative flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           {groups.map((group) => (
             <section
               key={group.id}
               aria-label={group.label}
-              className={`${CARD} overflow-clip rounded-xl`}
+              className={`${CARD} flex flex-col overflow-clip rounded-xl lg:min-h-[10rem]`}
             >
-              <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <div className="flex shrink-0 flex-wrap items-center gap-3 px-4 py-3">
                 <UsersIcon width={22} height={22} className="text-accent" />
                 <h2 className="text-text m-0 text-[1rem] font-bold">{group.label}</h2>
                 <span className="bg-accent-tint text-text rounded-full px-3 py-0.5 text-[0.72rem] font-bold">
@@ -164,7 +165,7 @@ export function TemplateList({ visible }: { visible: boolean }) {
                   {group.items.length === 1 ? 'template' : 'templates'}
                 </span>
               </div>
-              <div className="px-2 pb-2">
+              <div className="relative mx-2 mb-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
                 <table className="w-full table-fixed border-separate border-spacing-0 text-left">
                   <thead>
                     <tr className="text-[0.76rem]">
