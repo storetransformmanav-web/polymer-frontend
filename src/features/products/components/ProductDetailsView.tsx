@@ -47,6 +47,7 @@ import { formatDateTimeAmPm } from '../../../lib/format.ts'
 import { ProductImage } from './ProductImage.tsx'
 import { LockAccessPanel } from './LockAccessPanel.tsx'
 import { ProductActivityPanel } from './ProductActivityPanel.tsx'
+import { ProductSalesPanel } from './ProductSalesPanel.tsx'
 import { DetailSkeleton as PanelSkeleton } from '../../../components/ui/DetailSection.tsx'
 
 type TabId =
@@ -57,6 +58,7 @@ type TabId =
   | 'seo'
   | 'metafields'
   | 'lock'
+  | 'sales'
   | 'activity'
 
 interface ProductDetailsViewProps {
@@ -157,6 +159,8 @@ export function ProductDetailsView({
     { id: 'metafields', label: 'Metafields', count: metafieldCount || undefined },
     // Who can open the product when it is locked (the same data as Lock Management).
     { id: 'lock', label: 'Lock Access' },
+    // What it sold in a period: totals, trend, variants and top customers.
+    { id: 'sales', label: 'Sales History' },
     // Everything recorded for the product: what changed, before / after, who and where.
     { id: 'activity', label: 'Activity' },
   ]
@@ -385,6 +389,13 @@ export function ProductDetailsView({
           <MetafieldsPanel product={product} onSaved={onSaved} />
         )}
         {product && tab === 'lock' && <LockAccessPanel product={product} />}
+        {product && tab === 'sales' && (
+          <ProductSalesPanel
+            key={product.id}
+            productId={product.id}
+            shop={shop ?? undefined}
+          />
+        )}
         {product && tab === 'activity' && (
           <ProductActivityPanel
             key={product.id}

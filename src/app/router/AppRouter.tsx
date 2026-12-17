@@ -7,6 +7,7 @@ import { AttendancePage } from '../../features/attendance/index.ts'
 import { CollectionsPage } from '../../features/collections/index.ts'
 import { CustomersPage } from '../../features/customers/index.ts'
 import { DashboardPage } from '../../features/dashboard/index.ts'
+import { EmailTemplatesPage } from '../../features/emailTemplates/index.ts'
 import { HrSettingsPage } from '../../features/hrSettings/index.ts'
 import { InventoryPage } from '../../features/inventory/index.ts'
 import { InvoicesPage } from '../../features/invoices/index.ts'
@@ -78,6 +79,8 @@ const router = createBrowserRouter([
           // `*` lets PayrollPage also serve /hrms/payroll/<employee> (a tab per opened employee).
           { path: 'hrms/payroll/*', element: <PayrollPage /> },
           { path: 'hrms/settings', element: <HrSettingsPage /> },
+          // HRMS → Email templates; `*` also serves /hrms/email-templates/<key> (one email).
+          { path: 'hrms/email-templates/*', element: <EmailTemplatesPage /> },
           // Sage 50 → Invoices (a group in the sidebar; more Sage pages can sit beside it). `*` lets
           // InvoicesPage also serve /sage/invoices/<number> and /sage/invoices/customer/<ref>.
           { path: 'sage/invoices/*', element: <InvoicesPage /> },

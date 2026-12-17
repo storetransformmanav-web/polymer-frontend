@@ -1,8 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { toYmd } from '../../../components/ui/dateRange.ts'
-import type { SalesOverview, SalesTrendPoint } from '../../../lib/api/salesOverview.ts'
-import { formatPrice } from '../../../lib/format.ts'
-import { storeToday } from '../../../lib/storeTime.ts'
+import { formatPrice } from '../../lib/format.ts'
+import { storeToday } from '../../lib/storeTime.ts'
 import {
   formatCompactMoney,
   formatCount,
@@ -11,8 +9,23 @@ import {
   formatTick,
   niceTicks,
   smoothPath,
-} from '../utils/format.ts'
-import { CARD, CardTitle } from './AnalyticsCard.tsx'
+} from '../../lib/salesFormat.ts'
+import { toYmd } from './dateRange.ts'
+
+export interface SalesChartPoint {
+  period_start: string
+  units_sold: number
+  revenue: number
+  orders: number
+  /** Only on a report that carries costs. */
+  profit?: number | null
+}
+
+export interface SalesChartData {
+  trend: SalesChartPoint[]
+  period: { date_from: string; date_to: string; group_by?: string | null }
+  currency?: string | null
+}
 
 const MEASURES = [
   { key: 'revenue', label: 'Revenue' },
@@ -48,7 +61,7 @@ function useSize() {
  * scales on one chart), with every figure of a point in its tooltip. Point at the chart, or
  * focus it and use the arrow keys. The same figures follow as a table for screen readers.
  */
-export function SalesChart({ overview }: { overview: SalesOverview }) {
+export function SalesChart({ overview }: { overview: SalesChartData }) {
   const [measure, setMeasure] = useState<Measure>('revenue')
   const [active, setActive] = useState<number | null>(null)
   const [box, { width, height }] = useSize()
@@ -83,7 +96,7 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
 
   const money = (value: number) => formatPrice(value, currency)
   const today = toYmd(storeToday())
-  const shown: SalesTrendPoint | null = active === null ? null : (trend[active] ?? null)
+  const shown: SalesChartPoint | null = active === null ? null : (trend[active] ?? null)
 
   function pointAt(clientX: number, left: number) {
     if (!trend.length) return
@@ -95,12 +108,17 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
   return (
     <section
       aria-label="Sales over time"
-      className={`${CARD} relative flex min-w-0 flex-col p-4`}
+      className="border-border bg-bg relative flex min-w-0 flex-col rounded-[14px] border p-4 shadow-xs"
     >
-      <CardTitle
-        title="Sales over time"
-        note={`${step} ${label.toLowerCase()}, ${formatPeriod(period.date_from, period.date_to)}`}
-      >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-text m-0 text-[1rem] leading-tight font-bold">
+            Sales over time
+          </h2>
+          <p className="text-text-muted mt-1 mb-0 text-[0.76rem] leading-snug">
+            {`${step} ${label.toLowerCase()}, ${formatPeriod(period.date_from, period.date_to)}`}
+          </p>
+        </div>
         <div
           role="group"
           aria-label="Chart shows"
@@ -122,7 +140,7 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
             </button>
           ))}
         </div>
-      </CardTitle>
+      </div>
 
       <div
         ref={box}
@@ -264,6 +282,14 @@ export function SalesChart({ overview }: { overview: SalesOverview }) {
                 <span className="text-text-muted font-normal"> · today so far</span>
               )}
             </p>
+            {shown.profit != null && (
+              <p className="text-text-muted m-0 flex justify-between gap-2 text-[0.74rem]">
+                Profit
+                <strong className="text-text font-bold tabular-nums">
+                  {money(shown.profit)}
+                </strong>
+              </p>
+            )}
             {(
               [
                 ['Revenue', money(shown.revenue), 'revenue'],

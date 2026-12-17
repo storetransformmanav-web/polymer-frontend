@@ -12,6 +12,16 @@ import {
 } from './rolePermissions.ts'
 import { apiClient, refreshCsrfSession } from './client.ts'
 import { CSRF_PATH, setCsrfToken } from './csrf.ts'
+import {
+  readEmailPreview,
+  readEmailTemplate,
+  readEmailTemplateList,
+  readEmailWrite,
+  type EmailPreview,
+  type EmailTemplate,
+  type EmailTemplateBody,
+  type EmailTemplateList,
+} from './emailTemplates.ts'
 import { readInvoiceDetail, type InvoiceDetail } from './invoiceDetail.ts'
 import {
   readCreatedDefinition,
@@ -152,6 +162,14 @@ import {
   type SalesExportParams,
   type SalesOverviewParams,
 } from './salesOverview.ts'
+import {
+  productSalesOrdersSchema,
+  productSalesResponseSchema,
+  type ProductSalesOrders,
+  type ProductSalesOrdersParams,
+  type ProductSales,
+  type ProductSalesParams,
+} from './productSales.ts'
 
 /**
  * Every backend endpoint the app calls lives in this one file: the path,
@@ -164,6 +182,18 @@ import {
  * `api`.
  */
 export const ENDPOINTS = {
+  emailTemplates: {
+    /** `GET` every email, grouped into those sent to staff and to admin & HR. */
+    list: '/email-templates',
+    /** `GET` one email; `PATCH` changes only the fields sent. */
+    item: (key: string) => `/email-templates/${encodeURIComponent(key)}`,
+    /** `POST` the unsaved fields; answers the email's `html`. */
+    preview: (key: string) => `/email-templates/${encodeURIComponent(key)}/preview`,
+    /** `POST` sends a test to the signed-in person. */
+    test: (key: string) => `/email-templates/${encodeURIComponent(key)}/test`,
+    /** `POST` puts the original wording back. */
+    reset: (key: string) => `/email-templates/${encodeURIComponent(key)}/reset`,
+  },
   auth: {
     requestOtp: '/auth/otp/request',
     verifyOtp: '/auth/otp/verify',
@@ -528,6 +558,10 @@ export const ENDPOINTS = {
     push: (id: string) => `/products/${encodeURIComponent(id)}/push`,
     /** History of this product's pushes to its store, newest first. */
     sync: (id: string) => `/products/${encodeURIComponent(id)}/sync`,
+    /** `GET` one product's sales: totals, trend, variants and top customers; `id` is its CRM UUID. */
+    sales: (id: string) => `/products/${encodeURIComponent(id)}/sales`,
+    /** `GET` every order with one product, filtered by variant and dates, a page at a time. */
+    salesOrders: (id: string) => `/products/${encodeURIComponent(id)}/sales/orders`,
     /** `GET` everything recorded for one product, newest first: what changed, before / after, who, and where. */
     activity: (id: string) => `/products/${encodeURIComponent(id)}/activity`,
   },
@@ -6114,6 +6148,21 @@ export const api = {
       return productPushListSchema.parse(data)
     },
 
+    /** One product's sales for a period (`GET /products/{id}/sales`). */
+    async sales(id: string, params: ProductSalesParams): Promise<ProductSales> {
+      const data = await apiClient.get(ENDPOINTS.products.sales(id), { params })
+      return productSalesResponseSchema.parse(data).sales
+    },
+
+    /** One page of the orders with a product (`GET /products/{id}/sales/orders`). */
+    async salesOrders(
+      id: string,
+      params: ProductSalesOrdersParams,
+    ): Promise<ProductSalesOrders> {
+      const data = await apiClient.get(ENDPOINTS.products.salesOrders(id), { params })
+      return productSalesOrdersSchema.parse(data)
+    },
+
     /** One page of the product's change history, newest first — filtered and paged by the server. */
     async activity(
       id: string,
@@ -7012,6 +7061,37 @@ export const api = {
       await apiClient.post(ENDPOINTS.auth.logout, undefined, {
         headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined,
       })
+    },
+  },
+  emailTemplates: {
+    async list(): Promise<EmailTemplateList> {
+      return readEmailTemplateList(await apiClient.get(ENDPOINTS.emailTemplates.list))
+    },
+
+    async detail(key: string): Promise<EmailTemplate> {
+      return readEmailTemplate(await apiClient.get(ENDPOINTS.emailTemplates.item(key)))
+    },
+
+    /** Changes only the fields sent. Never retried. */
+    async update(key: string, body: EmailTemplateBody): Promise<{ message: string }> {
+      const path = ENDPOINTS.emailTemplates.item(key)
+      return readEmailWrite(await apiClient.patch<unknown>(path, body))
+    },
+
+    /** The email as it would look with the unsaved fields; nothing is saved or sent. */
+    async preview(key: string, body: EmailTemplateBody): Promise<EmailPreview> {
+      const path = ENDPOINTS.emailTemplates.preview(key)
+      return readEmailPreview(await apiClient.post<unknown>(path, body))
+    },
+
+    async test(key: string): Promise<{ message: string }> {
+      const path = ENDPOINTS.emailTemplates.test(key)
+      return readEmailWrite(await apiClient.post<unknown>(path))
+    },
+
+    async reset(key: string): Promise<{ message: string }> {
+      const path = ENDPOINTS.emailTemplates.reset(key)
+      return readEmailWrite(await apiClient.post<unknown>(path))
     },
   },
 }

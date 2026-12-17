@@ -10,6 +10,7 @@ import {
   InventoryIcon,
   LayersIcon,
   LockIcon,
+  MailIcon,
   OrdersIcon,
   PoundIcon,
   ProductsIcon,
@@ -241,6 +242,14 @@ export const NAV_ENTRIES: NavEntry[] = [
         label: 'Settings',
         adminOnly: true,
         icon: SlidersIcon,
+        fillHeight: true,
+      },
+      {
+        // The wording of the emails the backend sends. Administrators and HR, like Settings.
+        to: '/hrms/email-templates',
+        label: 'Email templates',
+        adminOnly: true,
+        icon: MailIcon,
         fillHeight: true,
       },
     ],
