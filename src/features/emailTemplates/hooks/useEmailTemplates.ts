@@ -29,14 +29,14 @@ export function useEmailTemplate(key: string) {
  * The preview of one email with `body`. A `POST` that saves and sends nothing, so it is a query:
  * the same text is asked for once.
  */
-export function useEmailPreview(key: string, body: EmailTemplateBody) {
+export function useEmailPreview(key: string, body: EmailTemplateBody, keepMs = 0) {
   return useQuery({
     queryKey: ['email-preview', key, body],
     queryFn: () => api.emailTemplates.preview(key, body),
     staleTime: Infinity,
     // The last preview stays on screen while the next one is made.
     placeholderData: keepPreviousData,
-    gcTime: 0,
+    gcTime: keepMs,
     retry: false,
   })
 }

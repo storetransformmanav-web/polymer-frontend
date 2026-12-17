@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createElement, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
@@ -26,6 +27,7 @@ import type { EmailTemplateSummary } from '../../../lib/api/emailTemplates.ts'
 import { MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useEmailTemplates, useEmailWrite } from '../hooks/useEmailTemplates.ts'
 import { editedLabel } from '../utils/draft.ts'
+import { CardPreview } from './CardPreview.tsx'
 import {
   ConfirmEmailDialog,
   ListSwitch,
@@ -120,6 +122,7 @@ function TemplateCard({
           {item.subject}
         </span>
       </p>
+      <CardPreview templateKey={item.key} name={item.name} to={path} />
     </li>
   )
 }
@@ -127,6 +130,7 @@ function TemplateCard({
 export function TemplateList({ visible }: { visible: boolean }) {
   const list = useEmailTemplates()
   const write = useEmailWrite()
+  const client = useQueryClient()
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('all')
   const [asking, setAsking] = useState<EmailTemplateSummary | null>(null)
@@ -174,7 +178,10 @@ export function TemplateList({ visible }: { visible: boolean }) {
       <HeaderRefresh
         visible={visible}
         refreshing={list.isFetching}
-        onRefresh={() => void list.refetch()}
+        onRefresh={() => {
+          void list.refetch()
+          void client.invalidateQueries({ queryKey: ['email-preview'] })
+        }}
       />
       {!ready && <NotReady message={list.data?.message} />}
       {message && <FormMessage tone="success">{message}</FormMessage>}
