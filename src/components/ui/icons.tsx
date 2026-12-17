@@ -1066,3 +1066,14 @@ export function BarChartIcon(props: IconProps) {
     </svg>
   )
 }
+
+/** A spreadsheet file: a filled sheet marked with an X, beside its ruled page. */
+export function ExcelIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M9 3h7.5v14H9M12 7h4.5M12 10h4.5M12 13h4.5" />
+      <rect x="2" y="5" width="10" height="10" rx="1.5" fill="currentColor" />
+      <path d="m5 8 4 4m0-4-4 4" stroke="var(--color-bg)" />
+    </svg>
+  )
+}

@@ -216,6 +216,8 @@ export const ENDPOINTS = {
     attendance: '/hr/attendance',
     /** `GET` the monthly grid: one row per employee, one column per day, with each row's total hours. */
     attendanceMonthly: '/hr/attendance/monthly',
+    /** `GET` the month's grid as a file (`format=xlsx|csv`, the grid's filters, no paging). */
+    attendanceMonthlyExport: '/hr/attendance/monthly/export',
     /** `GET` one employee's day (`employee`, `date`): its `missing_taps`. */
     attendanceDetails: '/hr/attendance/details',
     /** `POST` one tap HR adds (`{ employee, action, punched_at, reason }`). */
@@ -1368,6 +1370,14 @@ export interface MonthlyAttendanceParams {
   /** 1–100 (the API's default is 20). */
   page_size?: number
 }
+
+export type AttendanceExportFormat = 'xlsx' | 'csv'
+
+/** `GET /hr/attendance/monthly/export`: the grid's filters and sorting, without paging. */
+export type MonthlyAttendanceExportParams = Omit<
+  MonthlyAttendanceParams,
+  'page' | 'page_size'
+> & { format: AttendanceExportFormat }
 
 // `GET /hr/settings`: each role's working days and hours, the overtime rules, a year's holidays and
 // the fixed rules. All read only. With `ready: false` the settings are not set up yet, so every
@@ -6144,6 +6154,22 @@ export const api = {
     ): Promise<MonthlyAttendanceResponse> {
       const data = await apiClient.get(ENDPOINTS.hr.attendanceMonthly, { params })
       return monthlyAttendanceResponseSchema.parse(data)
+    },
+
+    /** The month's grid as the server's own file (`format=xlsx` keeps the colours, or `csv`). */
+    async exportMonthlyAttendance(
+      params: MonthlyAttendanceExportParams,
+      signal?: AbortSignal,
+    ): Promise<{ blob: Blob; filename: string }> {
+      const file = await apiClient.getFile(ENDPOINTS.hr.attendanceMonthlyExport, {
+        params,
+        signal,
+        timeout: PRODUCT_EXPORT_TIMEOUT_MS,
+      })
+      if (file.blob.size === 0 || file.blob.type.includes('json')) {
+        throw new ApiError('The server did not send a file. Nothing was downloaded.', {})
+      }
+      return { blob: file.blob, filename: dispositionFilename(file.disposition) }
     },
 
     /** The HRMS settings page (`GET /hr/settings`); `year` picks the holidays. */

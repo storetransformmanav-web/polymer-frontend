@@ -4,17 +4,20 @@ import { useAppSelector } from '../../../app/store/hooks.ts'
 import { DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
+import { InAppBar } from '../../../components/ui/AppBarSlot.tsx'
 import { CalendarIcon, ClockIcon } from '../../../components/ui/icons.tsx'
 import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import type { AttendanceEmployee, MonthRow } from '../../../lib/api/endpoints.ts'
 import { TimeRequestsPage } from '../../timeRequests/index.ts'
+import { AttendanceExport } from '../components/AttendanceExport.tsx'
 import { AttendanceDetailsView } from '../components/AttendanceDetailsView.tsx'
 import { MonthlyGrid } from '../components/MonthlyGrid.tsx'
 import { MonthlyKpis } from '../components/MonthlyKpis.tsx'
 import { MonthlyToolbar } from '../components/MonthlyToolbar.tsx'
 import {
   defaultMonthlyFilters,
+  toMonthlyParams,
   useMonthlyAttendance,
 } from '../hooks/useMonthlyAttendance.ts'
 import { employeeKey, employeeName } from '../utils/employee.ts'
@@ -249,6 +252,11 @@ export function AttendancePage() {
         refreshing={attendance.isFetching}
         onRefresh={attendance.retry}
       />
+      {!activeId && !requestsRoute && (
+        <InAppBar>
+          <AttendanceExport params={toMonthlyParams(filters)} />
+        </InAppBar>
+      )}
 
       {/* The figures belong to the grid: an employee's page has its own. */}
       <div className={activeId || requestsRoute ? 'hidden' : undefined}>

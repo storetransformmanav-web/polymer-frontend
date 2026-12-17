@@ -23,6 +23,8 @@ interface DialogProps {
    * dialog's accessible name.
    */
   banded?: boolean
+  /** With `banded`: a white header with a larger heading, and rounded corners. */
+  plain?: boolean
   /** With `banded`: the heading shown instead of `title` (which stays the accessible name). */
   heading?: ReactNode
   /** With `banded`: the line under the heading (what the question is about). */
@@ -48,6 +50,7 @@ export function Dialog({
   closeButton = false,
   icon,
   banded = false,
+  plain = false,
   heading,
   subtitle,
   footer,
@@ -100,13 +103,17 @@ export function Dialog({
         role={role}
         aria-modal="true"
         aria-label={title}
-        className={`bg-bg border-border relative flex max-h-[90svh] w-full flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-2xl border p-5 text-left whitespace-normal ${extraWide ? 'max-w-2xl' : wide ? 'max-w-xl' : 'max-w-md'} shadow-[0_10px_40px_rgba(0,0,0,0.2)] transition-all duration-200 motion-reduce:transition-none starting:scale-95 starting:opacity-0`}
+        className={`bg-bg border-border relative flex max-h-[90svh] w-full flex-col gap-4 overflow-x-hidden overflow-y-auto ${plain ? 'rounded-[14px]' : 'rounded-2xl'} border p-5 text-left whitespace-normal ${extraWide ? 'max-w-2xl' : wide ? 'max-w-xl' : 'max-w-md'} shadow-[0_10px_40px_rgba(0,0,0,0.2)] transition-all duration-200 motion-reduce:transition-none starting:scale-95 starting:opacity-0`}
       >
         {banded ? (
-          <div className="border-border bg-accent-tint/60 -mx-5 -mt-5 flex items-center gap-3 border-b px-4 py-3">
+          <div
+            className={`border-border flex items-center gap-3 border-b ${plain ? 'gap-4 pb-4' : 'bg-accent-tint/60 -mx-5 -mt-5 px-4 py-3'}`}
+          >
             {icon}
             <div className="min-w-0 flex-1">
-              <h2 className="m-0 text-[0.98rem] leading-tight font-semibold break-words">
+              <h2
+                className={`m-0 leading-tight break-words ${plain ? 'text-[1.25rem] font-bold' : 'text-[0.98rem] font-semibold'}`}
+              >
                 {heading ?? title}
               </h2>
               {subtitle && (
@@ -149,15 +156,17 @@ export function Dialog({
         <div className="text-text-muted flex min-w-0 flex-col gap-3 text-[0.88rem] leading-relaxed">
           {children}
         </div>
-        <div
-          className={
-            banded
-              ? 'border-border -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t px-4 py-3'
-              : 'flex flex-wrap justify-end gap-2 pt-1'
-          }
-        >
-          {footer}
-        </div>
+        {footer !== null && (
+          <div
+            className={
+              banded
+                ? 'border-border -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t px-4 py-3'
+                : 'flex flex-wrap justify-end gap-2 pt-1'
+            }
+          >
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   )
