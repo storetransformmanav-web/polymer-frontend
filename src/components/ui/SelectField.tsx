@@ -43,6 +43,8 @@ export interface SelectFieldProps {
   disabled?: boolean
   /** A smaller control (shorter, smaller text) for a dense grid of filters. */
   compact?: boolean
+  /** A shorter open list (about six options), so a long one fits under a box in a window. */
+  shortList?: boolean
 }
 
 /**
@@ -60,6 +62,7 @@ export function SelectField({
   hideLabel = false,
   disabled = false,
   compact = false,
+  shortList = false,
 }: SelectFieldProps) {
   return (
     <div
@@ -94,7 +97,7 @@ export function SelectField({
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
-          className={`border-border bg-bg focus:border-accent focus:outline-accent-tint w-full min-w-0 cursor-pointer appearance-none truncate rounded-lg border font-medium text-transparent transition-colors outline-none focus:outline-2 disabled:cursor-not-allowed disabled:opacity-60 ${SELECT_THEME} ${
+          className={`border-border bg-bg focus:border-accent focus:outline-accent-tint w-full min-w-0 cursor-pointer appearance-none truncate rounded-lg border font-medium text-transparent transition-colors outline-none focus:outline-2 disabled:cursor-not-allowed disabled:opacity-60 ${SELECT_THEME} ${shortList ? '[&::picker(select)]:max-h-48!' : ''} ${
             compact ? 'h-8 pr-7 pl-2.5 text-[0.76rem]' : 'h-10 pr-9 pl-3 text-[0.85rem]'
           }`}
         >

@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom'
 import { Logo } from '../../components/ui/Logo.tsx'
-import { ChevronsLeftIcon, LogoutIcon } from '../../components/ui/icons.tsx'
+import {
+  ChevronsLeftIcon,
+  LogoutIcon,
+  ShieldCheckIcon,
+} from '../../components/ui/icons.tsx'
 import { useAuth } from '../../hooks/useAuth.ts'
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts'
 import { useSidebarCollapsed } from '../../hooks/useSidebarCollapsed.ts'
@@ -78,27 +82,34 @@ export function Navbar() {
         }`}
       >
         {!collapsed && (
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="bg-accent text-accent-contrast flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="bg-accent text-accent-contrast ring-accent-tint border-bg flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-[0.82rem] font-bold ring-2">
               {initials(currentUser.name)}
             </span>
-            <span className="flex min-w-0 flex-col">
-              <span className="text-text truncate text-sm font-semibold">
+            <span aria-hidden="true" className="bg-border w-px shrink-0 self-stretch" />
+            <span className="flex min-w-0 flex-col items-start gap-0.5">
+              <span className="text-text max-w-full truncate text-sm leading-tight font-bold">
                 {currentUser.name}
               </span>
               <span
-                className="text-text-muted truncate text-[0.72rem]"
+                className="text-text-muted max-w-full truncate text-[0.72rem] leading-tight"
                 title={currentUser.email}
               >
                 {currentUser.email}
               </span>
+              {currentUser.role && (
+                <span className="bg-accent-tint text-accent mt-0.5 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[0.62rem] font-bold tracking-wide uppercase">
+                  <ShieldCheckIcon width={11} height={11} className="shrink-0" />
+                  <span className="truncate">{currentUser.role.replace(/_/g, ' ')}</span>
+                </span>
+              )}
             </span>
           </div>
         )}
         <Link
           to="/login"
           onClick={logout}
-          className="text-text-muted hover:bg-bg hover:text-danger flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
+          className="bg-border/40 text-text-muted hover:text-danger hover:bg-danger-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
           title="Log out"
           aria-label="Log out"
         >

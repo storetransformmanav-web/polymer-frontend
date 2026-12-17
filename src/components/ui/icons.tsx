@@ -1107,3 +1107,23 @@ export function CalendarXIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function UserIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="10" cy="6.5" r="3" />
+      <path d="M4.5 17v-1.5a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4V17" />
+    </svg>
+  )
+}
+
+export function CoinsIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <ellipse cx="12.5" cy="5" rx="4.5" ry="2" />
+      <path d="M17 5v7c0 1.1-2 2-4.5 2M17 8.5c0 1.1-2 2-4.5 2" />
+      <ellipse cx="7.5" cy="10" rx="4.5" ry="2" />
+      <path d="M3 10v5c0 1.1 2 2 4.5 2s4.5-.9 4.5-2v-5M3 12.5c0 1.1 2 2 4.5 2s4.5-.9 4.5-2" />
+    </svg>
+  )
+}

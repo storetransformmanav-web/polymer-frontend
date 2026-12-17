@@ -76,6 +76,7 @@ import {
   type PayslipSaveBody,
   type PayslipYear,
 } from './payslips.ts'
+import { readSalaryRecord, type SalaryRecord } from './salary.ts'
 import {
   readCalculation,
   readOrderReturns,
@@ -314,6 +315,9 @@ export const ENDPOINTS = {
       `/hr/payroll/employees/${encodeURIComponent(ref)}/payslips`,
     /** `PUT` the employee record (salary and pay type are sent from Payroll). */
     employee: (ref: string) => `/hr/employees/${encodeURIComponent(ref)}`,
+    /** `DELETE` a planned salary change, named by the day it starts. */
+    salaryChange: (ref: string, startsOn: string) =>
+      `/hr/employees/${encodeURIComponent(ref)}/salary-changes/${encodeURIComponent(startsOn)}`,
     /** `GET` / `PUT` the payroll settings (the overtime rate). */
     payrollSettings: '/hr/payroll/settings',
     /** `GET` everyone's manual-hours requests (HR) / `POST` a new request. */
@@ -6426,6 +6430,25 @@ export const api = {
     ): Promise<PayslipMessage> {
       const data = await apiClient.put<unknown>(ENDPOINTS.hr.employee(ref), body)
       return payslipMessageSchema.parse(data)
+    },
+
+    /** The salary in effect today, the planned one and the history (`GET /hr/employees/{ref}`). */
+    async salaryRecord(ref: string): Promise<SalaryRecord> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.hr.employee(ref))
+      return readSalaryRecord(data)
+    },
+
+    /** Removes a planned salary change. Never retried. */
+    async deleteSalaryChange(
+      ref: string,
+      startsOn: string,
+    ): Promise<{ message: string }> {
+      const data = await apiClient.delete<{ message?: unknown } | null | ''>(
+        ENDPOINTS.hr.salaryChange(ref, startsOn),
+      )
+      // An empty answer still means it was removed.
+      const message = data ? data.message : ''
+      return { message: typeof message === 'string' ? message : '' }
     },
 
     /** The payroll settings (`GET /hr/payroll/settings`). */

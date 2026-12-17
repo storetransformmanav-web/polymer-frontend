@@ -20,7 +20,9 @@ import {
   UserCogIcon,
   UsersIcon,
   XCircleIcon,
+  XIcon,
   CheckCircleIcon,
+  CheckIcon,
 } from '../../../components/ui/icons.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { useAccess } from '../../../hooks/useAccess.ts'
@@ -35,8 +37,9 @@ import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
 import { SalaryDialog } from '../components/PayslipDialogs.tsx'
 import { PayslipPanel } from '../components/PayslipPanel.tsx'
 import { PayslipYearPanel } from '../components/PayslipYearPanel.tsx'
-import { FormMessage } from '../../../components/ui/FormMessage.tsx'
+import { NextSalary, SalaryHistory } from '../components/SalaryHistory.tsx'
 import { useEmployeePayroll } from '../hooks/useEmployeePayroll.ts'
+import { useSalaryRecord } from '../hooks/usePayroll.ts'
 import { CONFIRMATION_TONE, rowConfirmation } from '../utils/confirmation.ts'
 import {
   stampText,
@@ -131,7 +134,7 @@ export function PayrollEmployeePage({
   const settings = data?.settings
   const currency = settings?.currency || 'GBP'
   const csv = useCsvExport()
-  const [view, setView] = useState<'daily' | 'payslip' | 'year'>('daily')
+  const [view, setView] = useState<'daily' | 'payslip' | 'year' | 'history'>('daily')
   const [notice, setNotice] = useState<string | null>(null)
   const [salaryOpen, setSalaryOpen] = useState(false)
   // `payroll.manage: false` (Finance): the daily details and the download only.
@@ -145,6 +148,8 @@ export function PayrollEmployeePage({
       : ''
   const payslipRef = row?.employee.employee_code || row?.employee.user_id || ''
   const fullName = row?.employee.full_name
+  const salaryRecord = useSalaryRecord(payslipRef, canManage)
+  const salary = salaryRecord.record
 
   useEffect(() => {
     if (fullName) onName(ref, fullName)
@@ -318,7 +323,7 @@ export function PayrollEmployeePage({
 
       <div className="grid gap-4 p-3 sm:p-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
         {/* Left column: employee, schedule, salary */}
-        <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
+        <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto [&>*]:shrink-0">
           <section aria-label="Work schedule" className={`${CARD} gap-2 p-4`}>
             <CardTitle
               icon={CalendarIcon}
@@ -374,13 +379,17 @@ export function PayrollEmployeePage({
               <InfoRow
                 icon={FileTextIcon}
                 label="Salary type"
-                value={<span className="capitalize">{row?.salary_type || dash}</span>}
+                value={
+                  <span className="capitalize">
+                    {salary?.salaryType || row?.salary_type || dash}
+                  </span>
+                }
               />
               <InfoRow
                 icon={PoundIcon}
                 label="Salary"
                 sensitive
-                value={row?.salary_text || dash}
+                value={salary?.salaryText || row?.salary_text || dash}
               />
               <InfoRow
                 icon={ClockIcon}
@@ -410,6 +419,14 @@ export function PayrollEmployeePage({
                 }
               />
             </div>
+            {salary?.next && (
+              <NextSalary
+                change={salary.next}
+                employeeRef={payslipRef}
+                currency={currency}
+                onDone={setNotice}
+              />
+            )}
           </section>
         </div>
 
@@ -430,6 +447,7 @@ export function PayrollEmployeePage({
                     ['daily', 'Daily Details'],
                     ['payslip', 'Payslip'],
                     ['year', 'Year'],
+                    ['history', 'Salary History'],
                   ] as const
                 )
                   .filter(([key]) => canManage || key === 'daily')
@@ -468,13 +486,15 @@ export function PayrollEmployeePage({
                     />
                   </>
                 )}
-                <PayrollPeriodPicker
-                  kind={kind}
-                  label={period?.label ?? ''}
-                  dateFrom={period?.date_from ?? ''}
-                  dateTo={period?.date_to ?? ''}
-                  onApply={goTo}
-                />
+                {view !== 'history' && (
+                  <PayrollPeriodPicker
+                    kind={kind}
+                    label={period?.label ?? ''}
+                    dateFrom={period?.date_from ?? ''}
+                    dateTo={period?.date_to ?? ''}
+                    onApply={goTo}
+                  />
+                )}
               </div>
             </div>
             {row && (
@@ -513,11 +533,39 @@ export function PayrollEmployeePage({
               </div>
             )}
             {notice && (
-              <div className="px-4 pt-3">
-                <FormMessage tone="success">{notice}</FormMessage>
+              <div className="shrink-0 px-4 pt-3">
+                <div
+                  role="status"
+                  className="bg-accent-tint flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-[0.88rem] font-semibold"
+                >
+                  <span className="bg-accent text-accent-contrast inline-flex size-7 shrink-0 items-center justify-center rounded-full">
+                    <CheckIcon width={16} height={16} />
+                  </span>
+                  <span className="min-w-0 flex-1">{notice}</span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss message"
+                    onClick={() => setNotice(null)}
+                    className="text-text-muted hover:text-text shrink-0 cursor-pointer border-none bg-transparent p-1"
+                  >
+                    <XIcon width={16} height={16} />
+                  </button>
+                </div>
               </div>
             )}
-            {view === 'payslip' && row ? (
+            {view === 'history' && canManage && payslipRef ? (
+              <div
+                role="tabpanel"
+                aria-label="Salary history"
+                className="min-h-0 flex-1 overflow-y-auto p-4"
+              >
+                <SalaryHistory
+                  record={salary}
+                  error={salaryRecord.error}
+                  onRetry={salaryRecord.retry}
+                />
+              </div>
+            ) : view === 'payslip' && row ? (
               <PayslipPanel
                 row={row}
                 month={payslipMonth}
@@ -579,13 +627,15 @@ export function PayrollEmployeePage({
         <SalaryDialog
           employeeRef={payslipRef}
           who={row.employee.full_name}
-          currentType={row.salary_type ?? ''}
+          currentType={salary?.salaryType ?? row.salary_type ?? ''}
           currentSalary={
-            row.salary_type === 'hourly'
-              ? row.hourly_rate
-              : row.salary_type === 'monthly' && kind === 'month'
-                ? row.period_salary
-                : null
+            salary && salary.salary !== null
+              ? salary.salary
+              : row.salary_type === 'hourly'
+                ? row.hourly_rate
+                : row.salary_type === 'monthly' && kind === 'month'
+                  ? row.period_salary
+                  : null
           }
           month={payslipMonth}
           onClose={() => setSalaryOpen(false)}

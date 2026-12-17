@@ -50,6 +50,9 @@ export interface PayslipReopenBody {
 export interface EmployeeSalaryBody {
   salary?: number | null
   salary_type?: string
+  /** The 1st of the month the change starts (`YYYY-MM-01`). */
+  salary_from?: string
+  salary_reason?: string
   tax_code?: string | null
   ni_category?: string | null
 }

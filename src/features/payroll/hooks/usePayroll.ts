@@ -261,6 +261,28 @@ export function useSaveEmployeeSalary() {
   )
 }
 
+/** One employee's salary record, for those who manage payroll. */
+export function useSalaryRecord(ref: string, enabled: boolean) {
+  const query = useQuery({
+    queryKey: ['payroll', 'salary', ref],
+    queryFn: () => api.hr.salaryRecord(ref),
+    enabled: enabled && ref !== '',
+    staleTime: 30_000,
+  })
+  return {
+    record: query.data ?? null,
+    error: query.isError && !query.data ? toUserMessage(query.error) : null,
+    retry: () => void query.refetch(),
+  }
+}
+
+/** Removes a planned salary change (`DELETE …/salary-changes/{starts_on}`). */
+export function useDeleteSalaryChange() {
+  return usePayrollWrite((input: { ref: string; startsOn: string }) =>
+    api.hr.deleteSalaryChange(input.ref, input.startsOn),
+  )
+}
+
 /** A confirmation switched on the list: being saved, or accepted by the backend. */
 export interface SentConfirmation {
   status: PayrollConfirmationStatus

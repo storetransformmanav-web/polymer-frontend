@@ -29,6 +29,25 @@ const INPUT =
 const LABEL =
   'text-text-muted mb-1 block text-[0.72rem] font-bold tracking-wide uppercase'
 
+/** A year back to a year ahead of this UK month; the backend says which are too early. */
+function salaryMonths(now = new Date()) {
+  const [year, month] = now
+    .toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
+    .split('-')
+    .map(Number)
+  return Array.from({ length: 25 }, (_, i) => {
+    const date = new Date(Date.UTC(year, month - 1 + i - 12, 1))
+    return {
+      value: date.toISOString().slice(0, 10),
+      label: date.toLocaleDateString('en-GB', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
+    }
+  })
+}
+
 const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 const methodLabel = (method: string) => cap(method.replace(/_/g, ' '))
 
@@ -370,6 +389,19 @@ export function SalaryDialog({
       ? { ni_category: niCategory.trim().toUpperCase() }
       : {}),
   }
+  // A change of pay also says when it starts and, if typed, why.
+  const payChanged =
+    (type !== '' && type !== startType) ||
+    (amount !== null && !amountBad && salary !== startSalary)
+  const [startsOn, setStartsOn] = useState('')
+  const [reason, setReason] = useState('')
+  const [months] = useState(salaryMonths)
+  if (payChanged) {
+    if (type) body.salary_type = type
+    if (startsOn) body.salary_from = startsOn
+    if (reason.trim()) body.salary_reason = reason.trim()
+  }
+  const startsLabel = months.find((month) => month.value === startsOn)?.label
   const changed = Object.keys(body).length > 0
 
   async function confirm() {
@@ -394,7 +426,7 @@ export function SalaryDialog({
       actionDisabled={!changed}
       onAction={() => {
         setShowError(true)
-        if (amountBad) return
+        if (amountBad || (payChanged && !startsOn)) return
         reset()
         setAsking(true)
       }}
@@ -412,6 +444,16 @@ export function SalaryDialog({
           {body.salary !== undefined && (
             <li>
               Salary: <strong>{body.salary}</strong>
+            </li>
+          )}
+          {body.salary_from && (
+            <li>
+              Starts from: <strong>{startsLabel}</strong>
+            </li>
+          )}
+          {body.salary_reason && (
+            <li>
+              Reason: <strong>{body.salary_reason}</strong>
             </li>
           )}
           {body.tax_code && (
@@ -461,6 +503,35 @@ export function SalaryDialog({
               Enter an amount of 0 or more.
             </p>
           )}
+        </div>
+        <div>
+          <SelectField
+            compact
+            shortList
+            id="salary-from"
+            label="Starts from"
+            value={startsOn}
+            options={[{ value: '', label: 'Choose a month' }, ...months]}
+            onChange={setStartsOn}
+          />
+          {showError && payChanged && !startsOn && (
+            <p className="text-danger m-0 mt-1 text-[0.75rem]">
+              Choose the month it starts.
+            </p>
+          )}
+        </div>
+        <div>
+          <label className={LABEL} htmlFor="salary-reason">
+            Reason
+          </label>
+          <input
+            id="salary-reason"
+            maxLength={300}
+            value={reason}
+            placeholder="For example: Yearly raise"
+            onChange={(event) => setReason(event.target.value)}
+            className={INPUT}
+          />
         </div>
         <div>
           <label className={LABEL} htmlFor="salary-tax">
