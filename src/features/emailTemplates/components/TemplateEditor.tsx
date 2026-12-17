@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Letter } from 'react-letter'
 import { useNavigate } from 'react-router-dom'
 import {
   DetailsHeader,
@@ -35,6 +34,7 @@ import {
   type Draft,
   type DraftField,
 } from '../utils/draft.ts'
+import { EmailFrame } from './EmailFrame.tsx'
 import {
   ConfirmEmailDialog,
   EmailSwitch,
@@ -91,8 +91,6 @@ export function TemplateEditor({
     </div>
   )
 }
-
-const IMAGE_SCHEMAS = ['http', 'https', 'mailto', 'data']
 
 /** How long the typing must pause before the preview is made again. */
 const PREVIEW_DELAY_MS = 600
@@ -389,23 +387,11 @@ function Editor({
                     onRetry={() => void preview.refetch()}
                   />
                 ) : (
-                  // Cleaned by the library, then drawn in an iframe with no scripts or forms.
-                  <div
-                    aria-busy={preview.isFetching}
-                    className={`h-[28rem] w-full lg:@[60rem]:h-auto [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border [&_iframe]:bg-white [&>div]:h-full ${
-                      phone
-                        ? '[&_iframe]:border-border-strong max-w-[22rem] [&_iframe]:rounded-2xl [&_iframe]:border-[6px]'
-                        : '[&_iframe]:border-border'
-                    } ${preview.isFetching ? 'opacity-60' : ''}`}
-                  >
-                    <Letter
-                      useIframe
-                      html={preview.data?.html ?? ''}
-                      iframeTitle="Email preview"
-                      // A logo built into the email (`data:`) would otherwise be stripped.
-                      allowedSchemas={IMAGE_SCHEMAS}
-                    />
-                  </div>
+                  <EmailFrame
+                    html={preview.data?.html ?? ''}
+                    phone={phone}
+                    busy={preview.isFetching}
+                  />
                 )}
               </div>
             </section>
