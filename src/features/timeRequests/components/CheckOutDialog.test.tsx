@@ -23,6 +23,29 @@ async function pick(
   await user.selectOptions(screen.getByLabelText(`${label} AM or PM`), period)
 }
 
+function adminStore() {
+  const store = createAppStore()
+  store.dispatch(
+    googleSignIn.fulfilled(
+      {
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        user: {
+          id: 'me',
+          email: 'admin@example.com',
+          full_name: 'A',
+          phone: null,
+          role: 'admin',
+          is_active: true,
+          last_login_at: null,
+        },
+      },
+      'request-id',
+      { credential: 'credential', nonce: 'test-nonce-0123456789' },
+    ),
+  )
+  return store
+}
+
 describe('CheckOutDialog', () => {
   it('sends an employee’s own request without `employee`', async () => {
     const user = userEvent.setup()
@@ -101,6 +124,7 @@ describe('CheckOutDialog', () => {
       .mockResolvedValue({ request: null, message: 'Sent.' })
     renderWithProviders(
       <CheckOutDialog day={DAY} ownRef="PBP-1003" onClose={vi.fn()} onDone={vi.fn()} />,
+      { store: adminStore() },
     )
 
     expect(taps).toHaveBeenCalledWith('PBP-1003', '2026-12-03')
@@ -128,25 +152,7 @@ describe('CheckOutDialog', () => {
       message: 'Approved.',
     })
     const done = vi.fn()
-    const store = createAppStore()
-    store.dispatch(
-      googleSignIn.fulfilled(
-        {
-          expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-          user: {
-            id: 'me',
-            email: 'admin@example.com',
-            full_name: 'A',
-            phone: null,
-            role: 'admin',
-            is_active: true,
-            last_login_at: null,
-          },
-        },
-        'request-id',
-        { credential: 'credential', nonce: 'test-nonce-0123456789' },
-      ),
-    )
+    const store = adminStore()
     renderWithProviders(<CheckOutDialog day={DAY} onClose={vi.fn()} onDone={done} />, {
       store,
     })

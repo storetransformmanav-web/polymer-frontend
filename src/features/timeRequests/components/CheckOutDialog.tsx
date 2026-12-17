@@ -36,6 +36,10 @@ interface CheckOutDialogProps {
 /** "17:05" or "2026-12-08T17:05:00" → "17:05". */
 const clock = (value: string) => /(\d{2}:\d{2})/.exec(value)?.[1] ?? ''
 
+/** "2026-12-31" → "2027-01-01". */
+const nextDate = (date: string) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+
 /**
  * **Add Check Out**: the day's `missing_taps` are read as the window opens. With only the check out
  * missing it asks for that time and a reason, sent as `POST /hr/attendance/requests` (with
@@ -53,13 +57,13 @@ export function CheckOutDialog({
   const [end, setEnd] = useState('')
   const [reason, setReason] = useState('')
   const [breakAdded, setBreakAdded] = useState(false)
-  const ref = employee?.ref ?? ownRef ?? ''
-  const taps = useMissingTaps(ref, day.workDate)
   const request = useCreateTimeRequest()
   const isAdmin = useIsAdmin()
   const punch = useAddPunch()
   const isAdminOrHr = useIsAdminOrHr()
   const canAddTaps = !!employee || isAdminOrHr
+  const ref = employee?.ref ?? (canAddTaps ? (ownRef ?? '') : '')
+  const taps = useMissingTaps(ref, day.workDate)
   // An answer that lists nothing says nothing: the day's own row then shows an open break.
   const breakMissing =
     taps.missing !== null &&
@@ -75,6 +79,13 @@ export function CheckOutDialog({
   const breakStart = clock(day.openBreak)
   const checkIn = clock(day.checkIn)
 
+  // A time before the shift's start can only be after midnight, which only a punch can carry.
+  const beforeStart =
+    !!end &&
+    ((!!checkIn && end <= checkIn) || (viaPunches && !!breakEnd && end < breakEnd))
+  const [afterMidnight, setAfterMidnight] = useState(false)
+  const nextDay = viaPunches && beforeStart && afterMidnight
+
   const problem =
     needsBreak && !breakEnd
       ? 'Enter the break end time.'
@@ -82,10 +93,10 @@ export function CheckOutDialog({
         ? `The break end must be after ${timeText(breakStart)}.`
         : !end
           ? 'Enter the check out time.'
-          : checkIn && end <= checkIn
+          : !nextDay && checkIn && end <= checkIn
             ? `Check out must be after check in (${timeText(checkIn)}).`
-            : needsBreak && end <= breakEnd
-              ? 'Check out must be after the break end.'
+            : !nextDay && beforeStart
+              ? 'Check out can’t be before the break end.'
               : !reason.trim()
                 ? 'Enter a reason.'
                 : ''
@@ -97,7 +108,7 @@ export function CheckOutDialog({
     const why = reason.trim()
     try {
       if (viaPunches) {
-        const at = (time: string) => `${day.workDate}T${time}:00`
+        const at = (time: string, date = day.workDate) => `${date}T${time}:00`
         if (needsBreak) {
           await punch.send({
             employee: ref,
@@ -110,7 +121,7 @@ export function CheckOutDialog({
         const answer = await punch.send({
           employee: ref,
           action: 'check_out',
-          punched_at: at(end),
+          punched_at: at(end, nextDay ? nextDate(day.workDate) : day.workDate),
           reason: why,
         })
         onDone(answer.message, end, true)
@@ -212,6 +223,18 @@ export function CheckOutDialog({
           disabled={sending}
           onChange={setEnd}
         />
+        {viaPunches && beforeStart && (
+          <label className="text-text flex cursor-pointer items-center gap-2 text-[0.82rem]">
+            <input
+              type="checkbox"
+              checked={afterMidnight}
+              disabled={sending}
+              onChange={(event) => setAfterMidnight(event.target.checked)}
+              className="accent-accent h-4 w-4"
+            />
+            Check out was after midnight, on {dayText(nextDate(day.workDate))}
+          </label>
+        )}
         <label className={LABEL}>
           Reason
           <textarea
