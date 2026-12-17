@@ -4,7 +4,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useAppSelector } from '../../../app/store/hooks.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import type {
@@ -21,6 +22,7 @@ import type {
   PayrollSettingsBody,
   PayrollSort,
 } from '../../../lib/api/payroll.ts'
+import { readSavedFilters, saveFilters } from '../utils/savedFilters.ts'
 
 export interface PayrollFilters {
   period: PayrollPeriodKind
@@ -118,7 +120,11 @@ export function viewOnlyFilters(
  * one loads; a refusal (403) is shown as the backend's own message.
  */
 export function usePayroll(viewOnly = false) {
-  const [chosen, setFilters] = useState(DEFAULT_PAYROLL_FILTERS)
+  const user = useAppSelector((state) => String(state.auth.session?.user.id ?? ''))
+  const [chosen, setFilters] = useState(
+    () => readSavedFilters(user) ?? DEFAULT_PAYROLL_FILTERS,
+  )
+  useEffect(() => saveFilters(user, chosen), [user, chosen])
   const filters = viewOnly ? viewOnlyFilters(chosen) : chosen
   const params = toPayrollParams(filters)
 

@@ -115,7 +115,8 @@ function Editor({
 
   const draft: Draft = { ...savedDraft(template), ...edits }
   const changed = changedFields(template, draft)
-  const current = toBody(template, draft)
+  // The wording only: the preview refuses the addresses (422), even where they can be chosen.
+  const current = toBody(template, draft, ['subject', 'title', 'text', 'note'])
   // Live: the preview is asked for again once the typing pauses.
   const typed = JSON.stringify(current)
   const [sent, setSent] = useState<EmailTemplateBody>(current)
