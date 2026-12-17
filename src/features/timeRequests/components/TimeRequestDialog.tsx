@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useIsAdmin } from '../../../hooks/useAccess.ts'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { ClockIcon, SpinnerIcon } from '../../../components/ui/icons.tsx'
+import { CheckCircleIcon, ClockIcon, SpinnerIcon } from '../../../components/ui/icons.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 
 import type { AttendanceRequestBody } from '../../../lib/api/attendanceRequests.ts'
@@ -12,11 +12,12 @@ import {
   useStaffOptions,
 } from '../hooks/useTimeRequests.ts'
 import { todayText } from '../utils/format.ts'
+import { TimeField } from './TimeField.tsx'
 
 const FIELD =
   'border-border bg-surface text-text focus:border-accent h-10 w-full rounded-lg border px-3 text-[0.85rem] font-normal outline-none disabled:opacity-60'
 const REASON_MAX = 500
-const LABEL = 'flex flex-col gap-1 text-[0.8rem] font-semibold'
+const LABEL = 'flex flex-col gap-1 text-[0.85rem] font-semibold'
 
 interface TimeRequestDialogProps {
   /** The day to start on (a row's date); today when not given. */
@@ -90,8 +91,8 @@ export function TimeRequestDialog({
       banded
       closeButton
       icon={
-        <span className="bg-accent-tint text-accent inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
-          <ClockIcon width={18} height={18} />
+        <span className="bg-accent-tint text-accent inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg">
+          <ClockIcon width={22} height={22} />
         </span>
       }
       subtitle={
@@ -130,6 +131,14 @@ export function TimeRequestDialog({
           void submit()
         }}
       >
+        {(forSomeone || isAdmin) && (
+          <p className="bg-accent-tint text-text m-0 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[0.85rem]">
+            <CheckCircleIcon width={18} height={18} className="text-accent shrink-0" />
+            {forSomeone
+              ? 'Hours entered for someone else are approved at once.'
+              : 'Your own request is approved at once.'}
+          </p>
+        )}
         {employee?.mode === 'pick' && (
           <SelectField
             id="time-request-employee"
@@ -168,35 +177,25 @@ export function TimeRequestDialog({
           />
         </label>
 
-        <div className="grid grid-cols-2 gap-3">
-          <label className={LABEL}>
-            <span className="text-text">Start</span>
-            <input
-              type="time"
-              required
-              value={start}
-              disabled={isSending}
-              onChange={(event) => {
-                reset()
-                setStart(event.target.value)
-              }}
-              className={FIELD}
-            />
-          </label>
-          <label className={LABEL}>
-            <span className="text-text">End</span>
-            <input
-              type="time"
-              required
-              value={end}
-              disabled={isSending}
-              onChange={(event) => {
-                reset()
-                setEnd(event.target.value)
-              }}
-              className={FIELD}
-            />
-          </label>
+        <div className="flex flex-col gap-3">
+          <TimeField
+            label="Start"
+            value={start}
+            disabled={isSending}
+            onChange={(value) => {
+              reset()
+              setStart(value)
+            }}
+          />
+          <TimeField
+            label="End"
+            value={end}
+            disabled={isSending}
+            onChange={(value) => {
+              reset()
+              setEnd(value)
+            }}
+          />
         </div>
 
         {body && (
@@ -233,13 +232,6 @@ export function TimeRequestDialog({
           />
         </label>
 
-        {(forSomeone || isAdmin) && (
-          <p className="text-text-muted m-0 text-[0.78rem]">
-            {forSomeone
-              ? 'Hours entered for someone else are approved at once.'
-              : 'Your own request is approved at once.'}
-          </p>
-        )}
         {error && <FormMessage tone="error">{error}</FormMessage>}
       </form>
     </Dialog>

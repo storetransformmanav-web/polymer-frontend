@@ -6121,7 +6121,10 @@ export const api = {
         string,
         unknown
       >
-      const list = top.missing_taps ?? day.missing_taps
+      const first = Array.isArray(top.items)
+        ? (top.items[0] as Record<string, unknown> | undefined)
+        : undefined
+      const list = top.missing_taps ?? day.missing_taps ?? first?.missing_taps
       return Array.isArray(list) ? list.filter((tap) => typeof tap === 'string') : []
     },
 

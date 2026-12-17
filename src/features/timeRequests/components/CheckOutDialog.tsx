@@ -1,17 +1,16 @@
 import { useState } from 'react'
-import { useIsAdmin } from '../../../hooks/useAccess.ts'
+import { useIsAdmin, useIsAdminOrHr } from '../../../hooks/useAccess.ts'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { ClockIcon, SpinnerIcon } from '../../../components/ui/icons.tsx'
+import { CheckCircleIcon, ClockIcon, SpinnerIcon } from '../../../components/ui/icons.tsx'
 import {
   useAddPunch,
   useCreateTimeRequest,
   useMissingTaps,
 } from '../hooks/useTimeRequests.ts'
 import { dayText, timeText } from '../utils/format.ts'
+import { TimeField } from './TimeField.tsx'
 
-const FIELD =
-  'border-border bg-surface text-text focus:border-accent h-10 w-full rounded-lg border px-3 text-[0.85rem] font-normal outline-none disabled:opacity-60'
 const LABEL = 'text-text flex flex-col gap-1 text-[0.8rem] font-semibold'
 const REASON_MAX = 500
 
@@ -27,6 +26,8 @@ interface CheckOutDialogProps {
   day: CheckOutDay
   /** HR or an administrator on someone else's day: the person's code. Left out for your own. */
   employee?: { ref: string; name: string }
+  /** Your own code, so what your day is missing can be checked too. */
+  ownRef?: string
   onClose: () => void
   /** `endTime` is what was asked for; `approved` when it already counts. */
   onDone: (message: string, endTime: string, approved: boolean) => void
@@ -36,26 +37,41 @@ interface CheckOutDialogProps {
 const clock = (value: string) => /(\d{2}:\d{2})/.exec(value)?.[1] ?? ''
 
 /**
- * **Add Check Out**: the end time and a reason, sent as `POST /hr/attendance/requests` (with
- * `employee` only for someone else). HR on someone else's day whose `missing_taps` has `break_out`
- * adds the Break Out and then the Check Out with `POST /hr/attendance/punches`. Nothing is retried.
+ * **Add Check Out**: the day's `missing_taps` are read as the window opens. With only the check out
+ * missing it asks for that time and a reason, sent as `POST /hr/attendance/requests` (with
+ * `employee` only for someone else). With `break_out` missing too, HR and administrators also give
+ * the break end, and both are added with `POST /hr/attendance/punches`. Nothing is retried.
  */
-export function CheckOutDialog({ day, employee, onClose, onDone }: CheckOutDialogProps) {
+export function CheckOutDialog({
+  day,
+  employee,
+  ownRef,
+  onClose,
+  onDone,
+}: CheckOutDialogProps) {
   const [breakEnd, setBreakEnd] = useState('')
   const [end, setEnd] = useState('')
   const [reason, setReason] = useState('')
   const [breakAdded, setBreakAdded] = useState(false)
-  const taps = useMissingTaps(employee?.ref ?? '', day.workDate)
+  const ref = employee?.ref ?? ownRef ?? ''
+  const taps = useMissingTaps(ref, day.workDate)
   const request = useCreateTimeRequest()
   const isAdmin = useIsAdmin()
   const punch = useAddPunch()
+  const isAdminOrHr = useIsAdminOrHr()
+  const canAddTaps = !!employee || isAdminOrHr
+  // An answer that lists nothing says nothing: the day's own row then shows an open break.
+  const breakMissing =
+    taps.missing !== null &&
+    (taps.missing.includes('break_out') || (taps.missing.length === 0 && !!day.openBreak))
 
   // Only HR adds taps; "added" keeps the break from being sent twice after a failed check out.
-  const needsBreak =
-    !!employee && !breakAdded && (taps.missing?.includes('break_out') ?? false)
+  const needsBreak = canAddTaps && !breakAdded && breakMissing
   const viaPunches = needsBreak || breakAdded
   const sending = request.isSending || punch.isSending
-  const waiting = !!employee && !breakAdded && taps.missing === null
+  // Your own check out can still be asked for when the day can't be read.
+  const waiting =
+    !!ref && !breakAdded && taps.missing === null && (!!employee || !taps.error)
   const breakStart = clock(day.openBreak)
   const checkIn = clock(day.checkIn)
 
@@ -80,11 +96,11 @@ export function CheckOutDialog({ day, employee, onClose, onDone }: CheckOutDialo
     if (problem || waiting || sending) return
     const why = reason.trim()
     try {
-      if (viaPunches && employee) {
+      if (viaPunches) {
         const at = (time: string) => `${day.workDate}T${time}:00`
         if (needsBreak) {
           await punch.send({
-            employee: employee.ref,
+            employee: ref,
             action: 'break_out',
             punched_at: at(breakEnd),
             reason: why,
@@ -92,7 +108,7 @@ export function CheckOutDialog({ day, employee, onClose, onDone }: CheckOutDialo
           setBreakAdded(true)
         }
         const answer = await punch.send({
-          employee: employee.ref,
+          employee: ref,
           action: 'check_out',
           punched_at: at(end),
           reason: why,
@@ -119,7 +135,7 @@ export function CheckOutDialog({ day, employee, onClose, onDone }: CheckOutDialo
       ? 'The break end was added. Send the check out.'
       : employee
         ? 'Hours HR adds for someone else are approved at once.'
-        : day.openBreak
+        : breakMissing || day.openBreak
           ? 'The break end is also missing. Only HR can add it, so mention the time in the reason.'
           : isAdmin
             ? 'Your own request is approved at once.'
@@ -133,14 +149,14 @@ export function CheckOutDialog({ day, employee, onClose, onDone }: CheckOutDialo
       banded
       closeButton
       icon={
-        <span className="bg-accent-tint text-accent inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
-          <ClockIcon width={18} height={18} />
+        <span className="bg-accent-tint text-accent inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg">
+          <ClockIcon width={22} height={22} />
         </span>
       }
       subtitle={[
         employee?.name,
         dayText(day.workDate),
-        checkIn && `checked in ${timeText(checkIn)}`,
+        checkIn && `Checked in at ${timeText(checkIn)}`,
       ]
         .filter(Boolean)
         .join(' · ')}
@@ -178,29 +194,24 @@ export function CheckOutDialog({ day, employee, onClose, onDone }: CheckOutDialo
           void submit()
         }}
       >
-        <p className="text-text m-0 text-[0.82rem]">{note}</p>
+        <p className="bg-accent-tint text-text m-0 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[0.85rem]">
+          <CheckCircleIcon width={18} height={18} className="text-accent shrink-0" />
+          {note}
+        </p>
         {needsBreak && (
-          <label className={LABEL}>
-            Break end time
-            <input
-              type="time"
-              value={breakEnd}
-              disabled={sending}
-              onChange={(event) => setBreakEnd(event.target.value)}
-              className={FIELD}
-            />
-          </label>
-        )}
-        <label className={LABEL}>
-          Check out time
-          <input
-            type="time"
-            value={end}
+          <TimeField
+            label="Break end time"
+            value={breakEnd}
             disabled={sending}
-            onChange={(event) => setEnd(event.target.value)}
-            className={FIELD}
+            onChange={setBreakEnd}
           />
-        </label>
+        )}
+        <TimeField
+          label="Check out time"
+          value={end}
+          disabled={sending}
+          onChange={setEnd}
+        />
         <label className={LABEL}>
           Reason
           <textarea
@@ -214,7 +225,7 @@ export function CheckOutDialog({ day, employee, onClose, onDone }: CheckOutDialo
           />
         </label>
         {tried && problem && <FormMessage tone="error">{problem}</FormMessage>}
-        {taps.error && <FormMessage tone="error">{taps.error}</FormMessage>}
+        {employee && taps.error && <FormMessage tone="error">{taps.error}</FormMessage>}
         {error && <FormMessage tone="error">{error}</FormMessage>}
       </form>
     </Dialog>

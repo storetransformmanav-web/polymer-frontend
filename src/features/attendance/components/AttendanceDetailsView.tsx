@@ -220,6 +220,7 @@ export function AttendanceDetailsView({
                     <AddCheckOutButton
                       day={checkOutDay(item)}
                       employee={requestFor && { ref: forRef, name }}
+                      ownRef={requestFor ? undefined : forRef}
                       onDone={(message, endTime, approved) => {
                         setSent(message || (approved ? 'Saved.' : 'Request sent.'))
                         if (!approved)
