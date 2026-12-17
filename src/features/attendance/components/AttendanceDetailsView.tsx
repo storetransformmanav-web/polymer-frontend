@@ -9,6 +9,7 @@ import {
   HeaderChip,
   HeaderTile,
 } from '../../../components/ui/DetailsHeader.tsx'
+import { InAppBar } from '../../../components/ui/AppBarSlot.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import {
   CalendarIcon,
@@ -24,7 +25,8 @@ import {
   RequestHoursButton,
   todayText,
 } from '../../timeRequests/index.ts'
-import { useEmployeeAttendance } from '../hooks/useAttendance.ts'
+import { toAttendanceParams, useEmployeeAttendance } from '../hooks/useAttendance.ts'
+import { EmployeeAttendanceExport } from './AttendanceExport.tsx'
 import { useAttendanceColumns } from '../hooks/useAttendanceColumns.ts'
 import { ATTENDANCE_COLUMNS } from '../utils/columns.ts'
 import { employeeName } from '../utils/employee.ts'
@@ -57,6 +59,8 @@ interface AttendanceDetailsViewProps {
   onBack?: () => void
   /** Puts the page's Refresh button in the top bar — for when this view is the whole page. */
   refreshInBar?: boolean
+  /** False while the view is mounted but hidden, so its Export leaves the top bar. */
+  exportInBar?: boolean
   /** Extra buttons in the date row, before the Columns menu (the page's Manual requests button). */
   extraActions?: ReactNode
 }
@@ -71,6 +75,7 @@ export function AttendanceDetailsView({
   preview,
   onBack,
   refreshInBar = false,
+  exportInBar = true,
   extraActions,
 }: AttendanceDetailsViewProps) {
   const attendance = useEmployeeAttendance(employeeId, month)
@@ -99,6 +104,11 @@ export function AttendanceDetailsView({
     <div className="flex flex-col gap-4 lg:min-h-full">
       {refreshInBar && (
         <HeaderRefresh refreshing={attendance.isFetching} onRefresh={attendance.retry} />
+      )}
+      {exportInBar && employeeId && !attendance.rangeProblem && (
+        <InAppBar>
+          <EmployeeAttendanceExport params={toAttendanceParams(employeeId, filters)} />
+        </InAppBar>
       )}
       {sent && <FormMessage tone="success">{sent}</FormMessage>}
       {/* Someone's own page (no list to go back to) has no name header: the page is theirs. */}

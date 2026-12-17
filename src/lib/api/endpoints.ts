@@ -218,6 +218,8 @@ export const ENDPOINTS = {
     attendanceMonthly: '/hr/attendance/monthly',
     /** `GET` the month's grid as a file (`format=xlsx|csv`, the grid's filters, no paging). */
     attendanceMonthlyExport: '/hr/attendance/monthly/export',
+    /** `GET` one employee's days as a file (`employee`, `date_from`, `date_to`, `status`, `format`). */
+    attendanceExport: '/hr/attendance/export',
     /** `GET` one employee's day (`employee`, `date`): its `missing_taps`. */
     attendanceDetails: '/hr/attendance/details',
     /** `POST` one tap HR adds (`{ employee, action, punched_at, reason }`). */
@@ -1372,6 +1374,11 @@ export interface MonthlyAttendanceParams {
 }
 
 export type AttendanceExportFormat = 'xlsx' | 'csv'
+
+/** `GET /hr/attendance/export`: the employee page's dates and status, without paging. */
+export type AttendanceExportParams = Omit<AttendanceListParams, 'page' | 'page_size'> & {
+  format: AttendanceExportFormat
+}
 
 /** `GET /hr/attendance/monthly/export`: the grid's filters and sorting, without paging. */
 export type MonthlyAttendanceExportParams = Omit<
@@ -6162,6 +6169,22 @@ export const api = {
       signal?: AbortSignal,
     ): Promise<{ blob: Blob; filename: string }> {
       const file = await apiClient.getFile(ENDPOINTS.hr.attendanceMonthlyExport, {
+        params,
+        signal,
+        timeout: PRODUCT_EXPORT_TIMEOUT_MS,
+      })
+      if (file.blob.size === 0 || file.blob.type.includes('json')) {
+        throw new ApiError('The server did not send a file. Nothing was downloaded.', {})
+      }
+      return { blob: file.blob, filename: dispositionFilename(file.disposition) }
+    },
+
+    /** One employee's days as the server's own file, for the dates and status on screen. */
+    async exportAttendance(
+      params: AttendanceExportParams,
+      signal?: AbortSignal,
+    ): Promise<{ blob: Blob; filename: string }> {
+      const file = await apiClient.getFile(ENDPOINTS.hr.attendanceExport, {
         params,
         signal,
         timeout: PRODUCT_EXPORT_TIMEOUT_MS,

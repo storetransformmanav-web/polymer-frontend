@@ -206,6 +206,7 @@ export function AttendancePage() {
             month={defaultMonthlyFilters().month}
             preview={null}
             refreshInBar={!requestsRoute}
+            exportInBar={!requestsRoute}
             extraActions={requestsButton}
           />
         </div>
@@ -238,6 +239,7 @@ export function AttendancePage() {
             month={filters.month}
             preview={own}
             refreshInBar={!requestsRoute}
+            exportInBar={!requestsRoute}
             extraActions={requestsButton}
           />
         </div>

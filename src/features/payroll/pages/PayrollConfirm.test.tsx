@@ -108,7 +108,7 @@ describe('confirming pay', () => {
     open(signedIn('hr', HR))
 
     await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, confirm' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(confirm).toHaveBeenCalledWith({
@@ -272,7 +272,7 @@ describe('confirming pay', () => {
     expect(
       screen.queryByRole('tablist', { name: 'Payroll views' }),
     ).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Yes, confirm' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Export selected (1)' }))
     expect(download).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Yes, download' }))

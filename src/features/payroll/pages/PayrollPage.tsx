@@ -407,7 +407,7 @@ export function PayrollPage() {
                     className={`${SMALL_BUTTON} bg-accent text-accent-contrast border-transparent`}
                   >
                     <CheckCircleIcon width={16} height={16} />
-                    Confirm
+                    Yes, confirm
                   </button>
                   {payslipMonth && (
                     <button
