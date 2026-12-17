@@ -43,9 +43,8 @@ describe('salary history', () => {
     renderWithProviders(
       <NextSalary change={record.next!} employeeRef="E1" currency="GBP" onDone={done} />,
     )
-    expect(
-      screen.getByText('Next: £5,300.00 a month from 1 Jan 2027'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('£5,300.00 a month')).toBeInTheDocument()
+    expect(screen.getByText('From 1 Jan 2027')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     expect(remove).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Yes, delete' }))

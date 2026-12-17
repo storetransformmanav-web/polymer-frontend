@@ -7,8 +7,10 @@ import {
   CheckCircleIcon,
   ClockIcon,
   CoinsIcon,
+  TrashIcon,
   UserIcon,
 } from '../../../components/ui/icons.tsx'
+import { ROW_ACTION_DANGER, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
 import type { SalaryChange, SalaryRecord } from '../../../lib/api/salary.ts'
 import { formatCurrency } from '../../../lib/format.ts'
 import { useDeleteSalaryChange } from '../hooks/usePayroll.ts'
@@ -68,22 +70,32 @@ export function NextSalary({
   }
 
   return (
-    <div className="bg-accent-tint/60 flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-[0.8rem]">
-      <p className="m-0 min-w-0">
-        Next: <Sensitive label="next salary">{pay}</Sensitive>
-        {from && ` from ${from}`}
-      </p>
+    <div className="border-border mt-1 flex items-center gap-3 rounded-[12px] border p-3">
+      <span className="bg-warning-bg text-warning inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+        <CalendarIcon width={18} height={18} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="text-text-muted text-[0.7rem] font-bold tracking-wide uppercase">
+          Next salary
+        </span>
+        <span className="text-[0.88rem] font-bold">
+          <Sensitive label="next salary">{pay}</Sensitive>
+        </span>
+        {from && <span className="text-text-muted text-[0.76rem]">From {from}</span>}
+      </div>
       {change.starts_on && (
         <button
           type="button"
           aria-haspopup="dialog"
+          aria-label="Delete"
+          title="Delete the planned salary"
           onClick={() => {
             reset()
             setAsking(true)
           }}
-          className="text-danger shrink-0 cursor-pointer border-none bg-transparent p-1 text-[0.78rem] font-bold"
+          className={`${ROW_ACTION_DANGER} text-danger shrink-0`}
         >
-          Delete
+          <TrashIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
         </button>
       )}
       {asking && (
