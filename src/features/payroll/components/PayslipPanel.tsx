@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
-import { CheckCircleIcon, DownloadIcon, EyeIcon } from '../../../components/ui/icons.tsx'
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  DownloadIcon,
+  EyeIcon,
+} from '../../../components/ui/icons.tsx'
 import { downloadBlob } from '../../../lib/download.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
@@ -26,6 +31,35 @@ const BUTTON =
   'border-border bg-bg text-text hover:border-accent inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 const SOLID =
   'bg-accent text-accent-contrast hover:bg-accent-hover inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border-none px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
+
+/**
+ * The backend's notes on the payslip (what is missing, what to check), two to a row from `md`;
+ * an odd last one takes the whole row.
+ */
+function PayslipNotes({ notes }: { notes: string[] }) {
+  const shown = [...new Set(notes.filter(Boolean))]
+  if (shown.length === 0) return null
+  return (
+    <ul
+      aria-label="Notes on this payslip"
+      className="m-0 grid list-none gap-2 p-0 md:grid-cols-2"
+    >
+      {shown.map((note) => (
+        <li
+          key={note}
+          className="border-border bg-surface text-text-muted flex items-start gap-2 rounded-lg border px-3 py-2 text-[0.82rem] leading-snug md:last:odd:col-span-2"
+        >
+          <AlertTriangleIcon
+            width={15}
+            height={15}
+            className="text-warning mt-px shrink-0"
+          />
+          <span>{note}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 /**
  * One employee's payslip for one month: the payments and deductions, the net pay and who paid
@@ -196,12 +230,7 @@ export function PayslipPanel({
       </div>
 
       {fileError && <FormMessage tone="error">{fileError}</FormMessage>}
-      {payslip.problem && <FormMessage tone="info">{payslip.problem}</FormMessage>}
-      {payslip.warnings.map((warning) => (
-        <FormMessage key={warning} tone="info">
-          {warning}
-        </FormMessage>
-      ))}
+      <PayslipNotes notes={[payslip.problem, ...payslip.warnings]} />
       {!paid && canPdf && (
         <p className="text-text-muted m-0 text-[0.76rem]">
           This month is not paid yet, so the PDF is a draft.

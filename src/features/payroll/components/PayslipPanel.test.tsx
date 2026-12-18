@@ -202,6 +202,29 @@ describe('the payslip reads top to bottom', () => {
     expect(employer).toHaveTextContent('Employer NI £377.52')
   })
 
+  it('lists the backend’s notes together, two to a row, each once', async () => {
+    open({
+      stage: 'ready',
+      status: 'pending',
+      problem: 'Missing in the payroll settings: office PAYE reference.',
+      warnings: [
+        'Missing in the payroll settings: office PAYE reference.',
+        '£142.86 is taken off for absent or unpaid days. Please check the attendance.',
+      ],
+      pay: READY_PAY,
+    })
+    const notes = await screen.findByRole('list', { name: 'Notes on this payslip' })
+    expect(notes).toHaveClass('md:grid-cols-2')
+    expect(
+      within(notes)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Missing in the payroll settings: office PAYE reference.',
+      '£142.86 is taken off for absent or unpaid days. Please check the attendance.',
+    ])
+  })
+
   it('says in words what the year-to-date totals cover', async () => {
     open({ stage: 'ready', status: 'pending', pay: READY_PAY })
     const year = await screen.findByRole('region', { name: 'Year to date' })
