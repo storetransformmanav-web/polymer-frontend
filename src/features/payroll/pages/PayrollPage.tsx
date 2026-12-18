@@ -7,6 +7,7 @@ import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
+  ChevronRightIcon,
   FileTextIcon,
   ClockIcon,
   PoundIcon,
@@ -38,6 +39,7 @@ import {
 } from '../hooks/usePayroll.ts'
 import { PayrollEmployeePage } from './PayrollEmployeePage.tsx'
 import { rowConfirmation } from '../utils/confirmation.ts'
+import { rowPayment } from '../utils/payslipView.ts'
 import { minutesText, periodQuery } from '../utils/format.ts'
 import { formatCurrency } from '../../../lib/format.ts'
 import { Sensitive } from '../../../components/ui/Sensitive.tsx'
@@ -50,17 +52,24 @@ const CARD =
 const SMALL_BUTTON =
   'border-border bg-bg text-text hover:border-accent inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 
-/** What a tick remembers, so a person ticked on another page can still be confirmed. */
+/** What a tick remembers, so a person ticked on another page can still be confirmed or paid. */
 interface TickedRow {
   name: string
   canConfirm: boolean
+  confirmed: boolean
+  paid: boolean
 }
 type Ticks = ReadonlyMap<string, TickedRow>
 const NONE: Ticks = new Map()
 
+const isConfirmed = (row: PayrollRow) => rowConfirmation(row)?.tone === 'confirmed'
+const isPaid = (row: PayrollRow) => rowPayment(row).status === 'paid'
+
 const tickedRow = (row: PayrollRow): TickedRow => ({
   name: row.employee.full_name || row.employee.employee_code,
   canConfirm: row.can_confirm === true,
+  confirmed: isConfirmed(row),
+  paid: isPaid(row),
 })
 
 /**
@@ -91,13 +100,6 @@ export function PayrollPage() {
       key: tickKey,
       rows: change(current.key === tickKey ? current.rows : NONE),
     }))
-  /** Takes these off the ticks, whatever page or filter is on screen by then. */
-  const untick = (codes: string[]) =>
-    setTick((current) => {
-      const rows = new Map(current.rows)
-      for (const code of codes) rows.delete(code)
-      return { ...current, rows }
-    })
   const [paying, setPaying] = useState(false)
   const confirmWrite = useConfirmPayroll()
   const { sent, remember } = useSentConfirmations()
@@ -195,17 +197,34 @@ export function PayrollPage() {
     }
   })
   const rowsByCode = new Map(items.map((row) => [row.employee.employee_code, row]))
-  // Every ticked person, on this page or another, that the API allows: a row it doesn't mark
-  // `true` is left out of the request. A row on screen has the latest word; one ticked on
-  // another page is what it said when it was ticked.
+  // Where each ticked person stands, on this page or another. A row on screen has the latest
+  // word; one ticked on another page is what it said when it was ticked, or what we confirmed
+  // for it since.
+  const tickedState = [...ticked].map(([code, saved]) => {
+    const row = rowsByCode.get(code)
+    const mine = sent[sentKey(code)]
+    return {
+      code,
+      name: row?.employee.full_name || saved.name,
+      canConfirm: row ? row.can_confirm === true : saved.canConfirm,
+      confirmed: row
+        ? isConfirmed(row)
+        : saved.confirmed || (mine?.status === 'confirmed' && !mine.saving),
+      paid: row ? isPaid(row) : saved.paid,
+    }
+  })
+  // Step 1, Yes, confirm: the ticked people not confirmed yet that the API allows (a row it
+  // doesn't mark `true` is left out of the request).
   const toConfirm: ConfirmRequest = {
     status: 'confirmed',
-    employees: [...ticked].flatMap(([code, saved]) => {
-      const row = rowsByCode.get(code)
-      const allowed = row ? row.can_confirm === true : saved.canConfirm
-      return allowed ? [{ code, name: row?.employee.full_name || saved.name }] : []
-    }),
+    employees: tickedState
+      .filter((item) => item.canConfirm && !item.confirmed)
+      .map(({ code, name }) => ({ code, name })),
   }
+  // Step 2, Mark as paid: only once confirmed, and not paid already.
+  const toPay = tickedState
+    .filter((item) => item.confirmed && !item.paid)
+    .map((item) => item.code)
   /**
    * Sends at once, with no question; the row shows Yes first and goes back only if it can't be
    * saved. Where the backend asks for its warnings to be accepted (`can_accept`), the same
@@ -255,8 +274,7 @@ export function PayrollPage() {
         setProblem(text || 'Nothing was saved.')
         return
       }
-      // Whoever was not saved stays ticked, to try again.
-      untick(saved)
+      // Everyone stays ticked: the confirmed ones for Mark as paid, the rest to try again.
       if (unsaved.length) setProblem(text || 'Some were not saved.')
       else setNotice(text || 'Saved.')
     } catch (error) {
@@ -461,17 +479,32 @@ export function PayrollPage() {
                     Yes, confirm ({toConfirm.employees.length})
                   </button>
                   {payslipMonth && (
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      onClick={() => {
-                        setNotice(null)
-                        setPaying(true)
-                      }}
-                      className={SMALL_BUTTON}
-                    >
-                      Mark as paid ({ticked.size})
-                    </button>
+                    <>
+                      <ChevronRightIcon
+                        width={16}
+                        height={16}
+                        aria-hidden="true"
+                        className="text-text-muted"
+                      />
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        disabled={toPay.length === 0 || confirmWrite.isSaving}
+                        onClick={() => {
+                          setNotice(null)
+                          setPaying(true)
+                        }}
+                        className={`${SMALL_BUTTON} ${toPay.length > 0 ? 'bg-accent text-accent-contrast border-transparent' : ''}`}
+                      >
+                        <PoundIcon width={16} height={16} />
+                        Mark as paid ({toPay.length})
+                      </button>
+                      {toPay.length === 0 && (
+                        <span className="text-text-muted text-[0.78rem]">
+                          Confirm first, then mark as paid.
+                        </span>
+                      )}
+                    </>
                   )}
                 </>
               )}
@@ -545,8 +578,8 @@ export function PayrollPage() {
         <PayDialog
           month={payslipMonth}
           monthLabel={period?.label ?? ''}
-          employees={tickedCodes}
-          who={ticked.size === 1 ? 'the selected employee' : `${ticked.size} employees`}
+          employees={toPay}
+          who={toPay.length === 1 ? 'the selected employee' : `${toPay.length} employees`}
           onClose={() => setPaying(false)}
           onDone={(message) => {
             setPaying(false)

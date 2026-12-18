@@ -196,7 +196,48 @@ describe('confirming pay', () => {
       status: 'confirmed',
     })
     expect(await screen.findByText('Pay confirmed.')).toBeInTheDocument()
-    expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
+    // Still ticked, ready for Mark as paid.
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+  })
+
+  it('offers Mark as paid only once the ticked people are confirmed', async () => {
+    const user = userEvent.setup()
+    const CONFIRMED = {
+      ...ROW,
+      confirmation: { status: 'confirmed', label: 'Confirmed', can_confirm: false },
+      can_confirm: false,
+    }
+    const confirm = vi
+      .spyOn(api.hr, 'confirmPayroll')
+      .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
+    vi.spyOn(api.hr, 'payroll').mockImplementation(async () =>
+      answer(confirm.mock.calls.length ? CONFIRMED : { ...ROW, can_confirm: true }),
+    )
+    const pay = vi
+      .spyOn(api.hr, 'payPayslips')
+      .mockResolvedValue({ message: 'Marked as paid.' })
+    open(signedIn('hr', HR))
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
+    expect(screen.getByRole('button', { name: 'Yes, confirm (1)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Mark as paid (0)' })).toBeDisabled()
+    expect(screen.getByText('Confirm first, then mark as paid.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Yes, confirm (1)' }))
+    const markPaid = await screen.findByRole('button', { name: 'Mark as paid (1)' })
+    await waitFor(() => expect(markPaid).toBeEnabled())
+    expect(screen.getByRole('button', { name: 'Yes, confirm (0)' })).toBeDisabled()
+    expect(
+      screen.queryByText('Confirm first, then mark as paid.'),
+    ).not.toBeInTheDocument()
+
+    await user.click(markPaid)
+    const dialog = screen.getByRole('dialog', { name: 'Mark as paid' })
+    await user.click(within(dialog).getByRole('button', { name: 'Mark as paid' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Yes, mark as paid' }))
+    expect(pay).toHaveBeenCalledWith(
+      expect.objectContaining({ month: '2026-11', employees: ['PBP-2001'] }),
+    )
   })
 
   it('stays Yes after saving, even when the rows carry no status', async () => {
@@ -331,9 +372,11 @@ describe('confirming pay', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Bea Khan: This month is paid.',
     )
-    // Alex was saved and is no longer ticked; Bea was not, and stays ticked to try again.
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    // Both stay ticked: Alex, now confirmed, for Mark as paid; Bea, not saved, to try again.
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Select Bea Khan' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Yes, confirm (1)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Mark as paid (1)' })).toBeEnabled()
   })
 
   it('keeps a problem on screen until it is dismissed', async () => {
@@ -475,6 +518,69 @@ describe('confirming pay', () => {
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({ month: '2026-11', employees: ['PBP-2001'] }),
     )
+  })
+
+  describe('Mark as paid on an employee’s page', () => {
+    const employeePage = (row: object) => {
+      vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+      vi.spyOn(api.hr, 'salaryRecord').mockResolvedValue(readSalaryRecord({}))
+      vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+        employeePayrollResponseSchema.parse({
+          period: PERIOD,
+          settings: {},
+          row: { ...ROW, ...row },
+          days: [],
+        }),
+      )
+      open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-11')
+    }
+    const CONFIRMED = {
+      confirmation: { status: 'confirmed', label: 'Confirmed', can_undo: true },
+      can_confirm: false,
+      can_undo: true,
+    }
+
+    it('appears once the pay is confirmed, and pays this employee for the month', async () => {
+      const user = userEvent.setup()
+      const pay = vi
+        .spyOn(api.hr, 'payPayslips')
+        .mockResolvedValue({ message: 'Marked as paid.' })
+      employeePage({
+        ...CONFIRMED,
+        payment: { status: 'pending', label: 'Payment pending' },
+      })
+
+      await user.click(await screen.findByRole('button', { name: 'Mark as paid' }))
+      expect(
+        screen.getByRole('button', { name: 'Set to Not confirmed' }),
+      ).toBeInTheDocument()
+      const dialog = screen.getByRole('dialog', { name: 'Mark as paid' })
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as paid' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Yes, mark as paid' }))
+      expect(pay).toHaveBeenCalledWith(
+        expect.objectContaining({ month: '2026-11', employees: ['PBP-2001'] }),
+      )
+      expect(await screen.findByText('Marked as paid.')).toBeInTheDocument()
+    })
+
+    it('is not offered before the pay is confirmed', async () => {
+      employeePage({})
+      expect(await screen.findByRole('button', { name: 'Confirm' })).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Mark as paid' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('is not offered again once paid, which the bar says', async () => {
+      employeePage({ ...CONFIRMED, payment: { status: 'paid', label: 'Paid' } })
+      expect(
+        await screen.findByRole('button', { name: 'Set to Not confirmed' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Mark as paid' }),
+      ).not.toBeInTheDocument()
+      expect(within(screen.getByRole('article')).getByText('Paid')).toBeInTheDocument()
+    })
   })
 
   it('shows only the daily details to Finance on an employee’s page', async () => {
