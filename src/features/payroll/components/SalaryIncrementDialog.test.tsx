@@ -39,24 +39,55 @@ describe('giving a salary increment', () => {
     const user = userEvent.setup()
     show()
 
-    expect(
-      within(screen.getByRole('region', { name: 'Current salary' })).getByText(
-        '£30,000.00 a year',
-      ),
-    ).toBeInTheDocument()
+    const current = screen.getByRole('region', { name: 'Current salary' })
+    expect(current).toHaveTextContent('£30,000.00')
+    expect(current).toHaveTextContent('a year')
     const preview = screen.getByRole('region', { name: 'New salary' })
-    expect(preview).toHaveTextContent('Type the increase to see the new salary.')
+    expect(preview).toHaveTextContent('Choose the increase below to see the new salary.')
 
     await user.type(screen.getByLabelText('Increase by percentage'), '5')
-    expect(preview).toHaveTextContent('£31,500.00 a year')
+    expect(preview).toHaveTextContent('£31,500.00')
     expect(preview).toHaveTextContent('+£1,500.00 (+5%)')
 
-    await user.click(screen.getByRole('button', { name: '10%' }))
-    expect(screen.getByRole('button', { name: '10%' })).toHaveAttribute(
+    await user.click(screen.getByRole('button', { name: '+10%' }))
+    expect(screen.getByRole('button', { name: '+10%' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(preview).toHaveTextContent('£33,000.00 a year')
+    expect(preview).toHaveTextContent('£33,000.00')
+  })
+
+  it('offers quick amounts sized for the pay type', async () => {
+    const user = userEvent.setup()
+    show()
+
+    await user.click(screen.getByLabelText('Amount (£)'))
+    const picks = within(screen.getByRole('group', { name: 'Quick picks' }))
+    expect(picks.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '+£500',
+      '+£1,000',
+      '+£2,000',
+      '+£5,000',
+    ])
+    await user.click(picks.getByRole('button', { name: '+£2,000' }))
+    expect(screen.getByLabelText('Increase by amount')).toHaveValue('2000')
+    expect(screen.getByRole('region', { name: 'New salary' })).toHaveTextContent(
+      '£32,000.00',
+    )
+  })
+
+  it('says what is missing when Review increment is pressed too soon', async () => {
+    const user = userEvent.setup()
+    show()
+
+    await user.click(screen.getByRole('button', { name: 'Review increment' }))
+    expect(screen.getByText('Enter how much to raise the salary by.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Choose the month the new salary starts.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Yes, give increment' }),
+    ).not.toBeInTheDocument()
   })
 
   it('takes an amount too, and starts the box again when the kind changes', async () => {
@@ -71,9 +102,9 @@ describe('giving a salary increment', () => {
     // Letters can't be typed; one decimal point is kept.
     await user.type(amount, '0.7a5.')
     expect(amount).toHaveValue('0.75')
-    expect(screen.getByRole('region', { name: 'New salary' })).toHaveTextContent(
-      '£13.25 an hour',
-    )
+    const preview = screen.getByRole('region', { name: 'New salary' })
+    expect(preview).toHaveTextContent('£13.25')
+    expect(preview).toHaveTextContent('an hour')
   })
 
   it('needs a month, then asks, then sends the new salary', async () => {

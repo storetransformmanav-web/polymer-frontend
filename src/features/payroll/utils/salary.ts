@@ -61,6 +61,13 @@ export type IncrementMode = 'percent' | 'amount'
 /** The quick choices offered beside the percentage box. */
 export const INCREMENT_PERCENTS = [2, 3, 5, 10] as const
 
+/** The quick amounts offered in Amount mode, sized for the pay type (a year's, a month's, an hour's). */
+export const INCREMENT_AMOUNTS: Record<string, readonly number[]> = {
+  annual: [500, 1000, 2000, 5000],
+  monthly: [50, 100, 250, 500],
+  hourly: [0.25, 0.5, 1, 2],
+}
+
 /** The quick reasons offered under the reason box (any other can be typed). */
 export const INCREMENT_REASONS = [
   'Annual review',

@@ -528,11 +528,9 @@ describe('the Give increment button', () => {
     await user.click(button)
     const dialog = screen.getByRole('dialog', { name: 'Salary increment' })
     expect(within(dialog).getByText('Alex Morgan')).toBeInTheDocument()
-    expect(
-      within(within(dialog).getByRole('region', { name: 'Current salary' })).getByText(
-        '£30,000.00 a year',
-      ),
-    ).toBeInTheDocument()
+    const current = within(dialog).getByRole('region', { name: 'Current salary' })
+    expect(current).toHaveTextContent('£30,000.00')
+    expect(current).toHaveTextContent('a year')
   })
 
   it('offers Set salary instead when no salary is saved', async () => {
