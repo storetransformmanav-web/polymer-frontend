@@ -14,6 +14,7 @@ import type { PayrollRow } from '../../../lib/api/payroll.ts'
 import { formatCurrency } from '../../../lib/format.ts'
 import { usePayslip } from '../hooks/usePayroll.ts'
 import { PayDialog, ReopenDialog } from './PayslipDialogs.tsx'
+import { ReasonButton } from './ReasonButton.tsx'
 import { PayslipDialog } from './PayslipDialog.tsx'
 import { ConfirmPayDialog } from './ConfirmPayDialog.tsx'
 import { PayslipBreakdown } from './PayslipBreakdown.tsx'
@@ -73,12 +74,15 @@ export function PayslipPanel({
   month,
   monthLabel,
   currency,
+  monthRunning = false,
   onNotice,
 }: {
   row: PayrollRow
   month: string
   monthLabel: string
   currency: string
+  /** The month is still running (the backend's `is_current`): its pay can't be confirmed or paid yet. */
+  monthRunning?: boolean
   onNotice: (message: string) => void
 }) {
   const ref = row.employee.employee_code || row.employee.user_id
@@ -99,9 +103,15 @@ export function PayslipPanel({
   const paid = stage === 'paid' || payslip?.status === 'paid'
   const open = stage === 'ready' || (stage === '' && !paid)
   const canEdit = open && payslip?.can_edit !== false
-  const canPay = open && payslip?.can_pay !== false
+  const canPay = open && payslip?.can_pay !== false && !monthRunning
   const canPdf = paid || open
   const canReopen = paid && payslip?.can_reopen !== false
+  const paidReason = [
+    `Already marked as paid for ${monthLabel || month}`,
+    payslip?.paid_on ? ` on ${formatDay(payslip.paid_on)}` : '',
+    payslip?.paid_by ? ` by ${payslip.paid_by}` : '',
+    canReopen ? '. To change it, reopen the month first.' : '.',
+  ].join('')
 
   async function download() {
     setFileError(null)
@@ -214,7 +224,7 @@ export function PayslipPanel({
               </button>
             </>
           )}
-          {stage === 'to_confirm' && row.can_confirm !== false && (
+          {stage === 'to_confirm' && row.can_confirm !== false && !monthRunning && (
             <button
               type="button"
               aria-haspopup="dialog"
@@ -230,10 +240,16 @@ export function PayslipPanel({
               Edit amounts
             </button>
           )}
-          {canPay && (
-            <button type="button" onClick={() => setDialog('pay')} className={SOLID}>
+          {(canPay || paid) && (
+            // Once paid the button stays, switched off, and says why on hover.
+            <ReasonButton
+              reason={paid ? paidReason : null}
+              opensDialog
+              onClick={() => setDialog('pay')}
+              className={SOLID}
+            >
               Mark as paid
-            </button>
+            </ReasonButton>
           )}
           {canReopen && (
             <button type="button" onClick={() => setDialog('reopen')} className={BUTTON}>

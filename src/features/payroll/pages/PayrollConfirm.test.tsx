@@ -13,6 +13,7 @@ import {
   payrollResponseSchema,
   readPayrollConfirm,
 } from '../../../lib/api/payroll.ts'
+import { payslipResponseSchema } from '../../../lib/api/payslips.ts'
 import { readSalaryRecord } from '../../../lib/api/salary.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import {
@@ -221,12 +222,13 @@ describe('confirming pay', () => {
 
     await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
     expect(screen.getByRole('button', { name: 'Yes, confirm (1)' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Mark as paid (0)' })).toBeDisabled()
-    expect(screen.getByText('Confirm first, then mark as paid.')).toBeInTheDocument()
+    const off = screen.getByRole('button', { name: 'Mark as paid (0)' })
+    expect(off).toHaveAttribute('aria-disabled', 'true')
+    expect(off).toHaveAccessibleDescription('Confirm first, then mark as paid.')
 
     await user.click(screen.getByRole('button', { name: 'Yes, confirm (1)' }))
     const markPaid = await screen.findByRole('button', { name: 'Mark as paid (1)' })
-    await waitFor(() => expect(markPaid).toBeEnabled())
+    await waitFor(() => expect(markPaid).not.toHaveAttribute('aria-disabled'))
     expect(screen.getByRole('button', { name: 'Yes, confirm (0)' })).toBeDisabled()
     expect(
       screen.queryByText('Confirm first, then mark as paid.'),
@@ -764,15 +766,115 @@ describe('confirming pay', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('is not offered again once paid, which the bar says', async () => {
+    it('is switched off once paid, and says why on hover', async () => {
+      const user = userEvent.setup()
+      const pay = vi.spyOn(api.hr, 'payPayslips')
       employeePage({ ...CONFIRMED, payment: { status: 'paid', label: 'Paid' } })
       expect(
         await screen.findByRole('button', { name: 'Set to Not confirmed' }),
       ).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: 'Mark as paid' }),
-      ).not.toBeInTheDocument()
+      const reason =
+        'Already marked as paid for November 2026. To change it, reopen the month on the Payslip tab.'
+      const markPaid = screen.getByRole('button', { name: 'Mark as paid' })
+      expect(markPaid).toHaveAttribute('aria-disabled', 'true')
+      expect(markPaid).toHaveAccessibleDescription(reason)
       expect(within(screen.getByRole('article')).getByText('Paid')).toBeInTheDocument()
+
+      // Hovering shows the reason; pressing it opens nothing and sends nothing.
+      await user.hover(markPaid)
+      expect(screen.getAllByText(reason)).toHaveLength(2)
+      await user.click(markPaid)
+      expect(
+        screen.queryByRole('dialog', { name: 'Mark as paid' }),
+      ).not.toBeInTheDocument()
+      expect(pay).not.toHaveBeenCalled()
+      await user.unhover(markPaid)
+      expect(screen.getAllByText(reason)).toHaveLength(1)
+    })
+  })
+
+  describe('Mark as paid when the rows carry no payment status', () => {
+    const CONFIRMED_ROW = {
+      ...ROW,
+      confirmation: { status: 'confirmed', label: 'Confirmed', can_undo: true },
+      can_confirm: false,
+      can_undo: true,
+    }
+
+    it('is not offered again on the list after paying', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(CONFIRMED_ROW))
+      const pay = vi
+        .spyOn(api.hr, 'payPayslips')
+        .mockResolvedValue({ message: 'Marked as paid.' })
+      open(signedIn('hr', HR))
+
+      const tick = await screen.findByRole('checkbox', { name: 'Select Alex Morgan' })
+      await user.click(tick)
+      await user.click(screen.getByRole('button', { name: 'Mark as paid (1)' }))
+      const dialog = screen.getByRole('dialog', { name: 'Mark as paid' })
+      // One person: named in the window.
+      expect(dialog).toHaveTextContent('Alex Morgan')
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as paid' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Yes, mark as paid' }))
+      expect(await screen.findByText('Marked as paid.')).toBeInTheDocument()
+      expect(pay).toHaveBeenCalledTimes(1)
+
+      // Ticked again: already paid, so there is nobody to pay, and the button says so.
+      await user.click(screen.getByRole('checkbox', { name: 'Select Alex Morgan' }))
+      const off = screen.getByRole('button', { name: 'Mark as paid (0)' })
+      expect(off).toHaveAttribute('aria-disabled', 'true')
+      expect(off).toHaveAccessibleDescription('Already marked as paid for November 2026.')
+    })
+
+    it('is not offered again on the employee’s page, until the month is reopened', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+      vi.spyOn(api.hr, 'salaryRecord').mockResolvedValue(readSalaryRecord({}))
+      vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+        employeePayrollResponseSchema.parse({
+          period: PERIOD,
+          settings: {},
+          row: CONFIRMED_ROW,
+          days: [],
+        }),
+      )
+      vi.spyOn(api.hr, 'payPayslips').mockResolvedValue({ message: 'Marked as paid.' })
+      vi.spyOn(api.hr, 'payslip').mockResolvedValue(
+        payslipResponseSchema.parse({
+          payslip: { month: '2026-11', stage: 'paid', status: 'paid', pay: {} },
+        }),
+      )
+      const reopen = vi
+        .spyOn(api.hr, 'reopenPayslip')
+        .mockResolvedValue({ message: 'Month reopened.' })
+      open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-11')
+
+      await user.click(await screen.findByRole('button', { name: 'Mark as paid' }))
+      let dialog = screen.getByRole('dialog', { name: 'Mark as paid' })
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as paid' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Yes, mark as paid' }))
+      expect(await screen.findByText('Marked as paid.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Mark as paid' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
+
+      await user.click(screen.getByRole('tab', { name: 'Payslip' }))
+      await user.click(await screen.findByRole('button', { name: 'Reopen month' }))
+      dialog = screen.getByRole('dialog', { name: 'Reopen month' })
+      await user.type(within(dialog).getByLabelText('Reason (required)'), 'Wrong bank')
+      await user.click(within(dialog).getByRole('button', { name: 'Reopen month' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Yes, reopen' }))
+      expect(reopen).toHaveBeenCalledWith(
+        expect.objectContaining({ month: '2026-11', employee: 'PBP-2001' }),
+      )
+      // Open again: Mark as paid can be pressed in the bar (the first of the two on the page).
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('button', { name: 'Mark as paid' })[0],
+        ).not.toHaveAttribute('aria-disabled'),
+      )
     })
   })
 

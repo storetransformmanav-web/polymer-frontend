@@ -40,9 +40,10 @@ import { SalaryIncrementDialog } from '../components/SalaryIncrementDialog.tsx'
 import { SALARY_PER } from '../utils/salary.ts'
 import { PayslipPanel } from '../components/PayslipPanel.tsx'
 import { PayslipYearPanel } from '../components/PayslipYearPanel.tsx'
+import { ReasonButton } from '../components/ReasonButton.tsx'
 import { NextSalary, SalaryHistory } from '../components/SalaryHistory.tsx'
 import { useEmployeePayroll } from '../hooks/useEmployeePayroll.ts'
-import { ukMonth, useSalaryRecord } from '../hooks/usePayroll.ts'
+import { ukMonth, usePaidMarks, useSalaryRecord } from '../hooks/usePayroll.ts'
 import { CONFIRMATION_TONE, rowConfirmation } from '../utils/confirmation.ts'
 import { paymentTone, rowPayment } from '../utils/payslipView.ts'
 import {
@@ -261,13 +262,22 @@ export function PayrollEmployeePage({
   const emp = row?.employee
   const confirmation = row ? rowConfirmation(row) : null
   const payment = row ? rowPayment(row) : null
-  const paid = payment?.status === 'paid'
+  const code = emp?.employee_code ?? ''
+  const paidMarks = usePaidMarks()
+  // The row's own payment status wins; without one, a month paid from this screen counts as paid,
+  // so Mark as paid is not offered a second time.
+  const paid = payment?.status
+    ? payment.status === 'paid'
+    : paidMarks.isMarked(payslipMonth, code)
   // The month on screen is still running (the backend's own flag): its pay can't be confirmed
   // or paid yet, as on the list, which leaves those columns out for it.
   const monthRunning = period?.is_current === true
-  // Pay is marked as paid only once it is confirmed, and only once.
-  const canMarkPaid = confirmation?.tone === 'confirmed' && !paid && !monthRunning
-  const code = emp?.employee_code ?? ''
+  // Pay is marked as paid only once it is confirmed, and only once: after that the button stays,
+  // switched off, and says why on hover.
+  const showMarkPaid = confirmation?.tone === 'confirmed' && !monthRunning
+  const paidReason = paid
+    ? `Already marked as paid for ${period?.label || 'this month'}. To change it, reopen the month on the Payslip tab.`
+    : null
   const askConfirm = (status: ConfirmRequest['status']) => {
     setNotice(null)
     setConfirmRequest({
@@ -609,10 +619,10 @@ export function PayrollEmployeePage({
                         Set to Not confirmed
                       </button>
                     )}
-                    {canMarkPaid && (
-                      <button
-                        type="button"
-                        aria-haspopup="dialog"
+                    {showMarkPaid && (
+                      <ReasonButton
+                        reason={paidReason}
+                        opensDialog
                         onClick={() => {
                           setNotice(null)
                           setPayOpen(true)
@@ -621,7 +631,7 @@ export function PayrollEmployeePage({
                       >
                         <PoundIcon width={16} height={16} />
                         Mark as paid
-                      </button>
+                      </ReasonButton>
                     )}
                     {row.can_confirm === true && (
                       <button
@@ -690,6 +700,7 @@ export function PayrollEmployeePage({
             ) : view === 'payslip' && row ? (
               <PayslipPanel
                 row={row}
+                monthRunning={monthRunning}
                 month={payslipMonth}
                 monthLabel={period?.label ?? ''}
                 currency={currency}

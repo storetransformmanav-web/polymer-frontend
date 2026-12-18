@@ -25,6 +25,7 @@ import { StaffImport } from '../components/StaffImport.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
 import { PayslipDialog } from '../components/PayslipDialog.tsx'
 import { PayDialog } from '../components/PayslipDialogs.tsx'
+import { ReasonButton } from '../components/ReasonButton.tsx'
 import { PayrollSettingsDialog } from '../components/PayrollSettingsDialog.tsx'
 import { PayrollTable } from '../components/PayrollTable.tsx'
 import { PayrollToolbar } from '../components/PayrollToolbar.tsx'
@@ -35,6 +36,7 @@ import {
   ukMonth,
   toPayrollFilterParams,
   useConfirmPayroll,
+  usePaidMarks,
   usePayroll,
   useSentConfirmations,
 } from '../hooks/usePayroll.ts'
@@ -64,7 +66,11 @@ type Ticks = ReadonlyMap<string, TickedRow>
 const NONE: Ticks = new Map()
 
 const isConfirmed = (row: PayrollRow) => rowConfirmation(row)?.tone === 'confirmed'
-const isPaid = (row: PayrollRow) => rowPayment(row).status === 'paid'
+/** The row's own payment status when it states one; otherwise `marked` (paid from this screen). */
+const isPaid = (row: PayrollRow, marked = false) => {
+  const status = rowPayment(row).status
+  return status ? status === 'paid' : marked
+}
 
 const tickedRow = (row: PayrollRow): TickedRow => ({
   name: row.employee.full_name || row.employee.employee_code,
@@ -112,7 +118,10 @@ export function PayrollPage() {
       key: tickKey,
       rows: change(current.key === tickKey ? current.rows : NONE),
     }))
-  const [paying, setPaying] = useState(false)
+  // Who the open Mark as paid window is for, fixed when it opens: a refresh behind it must not
+  // change who is paid after the question was read.
+  const [paying, setPaying] = useState<string[] | null>(null)
+  const paidMarks = usePaidMarks()
   const confirmWrite = useConfirmPayroll()
   const { sent, remember } = useSentConfirmations()
   // Why a confirmation was not saved, shown above the table (there is no window).
@@ -226,7 +235,9 @@ export function PayrollPage() {
       confirmed: row
         ? isConfirmed(row)
         : saved.confirmed || (mine?.status === 'confirmed' && !mine.saving),
-      paid: row ? isPaid(row) : saved.paid,
+      paid: row
+        ? isPaid(row, paidMarks.isMarked(payslipMonth, code))
+        : saved.paid || paidMarks.isMarked(payslipMonth, code),
     }
   })
   // Someone whose confirmation is still on its way is never sent a second time.
@@ -243,6 +254,26 @@ export function PayrollPage() {
   const toPay = tickedState
     .filter((item) => item.confirmed && !item.paid)
     .map((item) => item.code)
+  const paidTicked = tickedState.filter((item) => item.paid).length
+  const monthName = period?.label || 'this month'
+  // Why Mark as paid is off, shown on hover and under it.
+  const payReason =
+    toPay.length > 0
+      ? confirmWrite.isSaving
+        ? 'Wait until the confirmation is saved.'
+        : null
+      : paidTicked > 0 && paidTicked === tickedState.length
+        ? paidTicked === 1
+          ? `Already marked as paid for ${monthName}.`
+          : `All ${paidTicked} are already marked as paid for ${monthName}.`
+        : paidTicked > 0
+          ? `${paidTicked} already paid. Confirm the others first, then mark them as paid.`
+          : 'Confirm first, then mark as paid.'
+  // Some of the ticked are paid already: they are left out of the payment.
+  const paidLeftOut =
+    toPay.length > 0 && paidTicked > 0
+      ? `${paidTicked} already paid ${paidTicked === 1 ? 'is' : 'are'} left out.`
+      : null
   /**
    * Sends at once, with no question; the row shows Yes first and goes back only if it can't be
    * saved. Where the backend asks for its warnings to be accepted (`can_accept`), the same
@@ -536,22 +567,25 @@ export function PayrollPage() {
                         aria-hidden="true"
                         className="text-text-muted"
                       />
-                      <button
-                        type="button"
-                        aria-haspopup="dialog"
-                        disabled={toPay.length === 0 || confirmWrite.isSaving}
+                      <ReasonButton
+                        reason={payReason}
+                        opensDialog
                         onClick={() => {
                           setNotice(null)
-                          setPaying(true)
+                          setPaying(toPay)
                         }}
                         className={`${SMALL_BUTTON} ${toPay.length > 0 ? 'bg-accent text-accent-contrast border-transparent' : ''}`}
                       >
                         <PoundIcon width={16} height={16} />
                         Mark as paid ({toPay.length})
-                      </button>
-                      {toPay.length === 0 && (
-                        <span className="text-text-muted text-[0.78rem]">
-                          Confirm first, then mark as paid.
+                      </ReasonButton>
+                      {/* The same words the button says on hover, for a touch screen (read once). */}
+                      {(payReason ?? paidLeftOut) && (
+                        <span
+                          aria-hidden={payReason ? true : undefined}
+                          className="text-text-muted text-[0.78rem]"
+                        >
+                          {payReason ?? paidLeftOut}
                         </span>
                       )}
                     </>
@@ -628,11 +662,16 @@ export function PayrollPage() {
         <PayDialog
           month={payslipMonth}
           monthLabel={period?.label ?? ''}
-          employees={toPay}
-          who={toPay.length === 1 ? 'the selected employee' : `${toPay.length} employees`}
-          onClose={() => setPaying(false)}
+          employees={paying}
+          who={
+            paying.length === 1
+              ? (tickedState.find((item) => item.code === paying[0])?.name ??
+                'the selected employee')
+              : `${paying.length} employees`
+          }
+          onClose={() => setPaying(null)}
           onDone={(message) => {
-            setPaying(false)
+            setPaying(null)
             setTicked(() => NONE)
             announce(message)
           }}

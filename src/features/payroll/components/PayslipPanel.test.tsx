@@ -134,14 +134,24 @@ describe('a payslip follows its stage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('offers only the PDF and Reopen once paid', async () => {
-    open({ stage: 'paid', status: 'paid', pay: {} })
+  it('offers the PDF and Reopen once paid, and Mark as paid only switched off', async () => {
+    open({
+      stage: 'paid',
+      status: 'paid',
+      paid_on: '2026-11-28',
+      paid_by: 'Grace Lin',
+      pay: {},
+    })
     expect(
       await screen.findByRole('button', { name: 'Reopen month' }),
     ).toBeInTheDocument()
     expect(button('Download PDF')).toBeInTheDocument()
     expect(button('Edit amounts')).not.toBeInTheDocument()
-    expect(button('Mark as paid')).not.toBeInTheDocument()
+    const markPaid = button('Mark as paid')
+    expect(markPaid).toHaveAttribute('aria-disabled', 'true')
+    expect(markPaid).toHaveAccessibleDescription(
+      /^Already marked as paid for November 2026 on .+ by Grace Lin\. To change it, reopen the month first\.$/,
+    )
   })
 })
 
@@ -333,6 +343,32 @@ describe('editing a payslip', () => {
 })
 
 describe('payslip safety', () => {
+  it('offers no Confirm or Mark as paid while the month is still running', async () => {
+    const show = (payslip: object) => {
+      vi.spyOn(api.hr, 'payslip').mockResolvedValue(slip(payslip))
+      return renderWithProviders(
+        <PayslipPanel
+          row={row}
+          month="2026-11"
+          monthLabel="November 2026"
+          currency="GBP"
+          monthRunning
+          onNotice={() => {}}
+        />,
+      )
+    }
+    const ready = show({ stage: 'ready', status: 'pending', pay: {} })
+    expect(
+      await screen.findByRole('button', { name: 'Edit amounts' }),
+    ).toBeInTheDocument()
+    expect(button('Mark as paid')).not.toBeInTheDocument()
+    ready.unmount()
+
+    show({ stage: 'to_confirm', problem: 'Waiting for confirmation.' })
+    expect(await screen.findByText('Waiting for confirmation.')).toBeInTheDocument()
+    expect(button('Confirm')).not.toBeInTheDocument()
+  })
+
   it('shows nothing to press when the server sends another month’s payslip', async () => {
     open({ month: '2026-10', month_label: 'October 2026', stage: 'ready', pay: {} })
     expect(await screen.findByRole('alert')).toHaveTextContent(

@@ -368,3 +368,41 @@ export function useSentConfirmations() {
       ),
   }
 }
+
+const PAID_KEY = ['payroll-paid']
+const NOTHING_PAID: Record<string, true> = {}
+
+/** Where a month marked as paid from this screen is kept: by month (`YYYY-MM`) and employee. */
+export const paidMarkKey = (month: string, code: string) => `${month}|${code}`
+
+/**
+ * The months this session marked as paid (`POST …/payslips/pay`), by employee, so Mark as paid
+ * is not offered again while the rows don't say they are paid. A row that states its own payment
+ * status always wins; a reopen forgets the mark. Kept until the session ends; never stored.
+ */
+export function usePaidMarks() {
+  const queryClient = useQueryClient()
+  const { data } = useQuery({
+    queryKey: PAID_KEY,
+    queryFn: () => NOTHING_PAID,
+    initialData: NOTHING_PAID,
+    enabled: false,
+    gcTime: Infinity,
+  })
+  return {
+    isMarked: (month: string, code: string) => data[paidMarkKey(month, code)] === true,
+    /** `false` forgets them (the month was reopened). */
+    remember: (keys: string[], paid: boolean) =>
+      queryClient.setQueryData<Record<string, true>>(
+        PAID_KEY,
+        (current = NOTHING_PAID) => {
+          const next = { ...current }
+          for (const key of keys) {
+            if (paid) next[key] = true
+            else delete next[key]
+          }
+          return next
+        },
+      ),
+  }
+}

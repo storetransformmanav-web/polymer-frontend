@@ -20,6 +20,8 @@ import {
   type PaymentMethod,
 } from '../../../lib/api/payslips.ts'
 import {
+  paidMarkKey,
+  usePaidMarks,
   usePayPayslips,
   useReopenPayslip,
   usePayslip,
@@ -167,6 +169,7 @@ export function PayDialog({
   onDone,
 }: PayDialogProps) {
   const { save, isSaving, error, reset } = usePayPayslips()
+  const paidMarks = usePaidMarks()
   const [paidOn, setPaidOn] = useState('')
   const [method, setMethod] = useState<'' | PaymentMethod>('')
   const [reference, setReference] = useState('')
@@ -181,6 +184,11 @@ export function PayDialog({
         ...(method ? { method } : {}),
         ...(reference.trim() ? { reference: reference.trim() } : {}),
       })
+      // Not offered again for them, even while their rows don't say they are paid yet.
+      paidMarks.remember(
+        employees.map((code) => paidMarkKey(month, code)),
+        true,
+      )
       onDone(answer.message || 'Marked as paid.')
     } catch {
       // The backend's message shows in the question, which stays open.
@@ -270,12 +278,15 @@ export function ReopenDialog({
   onDone: (message: string) => void
 }) {
   const { save, isSaving, error, reset } = useReopenPayslip()
+  const paidMarks = usePaidMarks()
   const [reason, setReason] = useState('')
   const [asking, setAsking] = useState(false)
 
   async function confirm() {
     try {
       const answer = await save({ month, employee, reason: reason.trim() })
+      // Open again: Mark as paid may be offered once more.
+      paidMarks.remember([paidMarkKey(month, employee)], false)
       onDone(answer.message || 'Month reopened.')
     } catch {
       // The backend's message shows in the question, which stays open.
