@@ -108,6 +108,32 @@ describe('a payslip follows its stage', () => {
     expect(revoke).toHaveBeenCalledWith('blob:payslip')
   })
 
+  it('closes the preview from the ✕ at its top too', async () => {
+    const user = userEvent.setup()
+    const { createObjectURL, revokeObjectURL } = URL
+    URL.createObjectURL = vi.fn(() => 'blob:payslip')
+    URL.revokeObjectURL = vi.fn()
+    onTestFinished(() => {
+      URL.createObjectURL = createObjectURL
+      URL.revokeObjectURL = revokeObjectURL
+    })
+    vi.spyOn(api.hr, 'payslipPdf').mockResolvedValue({
+      blob: new Blob(['%PDF-1.7'], { type: 'application/pdf' }),
+      filename: 'payslip.pdf',
+    })
+    open({ stage: 'ready', status: 'pending', pay: {} })
+
+    await user.click(await screen.findByRole('button', { name: 'Preview PDF' }))
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Close Payslip preview · November 2026',
+      }),
+    )
+    expect(
+      screen.queryByRole('dialog', { name: 'Payslip preview · November 2026' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('offers only the PDF and Reopen once paid', async () => {
     open({ stage: 'paid', status: 'paid', pay: {} })
     expect(

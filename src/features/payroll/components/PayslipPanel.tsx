@@ -447,6 +447,7 @@ export function PayslipPanel({
           title={`Payslip preview · ${label}`}
           role="dialog"
           fill
+          closeButton
           onClose={() => setPreview(null)}
           footer={
             <button
