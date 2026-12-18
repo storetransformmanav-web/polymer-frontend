@@ -14,7 +14,12 @@ import {
 } from '../../../lib/api/payroll.ts'
 import { readSalaryRecord } from '../../../lib/api/salary.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
-import { DEFAULT_PAYROLL_FILTERS, viewOnlyFilters } from '../hooks/usePayroll.ts'
+import {
+  DEFAULT_PAYROLL_FILTERS,
+  defaultPayrollFilters,
+  ukMonth,
+  viewOnlyFilters,
+} from '../hooks/usePayroll.ts'
 import { PayrollPage } from './PayrollPage.tsx'
 
 const ROW = {
@@ -96,6 +101,79 @@ describe('who sees Payroll', () => {
     expect(paths('driver')).not.toContain('/hrms/payroll')
     expect(paths('admin')).toContain('/hrms/payroll')
     expect(paths('hr', { payroll: { view: false } })).not.toContain('/hrms/payroll')
+  })
+})
+
+describe('where Payroll opens', () => {
+  afterEach(() => sessionStorage.clear())
+
+  it('is last month, on the UK clock', () => {
+    expect(defaultPayrollFilters(new Date('2026-12-18T10:00:00Z')).anchor).toBe('2026-11')
+    expect(ukMonth(-1, new Date('2027-01-10T10:00:00Z'))).toBe('2026-12')
+    // 23:30 on 31 March in UTC is already 1 April in London.
+    expect(ukMonth(-1, new Date('2027-03-31T23:30:00Z'))).toBe('2027-03')
+    expect(ukMonth(0, new Date('2026-12-18T10:00:00Z'))).toBe('2026-12')
+  })
+
+  it('asks for last month first, with nothing for Clear All to clear', async () => {
+    const list = vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    open(signedIn('hr', HR))
+    await screen.findByRole('link', { name: 'Alex Morgan' })
+    expect(list.mock.calls[0]![0]).toMatchObject({ period: 'month', month: ukMonth(-1) })
+    expect(screen.getByRole('button', { name: /clear all/i })).toBeDisabled()
+  })
+
+  it('goes back to last month from another month with Clear All', async () => {
+    const user = userEvent.setup()
+    sessionStorage.setItem(
+      'polymer-crm:payroll-filters',
+      JSON.stringify({
+        user: 'me',
+        filters: { ...DEFAULT_PAYROLL_FILTERS, anchor: '2026-06' },
+      }),
+    )
+    const list = vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    open(signedIn('hr', HR))
+    await screen.findByRole('link', { name: 'Alex Morgan' })
+    expect(list.mock.calls[0]![0]).toMatchObject({ month: '2026-06' })
+
+    await user.click(screen.getByRole('button', { name: /clear all/i }))
+    await waitFor(() =>
+      expect(list.mock.lastCall![0]).toMatchObject({
+        period: 'month',
+        month: ukMonth(-1),
+      }),
+    )
+  })
+
+  it('treats a period saved with no month as last month', async () => {
+    sessionStorage.setItem(
+      'polymer-crm:payroll-filters',
+      JSON.stringify({ user: 'me', filters: DEFAULT_PAYROLL_FILTERS }),
+    )
+    const list = vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    open(signedIn('hr', HR))
+    await screen.findByRole('link', { name: 'Alex Morgan' })
+    expect(list.mock.calls[0]![0]).toMatchObject({ month: ukMonth(-1) })
+  })
+
+  it('opens an employee’s page with no month in the address on last month', async () => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    vi.spyOn(api.hr, 'salaryRecord').mockResolvedValue(readSalaryRecord({}))
+    const employee = vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+      employeePayrollResponseSchema.parse({
+        period: PERIOD,
+        settings: {},
+        row: ROW,
+        days: [],
+      }),
+    )
+    open(signedIn('hr', HR), '/hrms/payroll/PBP-2001')
+    await waitFor(() => expect(employee).toHaveBeenCalled())
+    expect(employee.mock.calls[0]![1]).toMatchObject({
+      period: 'month',
+      month: ukMonth(-1),
+    })
   })
 })
 

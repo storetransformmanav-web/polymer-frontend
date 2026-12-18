@@ -26,7 +26,10 @@ import { readSavedFilters, saveFilters } from '../utils/savedFilters.ts'
 
 export interface PayrollFilters {
   period: PayrollPeriodKind
-  /** The month (`YYYY-MM`) or a day of the week the arrows moved to; '' = the current one. */
+  /**
+   * The month (`YYYY-MM`) or a day of the week the arrows moved to; '' = the current one. The page
+   * opens on last month (`defaultPayrollFilters`).
+   */
   anchor: string
   search: string
   role: string
@@ -53,6 +56,31 @@ export const DEFAULT_PAYROLL_FILTERS: PayrollFilters = {
   order: 'asc',
   page: 1,
   pageSize: 50,
+}
+
+/** A UK calendar month (`YYYY-MM`), `offset` months from the one we are in. */
+export function ukMonth(offset = 0, now = new Date()): string {
+  const [year, month] = now
+    .toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
+    .split('-')
+    .map(Number)
+  return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 7)
+}
+
+/**
+ * Where Payroll opens, and where Clear All returns: last month — the month that is over and
+ * waiting to be confirmed and paid.
+ */
+export function defaultPayrollFilters(now = new Date()): PayrollFilters {
+  return { ...DEFAULT_PAYROLL_FILTERS, anchor: ukMonth(-1, now) }
+}
+
+/** Whether the period on screen is the one Payroll opens on (last month). */
+export function isDefaultPayrollPeriod(
+  filters: PayrollFilters,
+  now = new Date(),
+): boolean {
+  return filters.period === 'month' && filters.anchor === ukMonth(-1, now)
 }
 
 /** The query without paging — what the export sends as well. */
@@ -103,9 +131,7 @@ export function viewOnlyFilters(
   filters: PayrollFilters,
   now = new Date(),
 ): PayrollFilters {
-  const thisMonth = now
-    .toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
-    .slice(0, 7)
+  const thisMonth = ukMonth(0, now)
   const running =
     filters.period === 'month' &&
     (!filters.anchor || filters.anchor.slice(0, 7) === thisMonth)
@@ -121,9 +147,15 @@ export function viewOnlyFilters(
  */
 export function usePayroll(viewOnly = false) {
   const user = useAppSelector((state) => String(state.auth.session?.user.id ?? ''))
-  const [chosen, setFilters] = useState(
-    () => readSavedFilters(user) ?? DEFAULT_PAYROLL_FILTERS,
-  )
+  const [chosen, setFilters] = useState((): PayrollFilters => {
+    const saved = readSavedFilters(user)
+    if (!saved) return defaultPayrollFilters()
+    // Saved before Payroll opened on last month: no month then meant "the one we are in", which
+    // nobody chose.
+    return saved.period === 'month' && !saved.anchor
+      ? { ...saved, anchor: ukMonth(-1) }
+      : saved
+  })
   useEffect(() => saveFilters(user, chosen), [user, chosen])
   const filters = viewOnly ? viewOnlyFilters(chosen) : chosen
   const params = toPayrollParams(filters)
@@ -151,10 +183,10 @@ export function usePayroll(viewOnly = false) {
         ...changes,
         page: 'page' in changes ? (changes.page ?? 1) : 1,
       })),
-    /** Back to this month with no search, filter or sort; only the page size is kept. */
+    /** Back to last month with no search, filter or sort; only the page size is kept. */
     reset: () =>
       setFilters((current) => ({
-        ...DEFAULT_PAYROLL_FILTERS,
+        ...defaultPayrollFilters(),
         pageSize: current.pageSize,
       })),
     retry: () => void query.refetch(),

@@ -29,7 +29,8 @@ import { PayrollTable } from '../components/PayrollTable.tsx'
 import { PayrollToolbar } from '../components/PayrollToolbar.tsx'
 import { useEmployeeTabs } from '../hooks/useEmployeeTabs.ts'
 import {
-  DEFAULT_PAYROLL_FILTERS,
+  isDefaultPayrollPeriod,
+  ukMonth,
   toPayrollFilterParams,
   useConfirmPayroll,
   usePayroll,
@@ -162,7 +163,7 @@ export function PayrollPage() {
     canManage &&
     (period
       ? period.kind === 'month' && period.is_current
-      : filters.period === 'month' && !filters.anchor)
+      : filters.period === 'month' && (!filters.anchor || filters.anchor === ukMonth()))
   const toggleTick = (row: PayrollRow) =>
     setTicked((current) => {
       const next = new Map(current)
@@ -427,12 +428,8 @@ export function PayrollPage() {
             </>
           }
           filters={filters}
-          // Another week or month counts too: Clear All returns to this month.
-          hasFilters={
-            payroll.hasFilters ||
-            filters.period !== DEFAULT_PAYROLL_FILTERS.period ||
-            (filters.anchor !== '' && period?.is_current === false)
-          }
+          // Another week or month counts too: Clear All returns to last month.
+          hasFilters={payroll.hasFilters || !isDefaultPayrollPeriod(filters)}
           onChange={payroll.change}
           onReset={payroll.reset}
           canManage={canManage}

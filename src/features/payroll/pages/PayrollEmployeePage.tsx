@@ -41,7 +41,7 @@ import { PayslipPanel } from '../components/PayslipPanel.tsx'
 import { PayslipYearPanel } from '../components/PayslipYearPanel.tsx'
 import { NextSalary, SalaryHistory } from '../components/SalaryHistory.tsx'
 import { useEmployeePayroll } from '../hooks/useEmployeePayroll.ts'
-import { useSalaryRecord } from '../hooks/usePayroll.ts'
+import { ukMonth, useSalaryRecord } from '../hooks/usePayroll.ts'
 import { CONFIRMATION_TONE, rowConfirmation } from '../utils/confirmation.ts'
 import {
   hoursText,
@@ -129,7 +129,8 @@ export function PayrollEmployeePage({
   const week = search.get('week') ?? undefined
   const queryParams = {
     period: kind,
-    ...(kind === 'month' && month ? { month } : {}),
+    // An address with no month opens on last month, like the list.
+    ...(kind === 'month' ? { month: month || ukMonth(-1) } : {}),
     ...(kind === 'week' && week ? { week } : {}),
   }
   const payroll = useEmployeePayroll(ref, queryParams)
