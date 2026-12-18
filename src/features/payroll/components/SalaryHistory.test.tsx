@@ -34,6 +34,29 @@ describe('salary history', () => {
     expect(screen.getByText('planned')).toBeInTheDocument()
   })
 
+  it('shows £0.00 for a salary the backend sent no amount for', () => {
+    const empty = readSalaryRecord({
+      employee: {
+        next_salary: { starts_on: '2027-01-01', salary: null, salary_type: 'monthly' },
+        salary_history: [{ starts_on: null, status: 'current' }],
+      },
+    })
+    renderWithProviders(
+      <>
+        <SalaryHistory record={empty} error={null} onRetry={() => {}} />
+        <NextSalary
+          change={empty.next!}
+          employeeRef="E1"
+          currency="GBP"
+          onDone={() => {}}
+        />
+      </>,
+    )
+    expect(screen.getByText('£0.00')).toBeInTheDocument()
+    expect(screen.getByText(/£0\.00 a month/)).toBeInTheDocument()
+    expect(screen.queryByText('—')).not.toBeInTheDocument()
+  })
+
   it('deletes the planned salary only after the question', async () => {
     const remove = vi
       .spyOn(api.hr, 'deleteSalaryChange')
@@ -91,5 +114,84 @@ describe('salary history', () => {
     expect(
       await screen.findByText('The earliest month is May. Use Back pay.'),
     ).toBeInTheDocument()
+  })
+
+  it('asks for a new amount when the pay type changes, and shows old → new', async () => {
+    const save = vi
+      .spyOn(api.hr, 'saveEmployeeSalary')
+      .mockResolvedValue({ message: 'Salary updated.' })
+    const done = vi.fn()
+    const user = userEvent.setup()
+    renderWithProviders(
+      <SalaryDialog
+        employeeRef="E1"
+        who="Alex"
+        currentType="annual"
+        currentSalary={30000}
+        month=""
+        onClose={() => {}}
+        onDone={done}
+      />,
+    )
+    const amount = screen.getByLabelText('Salary or rate')
+    expect(amount).toHaveValue('30000')
+
+    await user.selectOptions(screen.getByLabelText('Pay type'), 'hourly')
+    // The yearly figure is not an hourly rate: the box empties and must be filled in.
+    expect(amount).toHaveValue('')
+    const month = screen.getByLabelText<HTMLSelectElement>('Starts from')
+    const chosen = month.options[1].value
+    await user.selectOptions(month, chosen)
+    await user.click(screen.getByRole('button', { name: 'Save salary' }))
+    expect(
+      screen.getByText('Enter the new amount for this pay type.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Yes, update' })).not.toBeInTheDocument()
+
+    await user.type(amount, '15')
+    await user.click(screen.getByRole('button', { name: 'Save salary' }))
+    expect(screen.getByText('Hourly').closest('li')).toHaveTextContent(
+      'Pay type: Annual → Hourly',
+    )
+    expect(screen.getByText('£15.00 an hour').closest('li')).toHaveTextContent(
+      'Salary: £30,000.00 a year → £15.00 an hour',
+    )
+    await user.click(screen.getByRole('button', { name: 'Yes, update' }))
+
+    expect(save).toHaveBeenCalledWith('E1', {
+      salary_type: 'hourly',
+      salary: 15,
+      salary_from: chosen,
+    })
+    expect(done).toHaveBeenCalledWith('Salary updated.')
+  })
+
+  it('sends the amount under a new pay type even when the digits are the same', async () => {
+    const save = vi
+      .spyOn(api.hr, 'saveEmployeeSalary')
+      .mockResolvedValue({ message: 'Salary updated.' })
+    const user = userEvent.setup()
+    renderWithProviders(
+      <SalaryDialog
+        employeeRef="E1"
+        who="Alex"
+        currentType="monthly"
+        currentSalary={2500}
+        month=""
+        onClose={() => {}}
+        onDone={() => {}}
+      />,
+    )
+    await user.selectOptions(screen.getByLabelText('Pay type'), 'annual')
+    await user.type(screen.getByLabelText('Salary or rate'), '2500')
+    const month = screen.getByLabelText<HTMLSelectElement>('Starts from')
+    await user.selectOptions(month, month.options[1].value)
+    await user.click(screen.getByRole('button', { name: 'Save salary' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, update' }))
+
+    expect(save).toHaveBeenCalledWith(
+      'E1',
+      expect.objectContaining({ salary_type: 'annual', salary: 2500 }),
+    )
   })
 })

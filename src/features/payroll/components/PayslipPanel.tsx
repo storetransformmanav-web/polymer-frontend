@@ -126,10 +126,15 @@ function PayDetails({
     ...one('NI category', pay.ni_category),
     ...one('Pay period', period.label ?? detailText(pay.period, '', ' – ')),
   ]
+  // Always shown: an amount the backend left out is £0.00.
+  const amount = (label: string, value: unknown): [string, string] => [
+    label,
+    detailText(value, currency) || formatCurrency(0, currency),
+  ]
   const costs: [string, string][] = [
-    ...one('Taxable gross pay', pay.taxable_gross_pay_text || pay.taxable_gross_pay),
-    ...one('Employer NI', pay.employer_ni_text || pay.employer_ni),
-    ...one('Employer pension', pay.employer_pension_text || pay.employer_pension),
+    amount('Taxable gross pay', pay.taxable_gross_pay_text || pay.taxable_gross_pay),
+    amount('Employer NI', pay.employer_ni_text || pay.employer_ni),
+    amount('Employer pension', pay.employer_pension_text || pay.employer_pension),
   ]
   const company =
     typeof pay.company === 'string' ? one('Name', pay.company) : detailRows(pay.company)
@@ -331,7 +336,10 @@ export function PayslipPanel({
           <dt className="text-text-muted">Salary</dt>
           <dd className="m-0 font-bold">
             <Sensitive label="salary">
-              {payslip.salary_text || pay?.salary_text || row.salary_text || '—'}
+              {payslip.salary_text ||
+                pay?.salary_text ||
+                row.salary_text ||
+                formatCurrency(0, currency)}
             </Sensitive>
           </dd>
         </dl>

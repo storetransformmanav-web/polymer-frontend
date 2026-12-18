@@ -100,10 +100,10 @@ export function PayrollDaysTable({ days, currency, isStale }: PayrollDaysTablePr
                   <td className={`${TD} tabular-nums`}>{timeText(day.check_in_time)}</td>
                   <td className={`${TD} tabular-nums`}>{timeText(day.check_out_time)}</td>
                   <td className={`${TD} tabular-nums`}>
-                    {future ? '—' : minutesText(day.worked_minutes)}
+                    {minutesText(day.worked_minutes)}
                   </td>
                   <td className={`${TD} tabular-nums`}>
-                    {day.overtime_minutes > 0 ? minutesText(day.overtime_minutes) : '—'}
+                    {minutesText(day.overtime_minutes)}
                   </td>
                   <td className={`${TD} text-right tabular-nums`}>
                     <Sensitive label="earned">

@@ -18,14 +18,19 @@ export function timeText(value: string | null): string {
   return `${String(hours % 12 || 12).padStart(2, '0')}:${match[2]} ${hours < 12 ? 'AM' : 'PM'}`
 }
 
-/** What a day earned or had deducted: a number is money, text is shown as sent, anything else is a dash. */
+/** An hours figure: the backend's own words ("7h 00m"), else its minutes — "0h 00m" when it sent neither. */
+export function hoursText(written: string | null | undefined, minutes: number): string {
+  return written || minutesText(minutes)
+}
+
+/** What a day earned or had deducted: a number is money, text is shown as sent, nothing is £0.00. */
 export function moneyText(value: unknown, currency: string): string {
   if (typeof value === 'number') return formatCurrency(value, currency)
   if (typeof value === 'string' && value.trim() !== '') {
     const number = Number(value)
     return Number.isFinite(number) ? formatCurrency(number, currency) : value
   }
-  return '—'
+  return formatCurrency(0, currency)
 }
 
 /** The query string that opens a period again: `?period=month&month=2026-12`. */

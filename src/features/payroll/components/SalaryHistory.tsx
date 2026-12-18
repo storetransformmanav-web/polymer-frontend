@@ -37,6 +37,13 @@ function dayText(day: string): string {
   })
 }
 
+/** The backend's words for a salary, else its amount ("£2,500.00 a month"); £0.00 when it sent neither. */
+function salaryWords(change: SalaryChange, currency: string): string {
+  if (change.salary_text) return change.salary_text
+  const per = PER[change.salary_type ?? ''] ?? ''
+  return [formatCurrency(change.salary ?? 0, currency), per].filter(Boolean).join(' ')
+}
+
 /** The planned salary, with a Delete button that asks first. */
 export function NextSalary({
   change,
@@ -51,12 +58,7 @@ export function NextSalary({
 }) {
   const { save, isSaving, error, reset } = useDeleteSalaryChange()
   const [asking, setAsking] = useState(false)
-  const per = PER[change.salary_type ?? ''] ?? ''
-  const pay =
-    change.salary_text ||
-    (change.salary !== null
-      ? [formatCurrency(change.salary, currency), per].filter(Boolean).join(' ')
-      : '—')
+  const pay = salaryWords(change, currency)
   const from = change.starts_on ? dayText(change.starts_on) : ''
 
   async function remove() {
@@ -145,7 +147,7 @@ const STATUS: Record<string, { icon: typeof ClockIcon; classes: string }> = {
 }
 const PAST = { icon: ClockIcon, classes: 'bg-surface text-text-muted' }
 
-function HistoryCard({ change }: { change: SalaryChange }) {
+function HistoryCard({ change, currency }: { change: SalaryChange; currency: string }) {
   const status = change.status ? (STATUS[change.status.toLowerCase()] ?? PAST) : null
   const Icon = change.starts_on ? CalendarIcon : CoinsIcon
   const up = change.change_text?.startsWith('+')
@@ -162,7 +164,7 @@ function HistoryCard({ change }: { change: SalaryChange }) {
           {change.starts_on ? dayText(change.starts_on) : 'Since joining'}
         </span>
         <span className="text-[0.9rem] font-medium">
-          <Sensitive label="salary">{change.salary_text || '—'}</Sensitive>
+          <Sensitive label="salary">{salaryWords(change, currency)}</Sensitive>
         </span>
         {(change.reason || change.change_text) && (
           <div className="flex flex-wrap items-center gap-2 text-[0.82rem]">
@@ -215,10 +217,12 @@ export function SalaryHistory({
   record,
   error,
   onRetry,
+  currency = 'GBP',
 }: {
   record: SalaryRecord | null
   error: string | null
   onRetry: () => void
+  currency?: string
 }) {
   if (error) {
     return (
@@ -245,7 +249,11 @@ export function SalaryHistory({
   return (
     <ul className="m-0 flex list-none flex-col gap-3 p-0">
       {record.history.map((change, index) => (
-        <HistoryCard key={`${change.starts_on}-${index}`} change={change} />
+        <HistoryCard
+          key={`${change.starts_on}-${index}`}
+          change={change}
+          currency={currency}
+        />
       ))}
     </ul>
   )

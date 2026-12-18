@@ -15,7 +15,7 @@ import {
 import { ariaSort, SortButton } from '../../../components/ui/SortButton.tsx'
 import { formatCurrency } from '../../../lib/format.ts'
 import type { PayrollRow, PayrollSort } from '../../../lib/api/payroll.ts'
-import { shortNote } from '../utils/format.ts'
+import { hoursText, shortNote } from '../utils/format.ts'
 import { rowConfirmation, rowDownloaded, rowNetPay } from '../utils/confirmation.ts'
 import { paymentTone, rowPayment } from '../utils/payslipView.ts'
 import { Sensitive } from '../../../components/ui/Sensitive.tsx'
@@ -51,8 +51,9 @@ interface PayrollTableProps {
   onConfirm?: (row: PayrollRow) => void
   /** Employee codes ticked; the checkbox column shows only with `onToggle`. */
   selected?: ReadonlySet<string>
-  onToggle?: (code: string) => void
-  onToggleAll?: (codes: string[], on: boolean) => void
+  /** The row is handed over, so a tick can keep who it is after the page changes. */
+  onToggle?: (row: PayrollRow) => void
+  onToggleAll?: (rows: PayrollRow[], on: boolean) => void
   onRetry: () => void
   onClearFilters: () => void
 }
@@ -147,6 +148,20 @@ function ManagerCells({
   )
 }
 
+/** The leave days of the Days column: red when any were taken, plain when none. */
+function LeaveDays({ days }: { days: number }) {
+  return days > 0 ? (
+    <span
+      className="text-danger font-semibold"
+      title={`${days} leave ${days === 1 ? 'day' : 'days'}`}
+    >
+      {days}
+    </span>
+  ) : (
+    <>{days}</>
+  )
+}
+
 /** What Finance needs beside the total: net pay, who confirmed and whether it was downloaded. */
 function FinanceCells({ row, currency }: { row: PayrollRow; currency: string }) {
   const confirmation = rowConfirmation(row)
@@ -155,7 +170,7 @@ function FinanceCells({ row, currency }: { row: PayrollRow; currency: string }) 
     <>
       <td className={`${TD} tabular-nums`}>
         <Sensitive label={`net pay of ${row.employee.full_name}`}>
-          {rowNetPay(row, currency) || '—'}
+          {rowNetPay(row, currency) || formatCurrency(0, currency)}
         </Sensitive>
       </td>
       <td className={TD}>
@@ -300,8 +315,10 @@ export function PayrollTable({
   const navigate = useNavigate()
   const selectable = onToggle !== undefined
   const columns = (selectable ? 12 : 11) + (canManage ? 1 : 2) - (hidePay ? 3 : 0)
-  const codes = items.map((row) => row.employee.employee_code).filter(Boolean)
-  const allOn = codes.length > 0 && codes.every((code) => selected?.has(code))
+  const tickable = items.filter((row) => row.employee.employee_code)
+  const allOn =
+    tickable.length > 0 &&
+    tickable.every((row) => selected?.has(row.employee.employee_code))
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const toggle = (id: string) =>
     setOpen((current) => {
@@ -364,8 +381,8 @@ export function PayrollTable({
                   type="checkbox"
                   aria-label="Select every employee on this page"
                   checked={allOn}
-                  disabled={codes.length === 0}
-                  onChange={(event) => onToggleAll?.(codes, event.target.checked)}
+                  disabled={tickable.length === 0}
+                  onChange={(event) => onToggleAll?.(tickable, event.target.checked)}
                   className="accent-accent h-4 w-4 cursor-pointer"
                 />
               </th>
@@ -424,7 +441,7 @@ export function PayrollTable({
                               type="checkbox"
                               aria-label={`Select ${row.employee.full_name}`}
                               checked={selected?.has(row.employee.employee_code) ?? false}
-                              onChange={() => onToggle?.(row.employee.employee_code)}
+                              onChange={() => onToggle?.(row)}
                               className="accent-accent h-4 w-4 cursor-pointer"
                             />
                           )}
@@ -474,26 +491,29 @@ export function PayrollTable({
                         <div className="flex flex-wrap items-center gap-2">
                           <span>
                             <Sensitive label={`salary of ${row.employee.full_name}`}>
-                              {row.salary_text || '—'}
+                              {row.salary_text || formatCurrency(0, currency)}
                             </Sensitive>
                           </span>
                           {row.salary_type && <Pill>{row.salary_type}</Pill>}
                         </div>
                       </td>
                       <td className={`${TD} tabular-nums`}>
-                        {row.salary_type
-                          ? `${row.working_days} / ${row.present_days} / ${row.paid_leave_days + row.unpaid_leave_days}`
-                          : '—'}
+                        {`${row.working_days} / ${row.present_days} / `}
+                        <LeaveDays days={row.paid_leave_days + row.unpaid_leave_days} />
                       </td>
                       <td className={TD}>
-                        <div className="font-medium">{row.worked || '—'}</div>
+                        <div className="font-medium">
+                          {hoursText(row.worked, row.worked_minutes)}
+                        </div>
                         {row.expected && (
                           <div className="text-text-muted text-[0.74rem]">
                             of {row.expected}
                           </div>
                         )}
                       </td>
-                      <td className={TD}>{row.overtime || '—'}</td>
+                      <td className={TD}>
+                        {hoursText(row.overtime, row.overtime_minutes)}
+                      </td>
                       {!hidePay && (
                         <td className={TD}>
                           <span
@@ -518,7 +538,7 @@ export function PayrollTable({
                                   </span>
                                 )}
                                 <span className="block">
-                                  {shortNote(row.note) || '—'}
+                                  {shortNote(row.note) || formatCurrency(0, currency)}
                                 </span>
                               </>
                             )}

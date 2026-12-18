@@ -1,11 +1,14 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../../lib/api/ApiError.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import { payrollResponseSchema } from '../../../lib/api/payroll.ts'
 import { payslipResponseSchema } from '../../../lib/api/payslips.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { buildPayslipBody, startPayslipDraft } from '../utils/payslipDraft.ts'
+import { PayslipDialog } from './PayslipDialog.tsx'
 import { PayslipPanel } from './PayslipPanel.tsx'
 
 const row = payrollResponseSchema.parse({
@@ -81,6 +84,96 @@ describe('a payslip follows its stage', () => {
     expect(button('Download PDF')).toBeInTheDocument()
     expect(button('Edit amounts')).not.toBeInTheDocument()
     expect(button('Mark as paid')).not.toBeInTheDocument()
+  })
+})
+
+/** The panel with a button that moves it to the next month, as the period picker does. */
+function NextMonth() {
+  const [month, setMonth] = useState('2026-11')
+  return (
+    <>
+      <button type="button" onClick={() => setMonth('2026-12')}>
+        Next month
+      </button>
+      <PayslipPanel
+        row={row}
+        month={month}
+        monthLabel={month}
+        currency="GBP"
+        onNotice={() => {}}
+      />
+    </>
+  )
+}
+
+describe('changing the month', () => {
+  it('never shows the previous month’s payslip, or its buttons, while the next loads', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payslip').mockImplementation((_ref, month) =>
+      month === '2026-11'
+        ? Promise.resolve(
+            slip({
+              stage: 'ready',
+              status: 'pending',
+              month_label: 'November 2026',
+              pay: {},
+            }),
+          )
+        : new Promise(() => {}),
+    )
+    renderWithProviders(<NextMonth />)
+    expect(
+      await screen.findByRole('button', { name: 'Mark as paid' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Next month' }))
+
+    // December is still loading: nothing of November's can be pressed for it.
+    expect(button('Mark as paid')).not.toBeInTheDocument()
+    expect(button('Edit amounts')).not.toBeInTheDocument()
+    expect(button('Download PDF')).not.toBeInTheDocument()
+    expect(screen.queryByText('November 2026')).not.toBeInTheDocument()
+  })
+})
+
+describe('editing a payslip', () => {
+  const openEditor = () =>
+    renderWithProviders(
+      <PayslipDialog
+        row={row}
+        month="2026-11"
+        monthLabel="November 2026"
+        currency="GBP"
+        onClose={() => {}}
+        onDone={() => {}}
+      />,
+    )
+
+  it('offers no form while the saved payslip can’t be read, then the saved lines', async () => {
+    const user = userEvent.setup()
+    const read = vi
+      .spyOn(api.hr, 'payslip')
+      .mockRejectedValueOnce(new ApiError('The server is busy.', { status: 503 }))
+      .mockResolvedValue(
+        slip({
+          stage: 'ready',
+          amounts: { other_payments: [{ label: 'Bonus', amount: 50 }] },
+        }),
+      )
+    openEditor()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The saved payslip could not be read',
+    )
+    // Without the saved lines, a new line would have replaced them.
+    expect(button('Save payslip')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: 'Other payments' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByDisplayValue('Bonus')).toBeInTheDocument()
+    expect(read).toHaveBeenCalledTimes(2)
   })
 })
 

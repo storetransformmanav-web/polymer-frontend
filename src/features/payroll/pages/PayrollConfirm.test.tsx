@@ -12,6 +12,7 @@ import {
   payrollResponseSchema,
   readPayrollConfirm,
 } from '../../../lib/api/payroll.ts'
+import { readSalaryRecord } from '../../../lib/api/salary.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { DEFAULT_PAYROLL_FILTERS, viewOnlyFilters } from '../hooks/usePayroll.ts'
 import { PayrollPage } from './PayrollPage.tsx'
@@ -108,7 +109,7 @@ describe('confirming pay', () => {
     open(signedIn('hr', HR))
 
     await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
-    await user.click(screen.getByRole('button', { name: 'Yes, confirm' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, confirm (1)' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(confirm).toHaveBeenCalledWith({
@@ -203,6 +204,89 @@ describe('confirming pay', () => {
     ).toBeEnabled()
   })
 
+  it('confirms people ticked on another page too, and keeps the unsaved ones ticked', async () => {
+    const user = userEvent.setup()
+    const BEA = {
+      ...ROW,
+      employee: { user_id: 'u-2', employee_code: 'PBP-2002', full_name: 'Bea Khan' },
+    }
+    const pageOf = (row: object, page: number) =>
+      payrollResponseSchema.parse({
+        period: PERIOD,
+        settings: { currency: 'GBP' },
+        items: [row],
+        totals: {},
+        page,
+        page_size: 1,
+        total: 2,
+        total_pages: 2,
+      })
+    vi.spyOn(api.hr, 'payroll').mockImplementation(async (params) =>
+      params.page === 2 ? pageOf(BEA, 2) : pageOf(ROW, 1),
+    )
+    const confirm = vi.spyOn(api.hr, 'confirmPayroll').mockResolvedValue(
+      readPayrollConfirm({
+        message: 'Pay confirmed.',
+        changed: ['PBP-2001'],
+        skipped: [
+          {
+            employee_code: 'PBP-2002',
+            full_name: 'Bea Khan',
+            reason: 'This month is paid.',
+          },
+        ],
+      }),
+    )
+    open(signedIn('hr', HR))
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
+    await user.click(screen.getByRole('button', { name: 'Page 2' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Bea Khan' }))
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Yes, confirm (2)' }))
+
+    expect(confirm).toHaveBeenCalledWith({
+      month: '2026-11',
+      employees: ['PBP-2001', 'PBP-2002'],
+      status: 'confirmed',
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bea Khan: This month is paid.',
+    )
+    // Alex was saved and is no longer ticked; Bea was not, and stays ticked to try again.
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Select Bea Khan' })).toBeChecked()
+  })
+
+  it('keeps a problem on screen until it is dismissed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+      vi.spyOn(api.hr, 'confirmPayroll').mockResolvedValue(
+        readPayrollConfirm({
+          changed: [],
+          skipped: [{ employee_code: 'PBP-2001', reason: 'This month is paid.' }],
+        }),
+      )
+      open(signedIn('hr', HR))
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Confirm pay for Alex Morgan' }),
+      )
+      const alert = await screen.findByRole('alert')
+      act(() => {
+        vi.advanceTimersByTime(20_000)
+      })
+      expect(alert).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Dismiss message' }))
+      expect(alert).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows the confirmation label, and offers nothing to press unless allowed', async () => {
     vi.spyOn(api.hr, 'payroll').mockResolvedValue(
       answer({
@@ -280,6 +364,41 @@ describe('confirming pay', () => {
     expect(download.mock.calls[0]?.[0]).toMatchObject({ employees: 'PBP-2001' })
   })
 
+  it('confirms pay on an employee’s page only for a month, never for a week', async () => {
+    const user = userEvent.setup()
+    const WEEK = {
+      kind: 'week',
+      label: '30 Nov – 6 Dec 2026',
+      date_from: '2026-11-30',
+      date_to: '2026-12-06',
+    }
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    vi.spyOn(api.hr, 'salaryRecord').mockResolvedValue(readSalaryRecord({}))
+    vi.spyOn(api.hr, 'employeePayroll').mockImplementation(async (_ref, params) =>
+      employeePayrollResponseSchema.parse({
+        period: params.period === 'week' ? WEEK : PERIOD,
+        settings: {},
+        row: ROW,
+        days: [],
+      }),
+    )
+    const confirm = vi
+      .spyOn(api.hr, 'confirmPayroll')
+      .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
+
+    const week = open(signedIn('hr', HR), '/hrms/payroll/u-1?period=week&week=2026-11-30')
+    expect(await screen.findByText(/Pay is confirmed by month/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+    week.unmount()
+
+    open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-11')
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, confirm' }))
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ month: '2026-11', employees: ['PBP-2001'] }),
+    )
+  })
+
   it('shows only the daily details to Finance on an employee’s page', async () => {
     vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
     vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
@@ -301,5 +420,80 @@ describe('confirming pay', () => {
     ).not.toBeInTheDocument()
     const page = within(screen.getByRole('article'))
     expect(page.getByRole('button', { name: 'Download CSV' })).toBeInTheDocument()
+  })
+})
+
+describe('figures the backend left out', () => {
+  // No hours in words or minutes, no pay, no salary and no note: every number field shows 0.
+  const BARE = { employee: ROW.employee, confirmation: ROW.confirmation }
+
+  it('shows 0 in the list and its figure cards', async () => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(BARE))
+    open(signedIn('hr', HR))
+
+    const row = await screen.findByRole('row', { name: /Alex Morgan/ })
+    expect(within(row).getByText('0 / 0 / 0')).toBeInTheDocument()
+    expect(within(row).getAllByText('0h 00m')).toHaveLength(2)
+    // The salary and the total pay.
+    expect(within(row).getAllByText('£0.00')).toHaveLength(2)
+    // The Worked and Overtime cards, and the Total pay card.
+    expect(screen.getAllByText('0h 00m')).toHaveLength(4)
+    expect(screen.getAllByText('£0.00')).toHaveLength(3)
+  })
+
+  it('shows the leave days in red only when some were taken', async () => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(
+      answer({
+        ...BARE,
+        working_days: 21,
+        present_days: 4,
+        paid_leave_days: 1,
+        unpaid_leave_days: 1.5,
+      }),
+    )
+    open(signedIn('hr', HR))
+
+    const row = await screen.findByRole('row', { name: /Alex Morgan/ })
+    const cells = within(row)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent)
+    expect(cells).toContain('21 / 4 / 2.5')
+    expect(within(row).getByTitle('2.5 leave days')).toHaveClass('text-danger')
+  })
+
+  it('leaves a 0 for leave in the usual colour', async () => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(BARE))
+    open(signedIn('hr', HR))
+
+    const row = await screen.findByRole('row', { name: /Alex Morgan/ })
+    expect(within(row).queryByTitle(/leave day/)).not.toBeInTheDocument()
+  })
+
+  it('shows 0 on an employee’s days, past and still to come', async () => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(BARE))
+    vi.spyOn(api.hr, 'salaryRecord').mockResolvedValue(readSalaryRecord({}))
+    vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+      employeePayrollResponseSchema.parse({
+        period: PERIOD,
+        settings: { currency: 'GBP' },
+        row: BARE,
+        days: [
+          { date: '2026-11-02', weekday: 'Mon', status: 'absent', label: 'Absent' },
+          { date: '2026-11-30', weekday: 'Mon', status: null },
+        ],
+      }),
+    )
+    open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-11')
+
+    for (const day of [/02 Nov 2026/, /30 Nov 2026/]) {
+      const row = await screen.findByRole('row', { name: day })
+      // Worked and overtime; what the day earned and had deducted.
+      expect(within(row).getAllByText('0h 00m')).toHaveLength(2)
+      expect(within(row).getAllByText('£0.00')).toHaveLength(2)
+    }
+    // The salary card: the label's row holds £0.00, not a dash.
+    const card = screen.getByText('Salary Information').closest('section')!
+    const salary = within(card).getByText('Salary', { exact: true }).closest('div')!
+    expect(within(salary).getByText('£0.00')).toBeInTheDocument()
   })
 })

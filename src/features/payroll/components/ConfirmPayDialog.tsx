@@ -43,6 +43,8 @@ export function ConfirmPayDialog({
   const [reason, setReason] = useState('')
   const [warnings, setWarnings] = useState<string[]>([])
   const [anyway, setAnyway] = useState(false)
+  // Nothing more this window can do: the backend refused, warnings accepted or not.
+  const [stuck, setStuck] = useState(false)
   const write = useConfirmPayroll()
   const count = request.employees.length
   const who = `${count} ${count === 1 ? 'employee' : 'employees'}`
@@ -50,31 +52,42 @@ export function ConfirmPayDialog({
   const more = count - names.length
 
   async function send() {
+    const codes = request.employees.map((item) => item.code)
     try {
       const answer = await write.save({
-        employees: request.employees.map((item) => item.code),
+        employees: codes,
         status: request.status,
         month: dateFrom.slice(0, 7),
         ...(anyway ? { accept_warnings: true } : {}),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       })
-      if (answer.blocked && !anyway) {
-        setWarnings(answer.warnings.length ? answer.warnings : [answer.message])
-        setAnyway(
-          confirming &&
-            (!answer.skipped.length || answer.skipped.some((skip) => skip.canAccept)),
+      const skipped = new Set(answer.skipped.map((skip) => skip.code))
+      const nothingSaved =
+        answer.blocked ||
+        (answer.skipped.length > 0 && codes.every((code) => skipped.has(code)))
+      if (nothingSaved) {
+        // The window stays open with the reasons; it never closes as if it were saved.
+        setWarnings(
+          answer.warnings.length
+            ? answer.warnings
+            : [answer.message || 'Nothing was saved.'],
         )
+        const canAccept =
+          confirming &&
+          !anyway &&
+          (!answer.skipped.length || answer.skipped.some((skip) => skip.canAccept))
+        setAnyway(canAccept)
+        setStuck(!canAccept)
         return
       }
       onDone([answer.message, ...answer.warnings].filter(Boolean).join(' '))
     } catch (error) {
-      // A refusal that accepting the warnings may get past; anything else stays a refusal.
-      if (
-        confirming &&
-        error instanceof ApiError &&
-        (error.status === 409 || error.status === 422)
-      )
-        setAnyway(true)
+      // A refusal that accepting the warnings may get past; anything else stays a refusal. One
+      // that comes even with the warnings accepted is final. A lost connection can be tried again.
+      const refusal =
+        error instanceof ApiError && (error.status === 409 || error.status === 422)
+      if (refusal && confirming && !anyway) setAnyway(true)
+      else if (refusal && anyway) setStuck(true)
     }
   }
 
@@ -99,22 +112,24 @@ export function ConfirmPayDialog({
             onClick={onClose}
             className={GHOST}
           >
-            Cancel
+            {stuck ? 'Close' : 'Cancel'}
           </button>
-          <button
-            type="button"
-            disabled={write.isSaving}
-            onClick={() => void send()}
-            className={SOLID}
-          >
-            {write.isSaving
-              ? 'Saving…'
-              : anyway
-                ? 'Confirm anyway'
-                : confirming
-                  ? 'Yes, confirm'
-                  : 'Yes, set it'}
-          </button>
+          {!stuck && (
+            <button
+              type="button"
+              disabled={write.isSaving}
+              onClick={() => void send()}
+              className={SOLID}
+            >
+              {write.isSaving
+                ? 'Saving…'
+                : anyway
+                  ? 'Confirm anyway'
+                  : confirming
+                    ? 'Yes, confirm'
+                    : 'Yes, set it'}
+            </button>
+          )}
         </>
       }
     >
@@ -127,6 +142,13 @@ export function ConfirmPayDialog({
         {names.join(', ')}
         {more > 0 ? ` and ${more} more` : ''}
       </p>
+      {stuck && (
+        <FormMessage tone="error">
+          {request.employees.length === 1
+            ? 'Nothing was saved. Fix the reason below, then try again.'
+            : 'Nothing was saved. Fix the reasons below, then try again.'}
+        </FormMessage>
+      )}
       {warnings.length > 0 && (
         <ul
           role="alert"

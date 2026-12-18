@@ -124,8 +124,9 @@ export function PayslipDialog(props: PayslipDialogProps) {
   const { row, month, onClose } = props
   const ref = row.employee.employee_code || row.employee.user_id
   const loaded = usePayslip(ref, month)
-  // The saved amounts come first, so the form opens with what HR already entered.
-  if (loaded.isPending) {
+  // The saved amounts come first, so the form opens with what HR already entered. When they
+  // can't be read the form is not offered: a list saved over unread lines would replace them.
+  if (loaded.isPending || loaded.error) {
     return (
       <Dialog
         title={`Payslip for ${row.employee.full_name}`}
@@ -133,21 +134,39 @@ export function PayslipDialog(props: PayslipDialogProps) {
         wide
         onClose={onClose}
         footer={
-          <button
-            type="button"
-            data-autofocus
-            onClick={onClose}
-            className={`${BUTTON} border-border bg-bg text-text hover:border-accent`}
-          >
-            Close
-          </button>
+          <>
+            <button
+              type="button"
+              data-autofocus
+              onClick={onClose}
+              className={`${BUTTON} border-border bg-bg text-text hover:border-accent`}
+            >
+              Close
+            </button>
+            {loaded.error && (
+              <button
+                type="button"
+                disabled={loaded.isFetching}
+                onClick={loaded.retry}
+                className={`${BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
+              >
+                {loaded.isFetching ? 'Trying again…' : 'Try again'}
+              </button>
+            )}
+          </>
         }
       >
-        <div aria-busy="true" className="flex flex-col gap-2">
-          {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="bg-border h-8 animate-pulse rounded" />
-          ))}
-        </div>
+        {loaded.error ? (
+          <FormMessage tone="error">
+            {`The saved payslip could not be read, so it can't be changed yet. ${loaded.error}`}
+          </FormMessage>
+        ) : (
+          <div aria-busy="true" className="flex flex-col gap-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="bg-border h-8 animate-pulse rounded" />
+            ))}
+          </div>
+        )}
       </Dialog>
     )
   }

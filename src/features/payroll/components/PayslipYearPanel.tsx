@@ -84,10 +84,7 @@ export function PayslipYearPanel({
                 </td>
                 <td className="px-3 py-2.5 tabular-nums">
                   <Sensitive label={`net pay, ${item.month_label || item.month}`}>
-                    {item.net_pay_text ||
-                      (item.net_pay != null
-                        ? formatCurrency(item.net_pay, currency)
-                        : '—')}
+                    {item.net_pay_text || formatCurrency(item.net_pay ?? 0, currency)}
                   </Sensitive>
                 </td>
                 <td className="px-3 py-2.5">

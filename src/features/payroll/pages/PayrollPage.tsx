@@ -11,6 +11,7 @@ import {
   ClockIcon,
   PoundIcon,
   UsersIcon,
+  XIcon,
 } from '../../../components/ui/icons.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
@@ -36,7 +37,8 @@ import {
 } from '../hooks/usePayroll.ts'
 import { PayrollEmployeePage } from './PayrollEmployeePage.tsx'
 import { rowConfirmation } from '../utils/confirmation.ts'
-import { periodQuery } from '../utils/format.ts'
+import { minutesText, periodQuery } from '../utils/format.ts'
+import { formatCurrency } from '../../../lib/format.ts'
 import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 const NOTICE_MS = 8000
@@ -47,7 +49,18 @@ const CARD =
 const SMALL_BUTTON =
   'border-border bg-bg text-text hover:border-accent inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 
-const NONE: ReadonlySet<string> = new Set()
+/** What a tick remembers, so a person ticked on another page can still be confirmed. */
+interface TickedRow {
+  name: string
+  canConfirm: boolean
+}
+type Ticks = ReadonlyMap<string, TickedRow>
+const NONE: Ticks = new Map()
+
+const tickedRow = (row: PayrollRow): TickedRow => ({
+  name: row.employee.full_name || row.employee.employee_code,
+  canConfirm: row.can_confirm === true,
+})
 
 /**
  * HRMS → Payroll (administrators, HR, and Finance with view access only; the backend refuses anyone else with a 403 shown as its own message).
@@ -67,15 +80,23 @@ export function PayrollPage() {
   const [notice, setNotice] = useState<string | null>(null)
   // The row whose payslip is being edited (months only: a payslip belongs to one month).
   const [payslipRow, setPayslipRow] = useState<PayrollRow | null>(null)
-  // Ticked employee IDs, forgotten when the period, search or a filter changes (not the page).
+  // Ticked employees by ID, forgotten when the period, search or a filter changes (not the page).
   const tickKey = JSON.stringify(toPayrollFilterParams(filters))
-  const [tick, setTick] = useState({ key: '', codes: NONE })
-  const ticked = tick.key === tickKey ? tick.codes : NONE
-  const setTicked = (change: (current: ReadonlySet<string>) => ReadonlySet<string>) =>
+  const [tick, setTick] = useState<{ key: string; rows: Ticks }>({ key: '', rows: NONE })
+  const ticked = tick.key === tickKey ? tick.rows : NONE
+  const tickedCodes = [...ticked.keys()]
+  const setTicked = (change: (current: Ticks) => Ticks) =>
     setTick((current) => ({
       key: tickKey,
-      codes: change(current.key === tickKey ? current.codes : NONE),
+      rows: change(current.key === tickKey ? current.rows : NONE),
     }))
+  /** Takes these off the ticks, whatever page or filter is on screen by then. */
+  const untick = (codes: string[]) =>
+    setTick((current) => {
+      const rows = new Map(current.rows)
+      for (const code of codes) rows.delete(code)
+      return { ...current, rows }
+    })
   const [paying, setPaying] = useState(false)
   const confirmWrite = useConfirmPayroll()
   const { sent, remember } = useSentConfirmations()
@@ -111,21 +132,29 @@ export function PayrollPage() {
     data?.items.find((row) => (row.employee.user_id || row.employee.employee_code) === id)
       ?.employee.full_name
 
+  // A success line goes by itself; a problem stays until it is dismissed or the next action.
+  const announce = (message: string) => {
+    setProblem(null)
+    setNotice(message)
+  }
   useEffect(() => {
-    if (!notice && !problem) return undefined
-    const timer = window.setTimeout(() => {
-      setNotice(null)
-      setProblem(null)
-    }, NOTICE_MS)
+    if (!notice) return undefined
+    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS)
     return () => window.clearTimeout(timer)
-  }, [notice, problem])
+  }, [notice])
 
   const totals = data?.totals
   const settings = data?.settings
   const period = data?.period
+  // Confirming, paying and payslips act on the month the rows on screen are for: not while the
+  // previous answer is still shown, nor while a week's rows are on screen after Month was chosen.
+  const monthOnScreen =
+    filters.period === 'month' &&
+    (period?.kind || 'month') === 'month' &&
+    !payroll.isShowingPrevious
   // A payslip is for one calendar month: the answer's own first day names it (YYYY-MM).
   const payslipMonth =
-    filters.period === 'month' && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
+    monthOnScreen && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
       ? (period?.date_from ?? '').slice(0, 7)
       : ''
   // The running month is not over, so a manager's list leaves the pay columns out.
@@ -134,18 +163,19 @@ export function PayrollPage() {
     (period
       ? period.kind === 'month' && period.is_current
       : filters.period === 'month' && !filters.anchor)
-  const toggleTick = (code: string) =>
+  const toggleTick = (row: PayrollRow) =>
     setTicked((current) => {
-      const next = new Set(current)
-      if (!next.delete(code)) next.add(code)
+      const next = new Map(current)
+      const code = row.employee.employee_code
+      if (!next.delete(code)) next.set(code, tickedRow(row))
       return next
     })
-  const toggleTicks = (codes: string[], on: boolean) =>
+  const toggleTicks = (rows: PayrollRow[], on: boolean) =>
     setTicked((current) => {
-      const next = new Set(current)
-      for (const code of codes) {
-        if (on) next.add(code)
-        else next.delete(code)
+      const next = new Map(current)
+      for (const row of rows) {
+        if (on) next.set(row.employee.employee_code, tickedRow(row))
+        else next.delete(row.employee.employee_code)
       }
       return next
     })
@@ -164,15 +194,16 @@ export function PayrollPage() {
     }
   })
   const rowsByCode = new Map(items.map((row) => [row.employee.employee_code, row]))
-  // Only what the API allows: a row it doesn't mark `true` is left out of the request.
+  // Every ticked person, on this page or another, that the API allows: a row it doesn't mark
+  // `true` is left out of the request. A row on screen has the latest word; one ticked on
+  // another page is what it said when it was ticked.
   const toConfirm: ConfirmRequest = {
     status: 'confirmed',
-    employees: [...ticked]
-      .filter((code) => rowsByCode.get(code)?.can_confirm === true)
-      .map((code) => ({
-        code,
-        name: rowsByCode.get(code)?.employee.full_name || code,
-      })),
+    employees: [...ticked].flatMap(([code, saved]) => {
+      const row = rowsByCode.get(code)
+      const allowed = row ? row.can_confirm === true : saved.canConfirm
+      return allowed ? [{ code, name: row?.employee.full_name || saved.name }] : []
+    }),
   }
   /**
    * Sends at once, with no question; the row shows Yes first and goes back only if it can't be
@@ -223,7 +254,8 @@ export function PayrollPage() {
         setProblem(text || 'Nothing was saved.')
         return
       }
-      setTicked(() => NONE)
+      // Whoever was not saved stays ticked, to try again.
+      untick(saved)
       if (unsaved.length) setProblem(text || 'Some were not saved.')
       else setNotice(text || 'Saved.')
     } catch (error) {
@@ -235,7 +267,10 @@ export function PayrollPage() {
     typeof value === 'number' ? value.toLocaleString('en-GB') : null
   const confirmedCount = counted(totals?.confirmed)
   const notConfirmedCount = counted(totals?.not_confirmed)
+  // A dash only until the first answer; after that a figure the backend left out is 0.
   const dash = '—'
+  const noTime = minutesText(0)
+  const noMoney = formatCurrency(0, settings?.currency || 'GBP')
   const cards: Kpi[] = [
     {
       label: 'Total employees',
@@ -252,19 +287,23 @@ export function PayrollPage() {
     },
     {
       label: 'Worked',
-      value: totals?.worked || dash,
+      value: totals ? totals.worked || noTime : dash,
       info: 'Hours worked by everyone in this period',
       icon: ClockIcon,
     },
     {
       label: 'Overtime',
-      value: totals?.overtime || dash,
+      value: totals ? totals.overtime || noTime : dash,
       info: 'Overtime hours in this period',
       icon: ClockIcon,
     },
     {
       label: 'Total pay',
-      value: <Sensitive label="total pay">{totals?.total_pay_text || dash}</Sensitive>,
+      value: (
+        <Sensitive label="total pay">
+          {totals ? totals.total_pay_text || noMoney : dash}
+        </Sensitive>
+      ),
       info: 'What the backend worked out for this period',
       icon: PoundIcon,
       tone: 'good',
@@ -330,7 +369,21 @@ export function PayrollPage() {
           </div>
         )}
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
-        {problem && <FormMessage tone="error">{problem}</FormMessage>}
+        {problem && (
+          <div className="flex items-start gap-1">
+            <div className="min-w-0 flex-1">
+              <FormMessage tone="error">{problem}</FormMessage>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss message"
+              onClick={() => setProblem(null)}
+              className="text-text-muted hover:text-text shrink-0 cursor-pointer border-none bg-transparent p-2"
+            >
+              <XIcon width={16} height={16} />
+            </button>
+          </div>
+        )}
 
         <KpiCards compact items={cards} />
 
@@ -340,7 +393,7 @@ export function PayrollPage() {
           params={toPayrollFilterParams(filters)}
           label={period?.label || 'payroll'}
           total={data?.total ?? 0}
-          selected={[...ticked]}
+          selected={tickedCodes}
           visible={!activeRef}
         />
 
@@ -397,7 +450,7 @@ export function PayrollPage() {
           {ticked.size > 0 && (
             <div className="border-border bg-accent-tint/60 flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
               <span className="text-[0.85rem] font-bold">{ticked.size} selected</span>
-              {canManage && filters.period === 'month' && (
+              {canManage && monthOnScreen && (
                 <>
                   <button
                     type="button"
@@ -408,7 +461,7 @@ export function PayrollPage() {
                     className={`${SMALL_BUTTON} bg-accent text-accent-contrast border-transparent`}
                   >
                     <CheckCircleIcon width={16} height={16} />
-                    Yes, confirm
+                    Yes, confirm ({toConfirm.employees.length})
                   </button>
                   {payslipMonth && (
                     <button
@@ -449,7 +502,7 @@ export function PayrollPage() {
               canManage={canManage}
               hidePay={hidePay}
               onConfirm={
-                period && canManage && filters.period === 'month'
+                period && canManage && monthOnScreen
                   ? (row) =>
                       void sendConfirmation({
                         status: 'confirmed',
@@ -462,7 +515,7 @@ export function PayrollPage() {
                       })
                   : undefined
               }
-              selected={ticked}
+              selected={new Set(tickedCodes)}
               onToggle={toggleTick}
               onToggleAll={toggleTicks}
               onEditPayslip={
@@ -495,13 +548,13 @@ export function PayrollPage() {
         <PayDialog
           month={payslipMonth}
           monthLabel={period?.label ?? ''}
-          employees={[...ticked]}
+          employees={tickedCodes}
           who={ticked.size === 1 ? 'the selected employee' : `${ticked.size} employees`}
           onClose={() => setPaying(false)}
           onDone={(message) => {
             setPaying(false)
             setTicked(() => NONE)
-            setNotice(message)
+            announce(message)
           }}
         />
       )}
@@ -515,7 +568,7 @@ export function PayrollPage() {
           onClose={() => setPayslipRow(null)}
           onDone={(message) => {
             setPayslipRow(null)
-            setNotice(message)
+            announce(message)
           }}
         />
       )}
@@ -526,7 +579,7 @@ export function PayrollPage() {
           onClose={() => setSettingsOpen(false)}
           onDone={(message) => {
             setSettingsOpen(false)
-            setNotice(message)
+            announce(message)
           }}
         />
       )}

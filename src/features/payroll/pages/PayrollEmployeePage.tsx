@@ -42,6 +42,7 @@ import { useEmployeePayroll } from '../hooks/useEmployeePayroll.ts'
 import { useSalaryRecord } from '../hooks/usePayroll.ts'
 import { CONFIRMATION_TONE, rowConfirmation } from '../utils/confirmation.ts'
 import {
+  hoursText,
   stampText,
   withoutColumn,
   withoutFooterRows,
@@ -141,9 +142,15 @@ export function PayrollEmployeePage({
   const { canManage } = useAccess('payroll')
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null)
   const [downloadOpen, setDownloadOpen] = useState(false)
+  // Pay is confirmed and paid by month. Only once the month asked for is the one on screen: not
+  // in Week view, and not while the previous period is still shown as the next one loads.
+  const monthOnScreen =
+    kind === 'month' &&
+    (period?.kind || 'month') === 'month' &&
+    !payroll.isShowingPrevious
   // A payslip is for a calendar month; the answer's own first day names it (YYYY-MM).
   const payslipMonth =
-    kind === 'month' && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
+    monthOnScreen && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
       ? (period?.date_from ?? '').slice(0, 7)
       : ''
   const payslipRef = row?.employee.employee_code || row?.employee.user_id || ''
@@ -214,20 +221,21 @@ export function PayrollEmployeePage({
     },
     {
       label: 'Worked',
-      value: row?.worked || dash,
+      value: row ? hoursText(row.worked, row.worked_minutes) : dash,
       info: 'Hours worked from attendance',
       icon: ClockIcon,
     },
     {
       label: 'Overtime',
-      value: row?.overtime || dash,
+      value: row ? hoursText(row.overtime, row.overtime_minutes) : dash,
       info: 'Hours over the expected day plus grace',
       icon: ClockIcon,
     },
   ]
 
+  // A dash only until the answer arrives; after that an amount the backend left out is £0.00.
   const money = (value: number | null | undefined) =>
-    value != null ? formatCurrency(value, currency) : dash
+    row ? formatCurrency(value ?? 0, currency) : dash
   const emp = row?.employee
   const confirmation = row ? rowConfirmation(row) : null
   const code = emp?.employee_code ?? ''
@@ -389,7 +397,7 @@ export function PayrollEmployeePage({
                 icon={PoundIcon}
                 label="Salary"
                 sensitive
-                value={salary?.salaryText || row?.salary_text || dash}
+                value={salary?.salaryText || row?.salary_text || money(null)}
               />
               <InfoRow
                 icon={ClockIcon}
@@ -505,7 +513,12 @@ export function PayrollEmployeePage({
                 >
                   {confirmation?.label ?? '—'}
                 </span>
-                {canManage && code && (
+                {canManage && code && kind === 'week' && (
+                  <span className="text-text-muted ml-auto text-[0.78rem]">
+                    Pay is confirmed by month. Switch to Month to confirm it.
+                  </span>
+                )}
+                {canManage && code && payslipMonth && (
                   <div className="ml-auto flex flex-wrap gap-2">
                     {row.can_undo === true && (
                       <button
@@ -561,9 +574,17 @@ export function PayrollEmployeePage({
               >
                 <SalaryHistory
                   record={salary}
+                  currency={currency}
                   error={salaryRecord.error}
                   onRetry={salaryRecord.retry}
                 />
+              </div>
+            ) : view === 'payslip' && row && payroll.isShowingPrevious ? (
+              // The period is changing: no other month's payslip in the meantime.
+              <div className="flex flex-col gap-2 p-4" aria-busy="true">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div key={i} className="bg-border h-6 animate-pulse rounded" />
+                ))}
               </div>
             ) : view === 'payslip' && row ? (
               <PayslipPanel
@@ -600,10 +621,10 @@ export function PayrollEmployeePage({
           </section>
         </div>
       </div>
-      {confirmRequest && period && (
+      {confirmRequest && period && payslipMonth && (
         <ConfirmPayDialog
           request={confirmRequest}
-          dateFrom={period.date_from}
+          dateFrom={`${payslipMonth}-01`}
           periodLabel={period.label}
           onClose={() => setConfirmRequest(null)}
           onDone={(message) => {
@@ -638,6 +659,7 @@ export function PayrollEmployeePage({
                   : null
           }
           month={payslipMonth}
+          currency={currency}
           onClose={() => setSalaryOpen(false)}
           onDone={(message) => {
             setSalaryOpen(false)

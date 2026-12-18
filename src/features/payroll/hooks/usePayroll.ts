@@ -177,7 +177,11 @@ export function useSavePayrollSettings() {
   }
 }
 
-/** One employee's payslip for a month (`GET /hr/payroll/payslips/{ref}`), asked for only when `enabled`. */
+/**
+ * One employee's payslip for a month (`GET /hr/payroll/payslips/{ref}`), asked for only when
+ * `enabled`. Another month's payslip is never shown in its place while it loads: its buttons
+ * (Mark as paid, Edit, Reopen, PDF) act on the month asked for.
+ */
 export function usePayslip(ref: string, month: string, enabled = true) {
   const on = enabled && ref !== '' && /^\d{4}-\d{2}$/.test(month)
   const query = useQuery({
@@ -185,7 +189,6 @@ export function usePayslip(ref: string, month: string, enabled = true) {
     queryFn: () => api.hr.payslip(ref, month),
     enabled: on,
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
   })
   return {
     payslip: query.data?.payslip ?? null,

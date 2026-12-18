@@ -8,6 +8,7 @@ import {
   RefreshIcon,
 } from '../../../components/ui/icons.tsx'
 import { PAYROLL_SALARY_TYPES } from '../../../lib/api/payroll.ts'
+import { formatCurrency } from '../../../lib/format.ts'
 import {
   PAYMENT_METHODS,
   type EmployeeSalaryBody,
@@ -326,13 +327,24 @@ export function ReopenDialog({
   )
 }
 
-/** Change the salary and pay type (`PUT /hr/employees/{ref}`); only what is typed is sent. */
+const PER: Record<string, string> = {
+  annual: 'a year',
+  monthly: 'a month',
+  hourly: 'an hour',
+}
+
+/**
+ * Change the salary and pay type (`PUT /hr/employees/{ref}`); only what is typed is sent. A new
+ * pay type needs its own amount: the old figure means something else under it (a year's salary
+ * is not an hourly rate), so it is never carried over.
+ */
 export function SalaryDialog({
   employeeRef,
   who,
   currentType,
   currentSalary,
   month,
+  currency = 'GBP',
   onClose,
   onDone,
 }: {
@@ -343,6 +355,7 @@ export function SalaryDialog({
   currentSalary: number | null
   /** `YYYY-MM`, to read the saved tax code and NI category from that month's payslip. */
   month: string
+  currency?: string
   onClose: () => void
   onDone: (message: string) => void
 }) {
@@ -364,7 +377,9 @@ export function SalaryDialog({
     niCategory?: string
   }>({})
   const type = typed.type ?? startType
-  const salary = typed.salary ?? startSalary
+  const typeChanged = type !== '' && type !== startType
+  // Under a new pay type the box starts empty, so the old figure can't slip through.
+  const salary = typed.salary ?? (typeChanged ? '' : startSalary)
   const taxCode = typed.taxCode ?? startTax
   const niCategory = typed.niCategory ?? startNi
   const setType = (value: string) => setTyped((old) => ({ ...old, type: value }))
@@ -377,11 +392,12 @@ export function SalaryDialog({
 
   const amount = salary.trim() === '' ? null : Number(salary)
   const amountBad = amount !== null && (!Number.isFinite(amount) || amount < 0)
+  const amountMissing = typeChanged && amount === null
+  const amountChanged =
+    amount !== null && !amountBad && (typeChanged || salary.trim() !== startSalary)
   const body: EmployeeSalaryBody = {
-    ...(type && type !== startType ? { salary_type: type } : {}),
-    ...(amount !== null && !amountBad && salary !== startSalary
-      ? { salary: amount }
-      : {}),
+    ...(typeChanged ? { salary_type: type } : {}),
+    ...(amountChanged && amount !== null ? { salary: amount } : {}),
     ...(taxCode.trim() && taxCode.trim() !== startTax
       ? { tax_code: taxCode.trim().toUpperCase() }
       : {}),
@@ -390,9 +406,7 @@ export function SalaryDialog({
       : {}),
   }
   // A change of pay also says when it starts and, if typed, why.
-  const payChanged =
-    (type !== '' && type !== startType) ||
-    (amount !== null && !amountBad && salary !== startSalary)
+  const payChanged = typeChanged || amountChanged
   const [startsOn, setStartsOn] = useState('')
   const [reason, setReason] = useState('')
   const [months] = useState(salaryMonths)
@@ -403,6 +417,9 @@ export function SalaryDialog({
   }
   const startsLabel = months.find((month) => month.value === startsOn)?.label
   const changed = Object.keys(body).length > 0
+  /** "£2,500.00 a month"; £0.00 when there is no figure. */
+  const payText = (value: number | null, payType: string) =>
+    [formatCurrency(value ?? 0, currency), PER[payType] ?? ''].filter(Boolean).join(' ')
 
   async function confirm() {
     try {
@@ -426,7 +443,7 @@ export function SalaryDialog({
       actionDisabled={!changed}
       onAction={() => {
         setShowError(true)
-        if (amountBad || (payChanged && !startsOn)) return
+        if (amountBad || amountMissing || (payChanged && !startsOn)) return
         reset()
         setAsking(true)
       }}
@@ -438,12 +455,15 @@ export function SalaryDialog({
         <ul className="border-border bg-surface m-0 flex list-none flex-col gap-1.5 border p-3 text-[0.85rem]">
           {body.salary_type && (
             <li>
-              Pay type: <strong>{cap(body.salary_type)}</strong>
+              Pay type: {typeChanged && startType && <>{cap(startType)} → </>}
+              <strong>{cap(body.salary_type)}</strong>
             </li>
           )}
           {body.salary !== undefined && (
             <li>
-              Salary: <strong>{body.salary}</strong>
+              Salary:{' '}
+              {currentSalary !== null && <>{payText(currentSalary, startType)} → </>}
+              <strong>{payText(body.salary, type || startType)}</strong>
             </li>
           )}
           {body.salary_from && (
@@ -493,14 +513,23 @@ export function SalaryDialog({
             inputMode="decimal"
             maxLength={12}
             value={salary}
-            placeholder="Leave empty to keep it"
+            placeholder={
+              typeChanged
+                ? `The new amount ${PER[type] ?? ''}`.trim()
+                : 'Leave empty to keep it'
+            }
             onChange={(event) => setSalary(event.target.value)}
-            aria-invalid={showError && amountBad}
+            aria-invalid={showError && (amountBad || amountMissing)}
             className={INPUT}
           />
           {showError && amountBad && (
             <p className="text-danger m-0 mt-1 text-[0.75rem]">
               Enter an amount of 0 or more.
+            </p>
+          )}
+          {showError && amountMissing && (
+            <p className="text-danger m-0 mt-1 text-[0.75rem]">
+              Enter the new amount for this pay type.
             </p>
           )}
         </div>
