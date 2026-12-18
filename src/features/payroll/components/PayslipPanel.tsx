@@ -6,13 +6,12 @@ import { downloadBlob } from '../../../lib/download.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import type { PayrollRow } from '../../../lib/api/payroll.ts'
-import type { Payslip, PayslipLine } from '../../../lib/api/payslips.ts'
 import { formatCurrency } from '../../../lib/format.ts'
 import { usePayslip } from '../hooks/usePayroll.ts'
 import { PayDialog, ReopenDialog } from './PayslipDialogs.tsx'
 import { PayslipDialog } from './PayslipDialog.tsx'
 import { ConfirmPayDialog } from './ConfirmPayDialog.tsx'
-import { detailRows, detailText, record } from '../utils/payslipDetails.ts'
+import { PayslipBreakdown } from './PayslipBreakdown.tsx'
 import { formatDay, paymentTone } from '../utils/payslipView.ts'
 import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
@@ -27,133 +26,6 @@ const BUTTON =
   'border-border bg-bg text-text hover:border-accent inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 const SOLID =
   'bg-accent text-accent-contrast hover:bg-accent-hover inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border-none px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
-
-function LinesTable({
-  title,
-  lines,
-  total,
-  totalLabel,
-  currency,
-}: {
-  title: string
-  lines: PayslipLine[]
-  total: string
-  totalLabel: string
-  currency: string
-}) {
-  return (
-    <section
-      aria-label={title}
-      className="border-border bg-bg flex min-w-0 flex-col overflow-hidden rounded-2xl border"
-    >
-      <h3 className="bg-table-head border-border-strong m-0 border-b px-4 py-2.5 text-[0.78rem] font-bold tracking-wide uppercase">
-        {title}
-      </h3>
-      <ul className="m-0 list-none p-0">
-        {lines.length === 0 && (
-          <li className="text-text-muted px-4 py-3 text-[0.84rem]">Nothing here.</li>
-        )}
-        {lines.map((line, index) => (
-          <li
-            key={`${line.key}-${index}`}
-            className="border-border flex items-start justify-between gap-4 border-b px-4 py-2 text-[0.84rem]"
-          >
-            <span className="min-w-0">
-              <span className="block">{line.label}</span>
-              {line.detail && (
-                <span className="text-text-muted block text-[0.74rem]">
-                  {line.detail}
-                </span>
-              )}
-            </span>
-            <span className="tabular-nums">
-              <Sensitive label={line.label}>
-                {formatCurrency(line.amount, currency)}
-              </Sensitive>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <div className="bg-accent-tint mt-auto flex justify-between px-4 py-2.5 text-[0.86rem] font-bold">
-        <span>{totalLabel}</span>
-        <span className="tabular-nums">
-          <Sensitive label={totalLabel}>{total}</Sensitive>
-        </span>
-      </div>
-    </section>
-  )
-}
-
-function DetailsCard({ title, rows }: { title: string; rows: [string, string][] }) {
-  if (rows.length === 0) return null
-  return (
-    <section
-      aria-label={title}
-      className="border-border bg-bg min-w-0 overflow-hidden rounded-2xl border"
-    >
-      <h3 className="bg-table-head border-border-strong m-0 border-b px-4 py-2.5 text-[0.78rem] font-bold tracking-wide uppercase">
-        {title}
-      </h3>
-      <dl className="m-0 px-4 py-1">
-        {rows.map(([label, value]) => (
-          <div
-            key={label}
-            className="border-border flex justify-between gap-4 border-b py-1.5 text-[0.84rem] last:border-b-0"
-          >
-            <dt className="text-text-muted">{label}</dt>
-            <dd className="m-0 min-w-0 text-right font-semibold break-words whitespace-pre-line">
-              <Sensitive label={label}>{value}</Sensitive>
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  )
-}
-
-/** The company, the period, the employee's address, the employer's costs and the year so far. */
-function PayDetails({
-  pay,
-  currency,
-}: {
-  pay: NonNullable<Payslip['pay']>
-  currency: string
-}) {
-  const one = (label: string, value: unknown): [string, string][] => {
-    const shown = detailText(value, currency)
-    return shown ? [[label, shown]] : []
-  }
-  const period = record(pay.period)
-  const employee: [string, string][] = [
-    ...(detailText(pay.address)
-      ? ([['Address', detailText(pay.address, '', '\n')]] as [string, string][])
-      : []),
-    ...one('Tax code', pay.tax_code),
-    ...one('NI number', pay.ni_number),
-    ...one('NI category', pay.ni_category),
-    ...one('Pay period', period.label ?? detailText(pay.period, '', ' – ')),
-  ]
-  // Always shown: an amount the backend left out is £0.00.
-  const amount = (label: string, value: unknown): [string, string] => [
-    label,
-    detailText(value, currency) || formatCurrency(0, currency),
-  ]
-  const costs: [string, string][] = [
-    amount('Taxable gross pay', pay.taxable_gross_pay_text || pay.taxable_gross_pay),
-    amount('Employer NI', pay.employer_ni_text || pay.employer_ni),
-    amount('Employer pension', pay.employer_pension_text || pay.employer_pension),
-  ]
-  const company =
-    typeof pay.company === 'string' ? one('Name', pay.company) : detailRows(pay.company)
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <DetailsCard title="Company" rows={company} />
-      <DetailsCard title="Employee" rows={employee} />
-      <DetailsCard title="Taxable pay and employer costs" rows={costs} />
-      <DetailsCard title="Year to date" rows={detailRows(pay.year_to_date, currency)} />
-    </div>
-  )
-}
 
 /**
  * One employee's payslip for one month: the payments and deductions, the net pay and who paid
@@ -260,8 +132,6 @@ export function PayslipPanel({
 
   const who = row.employee.full_name
   const label = payslip.month_label || monthLabel
-  const text = (value: string, number: number) =>
-    value || formatCurrency(number, currency)
 
   return (
     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
@@ -351,31 +221,7 @@ export function PayslipPanel({
           </dd>
         </dl>
       ) : pay ? (
-        <>
-          <div className="grid gap-4 md:grid-cols-2">
-            <LinesTable
-              title="Payments"
-              lines={pay.payments}
-              total={text(pay.gross_pay_text, pay.gross_pay)}
-              totalLabel="Gross pay"
-              currency={currency}
-            />
-            <LinesTable
-              title="Deductions"
-              lines={pay.deductions}
-              total={text(pay.total_deductions_text, pay.total_deductions)}
-              totalLabel="Total deductions"
-              currency={currency}
-            />
-          </div>
-          <div className="border-border bg-accent-tint flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3">
-            <span className="text-[0.85rem] font-semibold">Net pay</span>
-            <span className="text-accent text-[1.3rem] font-bold tabular-nums">
-              <Sensitive label="net pay">{text(pay.net_pay_text, pay.net_pay)}</Sensitive>
-            </span>
-          </div>
-          <PayDetails pay={pay} currency={currency} />
-        </>
+        <PayslipBreakdown pay={pay} currency={currency} who={who} />
       ) : (
         <p className="text-text-muted m-0 text-[0.88rem]">
           {payslip.problem || 'This month has no pay worked out yet.'}

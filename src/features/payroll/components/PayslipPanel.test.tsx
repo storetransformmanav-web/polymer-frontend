@@ -145,6 +145,80 @@ describe('a payslip follows its stage', () => {
   })
 })
 
+const READY_PAY = {
+  tax_code: '1257L',
+  ni_number: 'AB123456C',
+  ni_category: 'A',
+  payments: [
+    { key: 'salary', label: 'Salary', detail: '£36,000.00 a year ÷ 12', amount: 3000 },
+  ],
+  deductions: [{ key: 'income_tax', label: 'Income tax (PAYE)', amount: 377 }],
+  gross_pay: 3000,
+  total_deductions: 377,
+  net_pay: 2623,
+  employer_ni: 377.52,
+  year_to_date: {
+    taxable_gross_pay: 2933.81,
+    income_tax: 377,
+    tax_year: '2026-27',
+    complete: false,
+    since: 'November 2026',
+  },
+}
+
+describe('the payslip reads top to bottom', () => {
+  it('shows gross pay − deductions = net pay first', async () => {
+    open({ stage: 'ready', status: 'pending', pay: READY_PAY })
+    const sum = await screen.findByRole('group', {
+      name: 'How the net pay is worked out',
+    })
+    expect(sum).toHaveTextContent('Gross pay£3,000.00Before anything is taken off')
+    expect(sum).toHaveTextContent('Deductions£377.00')
+    expect(sum).toHaveTextContent('Net pay£2,623.00What Alex takes home')
+  })
+
+  it('opens Payments and Deductions, and folds the rest with a summary', async () => {
+    const user = userEvent.setup()
+    open({ stage: 'ready', status: 'pending', pay: READY_PAY })
+
+    const section = async (name: string) =>
+      (await screen.findByRole('region', { name })).querySelector('button')!
+    expect(await section('Payments')).toHaveAttribute('aria-expanded', 'true')
+    expect(await section('Deductions')).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      within(screen.getByRole('region', { name: 'Payments' })).getByText(
+        '£36,000.00 a year ÷ 12',
+      ),
+    ).toBeInTheDocument()
+
+    const tax = await section('Tax and National Insurance')
+    expect(tax).toHaveAttribute('aria-expanded', 'false')
+    expect(tax).toHaveTextContent('Tax code 1257L · NI A')
+    await user.click(tax)
+    expect(tax).toHaveAttribute('aria-expanded', 'true')
+
+    const employer = await section('Employer costs')
+    expect(employer).toHaveTextContent("not taken from Alex's pay")
+    expect(employer).toHaveTextContent('Employer NI £377.52')
+  })
+
+  it('says in words what the year-to-date totals cover', async () => {
+    open({ stage: 'ready', status: 'pending', pay: READY_PAY })
+    const year = await screen.findByRole('region', { name: 'Year to date' })
+    expect(year).toHaveTextContent(
+      'Totals for the 2026-27 tax year, counted from November 2026',
+    )
+    expect(year).toHaveTextContent(
+      "These totals start in November 2026, so they don't cover the whole tax year.",
+    )
+    expect(within(year).getByText('Income tax')).toBeInTheDocument()
+    expect(within(year).getByText('£2,933.81')).toBeInTheDocument()
+    // The facts are a sentence, not rows.
+    expect(within(year).queryByText('Complete')).not.toBeInTheDocument()
+    expect(within(year).queryByText('Tax year')).not.toBeInTheDocument()
+  })
+})
+
 /** The panel with a button that moves it to the next month, as the period picker does. */
 function NextMonth() {
   const [month, setMonth] = useState('2026-11')
