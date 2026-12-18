@@ -194,4 +194,125 @@ describe('salary history', () => {
       expect.objectContaining({ salary_type: 'annual', salary: 2500 }),
     )
   })
+
+  it('checks the amount for the pay type, and starts again when the type changes', async () => {
+    const save = vi.spyOn(api.hr, 'saveEmployeeSalary')
+    const user = userEvent.setup()
+    renderWithProviders(
+      <SalaryDialog
+        employeeRef="E1"
+        who="Alex"
+        currentType="annual"
+        currentSalary={30000}
+        month=""
+        onClose={() => {}}
+        onDone={() => {}}
+      />,
+    )
+    const amount = screen.getByLabelText('Salary or rate')
+    const month = screen.getByLabelText<HTMLSelectElement>('Starts from')
+    await user.selectOptions(month, month.options[1].value)
+    await user.selectOptions(screen.getByLabelText('Pay type'), 'hourly')
+    // A yearly figure is far too much for an hour.
+    await user.type(amount, '30000')
+    await user.click(screen.getByRole('button', { name: 'Save salary' }))
+    expect(screen.getByText('Enter an amount of £1,000.00 or less.')).toBeInTheDocument()
+    expect(amount).toHaveAttribute('aria-invalid', 'true')
+
+    // What was typed for the hourly rate is not kept for another pay type.
+    await user.selectOptions(screen.getByLabelText('Pay type'), 'monthly')
+    expect(amount).toHaveValue('')
+    for (const [typed, reason] of [
+      ['0', 'Enter an amount above 0.'],
+      ['-10', 'Enter the amount without a minus sign.'],
+      ['2500.555', 'Use at most two decimal places (pence).'],
+      ['2e3', 'Enter numbers only, for example 1250.50.'],
+    ]) {
+      await user.clear(amount)
+      await user.type(amount, typed)
+      expect(screen.getByText(reason)).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('button', { name: 'Yes, update' })).not.toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('needs a pay type before a first salary can be set, and offers no "Not set" once there is one', async () => {
+    const save = vi
+      .spyOn(api.hr, 'saveEmployeeSalary')
+      .mockResolvedValue({ message: 'Salary saved.' })
+    const user = userEvent.setup()
+    const { unmount } = renderWithProviders(
+      <SalaryDialog
+        title="Set salary"
+        employeeRef="E1"
+        who="Alex"
+        currentType="none"
+        currentSalary={null}
+        month=""
+        onClose={() => {}}
+        onDone={() => {}}
+      />,
+    )
+    const type = screen.getByLabelText<HTMLSelectElement>('Pay type')
+    expect(type.options[0]).toHaveTextContent('Choose a pay type')
+    await user.type(screen.getByLabelText('Salary or rate'), '2500')
+    await user.click(screen.getByRole('button', { name: 'Save salary' }))
+    expect(screen.getByText('Choose the pay type for this amount.')).toBeInTheDocument()
+
+    await user.selectOptions(type, 'monthly')
+    await user.type(screen.getByLabelText('Salary or rate'), '2500')
+    const month = screen.getByLabelText<HTMLSelectElement>('Starts from')
+    await user.selectOptions(month, month.options[1].value)
+    await user.click(screen.getByRole('button', { name: 'Save salary' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, update' }))
+    expect(save).toHaveBeenCalledWith(
+      'E1',
+      expect.objectContaining({ salary_type: 'monthly', salary: 2500 }),
+    )
+    unmount()
+
+    renderWithProviders(
+      <SalaryDialog
+        employeeRef="E1"
+        who="Alex"
+        currentType="monthly"
+        currentSalary={2500}
+        month=""
+        onClose={() => {}}
+        onDone={() => {}}
+      />,
+    )
+    const options = [...screen.getByLabelText<HTMLSelectElement>('Pay type').options]
+    expect(options.map((option) => option.value)).not.toContain('')
+  })
+
+  it('checks a typed tax code and NI category, and never a saved figure left alone', async () => {
+    const save = vi
+      .spyOn(api.hr, 'saveEmployeeSalary')
+      .mockResolvedValue({ message: 'Saved.' })
+    const user = userEvent.setup()
+    renderWithProviders(
+      <SalaryDialog
+        employeeRef="E1"
+        who="Alex"
+        currentType="monthly"
+        currentSalary={0}
+        month=""
+        onClose={() => {}}
+        onDone={() => {}}
+      />,
+    )
+    await user.type(screen.getByLabelText('Tax code'), 'zz9')
+    await user.click(screen.getByRole('button', { name: 'Save salary' }))
+    expect(
+      screen.getByText('Enter a UK tax code, e.g. 1257L, S1257L, BR or K475.'),
+    ).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Tax code'))
+    await user.type(screen.getByLabelText('Tax code'), '1257l')
+    // The saved £0 salary is not checked: only the tax code is being changed.
+    await user.click(screen.getByRole('button', { name: 'Save salary' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, update' }))
+    expect(save).toHaveBeenCalledWith('E1', { tax_code: '1257L' })
+  })
 })

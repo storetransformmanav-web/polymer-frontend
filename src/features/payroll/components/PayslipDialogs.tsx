@@ -9,6 +9,12 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { PAYROLL_SALARY_TYPES } from '../../../lib/api/payroll.ts'
 import {
+  UK_LIMITS,
+  filterUkInput,
+  normalizeUkField,
+  validateUkField,
+} from '../../../lib/ukValidation.ts'
+import {
   PAYMENT_METHODS,
   type EmployeeSalaryBody,
   type PaymentMethod,
@@ -19,8 +25,14 @@ import {
   usePayslip,
   useSaveEmployeeSalary,
 } from '../hooks/usePayroll.ts'
-import { FIELD_ERROR, FIELD_INPUT, FIELD_LABEL } from '../utils/formStyles.ts'
-import { SALARY_PER as PER, salaryMonths, salaryText } from '../utils/salary.ts'
+import { FIELD_BAD, FIELD_ERROR, FIELD_INPUT, FIELD_LABEL } from '../utils/formStyles.ts'
+import { moneyError, parseMoney } from '../utils/money.ts'
+import {
+  SALARY_PER as PER,
+  salaryMax,
+  salaryMonths,
+  salaryText,
+} from '../utils/salary.ts'
 
 const BUTTON =
   'cursor-pointer rounded-lg border px-4 py-2 text-[0.85rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
@@ -366,28 +378,44 @@ export function SalaryDialog({
   const salary = typed.salary ?? (typeChanged ? '' : startSalary)
   const taxCode = typed.taxCode ?? startTax
   const niCategory = typed.niCategory ?? startNi
-  const setType = (value: string) => setTyped((old) => ({ ...old, type: value }))
+  // A new pay type drops what was typed for the old one: an amount meant "a year" is not "an hour".
+  const setType = (value: string) =>
+    setTyped((old) => ({ ...old, type: value, salary: undefined }))
   const setSalary = (value: string) => setTyped((old) => ({ ...old, salary: value }))
-  const setTaxCode = (value: string) => setTyped((old) => ({ ...old, taxCode: value }))
+  const setTaxCode = (value: string) =>
+    setTyped((old) => ({ ...old, taxCode: filterUkInput('tax_code', value) }))
   const setNiCategory = (value: string) =>
-    setTyped((old) => ({ ...old, niCategory: value }))
+    setTyped((old) => ({ ...old, niCategory: filterUkInput('ni_category', value) }))
   const [asking, setAsking] = useState(false)
   const [showError, setShowError] = useState(false)
 
-  const amount = salary.trim() === '' ? null : Number(salary)
-  const amountBad = amount !== null && (!Number.isFinite(amount) || amount < 0)
-  const amountMissing = typeChanged && amount === null
+  // Only an amount that was typed, or one a new pay type needs, is checked: a saved figure the
+  // backend holds never blocks a change to the tax code.
+  const amountTouched = typed.salary !== undefined || typeChanged
+  const amountError = amountTouched
+    ? moneyError(salary, {
+        required: typeChanged ? 'Enter the new amount for this pay type.' : undefined,
+        min: 'positive',
+        max: salaryMax(type),
+        currency,
+      })
+    : null
+  const amount = amountError === null ? parseMoney(salary) : null
+  // An amount needs a pay type to mean anything: "2500" a year, a month or an hour?
+  const typeMissing = type === '' && amount !== null
   const amountChanged =
-    amount !== null && !amountBad && (typeChanged || salary.trim() !== startSalary)
+    amount !== null &&
+    !Number.isNaN(amount) &&
+    (typeChanged || currentSalary === null || amount !== currentSalary)
+  const taxTyped = taxCode.trim() !== '' && taxCode.trim() !== startTax
+  const niTyped = niCategory.trim() !== '' && niCategory.trim() !== startNi
+  const taxError = taxTyped ? validateUkField('tax_code', taxCode) : null
+  const niError = niTyped ? validateUkField('ni_category', niCategory) : null
   const body: EmployeeSalaryBody = {
     ...(typeChanged ? { salary_type: type } : {}),
     ...(amountChanged && amount !== null ? { salary: amount } : {}),
-    ...(taxCode.trim() && taxCode.trim() !== startTax
-      ? { tax_code: taxCode.trim().toUpperCase() }
-      : {}),
-    ...(niCategory.trim() && niCategory.trim() !== startNi
-      ? { ni_category: niCategory.trim().toUpperCase() }
-      : {}),
+    ...(taxTyped ? { tax_code: normalizeUkField('tax_code', taxCode) } : {}),
+    ...(niTyped ? { ni_category: normalizeUkField('ni_category', niCategory) } : {}),
   }
   // A change of pay also says when it starts and, if typed, why.
   const payChanged = typeChanged || amountChanged
@@ -401,6 +429,12 @@ export function SalaryDialog({
   }
   const startsLabel = months.find((month) => month.value === startsOn)?.label
   const changed = Object.keys(body).length > 0
+  const invalid =
+    amountError !== null ||
+    typeMissing ||
+    taxError !== null ||
+    niError !== null ||
+    (payChanged && !startsOn)
   /** "£2,500.00 a month"; £0.00 when there is no figure. */
   const payText = (value: number | null, payType: string) =>
     salaryText(value, payType, currency)
@@ -425,10 +459,11 @@ export function SalaryDialog({
       confirmLabel="Yes, update"
       busyLabel="Updating…"
       actionLabel="Save salary"
-      actionDisabled={!changed}
+      // On while there is something to save, or a problem to explain.
+      actionDisabled={!changed && !invalid}
       onAction={() => {
         setShowError(true)
-        if (amountBad || amountMissing || (payChanged && !startsOn)) return
+        if (invalid || !changed) return
         reset()
         setAsking(true)
       }}
@@ -475,19 +510,29 @@ export function SalaryDialog({
       }
     >
       <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">
-        <SelectField
-          id="salary-type"
-          label="Pay type"
-          value={type}
-          options={[
-            { value: '', label: 'Not set' },
-            ...PAYROLL_SALARY_TYPES.filter((value) => value !== 'none').map((value) => ({
-              value,
-              label: cap(value),
-            })),
-          ]}
-          onChange={setType}
-        />
+        <div>
+          <SelectField
+            id="salary-type"
+            label="Pay type"
+            value={type}
+            options={[
+              // "Choose" only while no pay type is saved: one that is can be changed, not removed.
+              ...(startType === '' ? [{ value: '', label: 'Choose a pay type' }] : []),
+              ...PAYROLL_SALARY_TYPES.filter((value) => value !== 'none').map(
+                (value) => ({
+                  value,
+                  label: cap(value),
+                }),
+              ),
+            ]}
+            onChange={setType}
+          />
+          {showError && typeMissing && (
+            <p id="salary-type-error" className={FIELD_ERROR}>
+              Choose the pay type for this amount.
+            </p>
+          )}
+        </div>
         <div>
           <label className={FIELD_LABEL} htmlFor="salary-amount">
             Salary or rate
@@ -495,22 +540,24 @@ export function SalaryDialog({
           <input
             id="salary-amount"
             inputMode="decimal"
-            maxLength={12}
+            maxLength={15}
             value={salary}
             placeholder={
-              typeChanged
-                ? `The new amount ${PER[type] ?? ''}`.trim()
+              typeChanged || startType === ''
+                ? `The amount ${PER[type] ?? ''}`.trim()
                 : 'Leave empty to keep it'
             }
             onChange={(event) => setSalary(event.target.value)}
-            aria-invalid={showError && (amountBad || amountMissing)}
-            className={FIELD_INPUT}
+            aria-invalid={showError && amountError !== null}
+            aria-describedby={
+              showError && amountError ? 'salary-amount-error' : undefined
+            }
+            className={`${FIELD_INPUT} ${showError && amountError ? FIELD_BAD : ''}`}
           />
-          {showError && amountBad && (
-            <p className={FIELD_ERROR}>Enter an amount of 0 or more.</p>
-          )}
-          {showError && amountMissing && (
-            <p className={FIELD_ERROR}>Enter the new amount for this pay type.</p>
+          {showError && amountError && (
+            <p id="salary-amount-error" className={FIELD_ERROR}>
+              {amountError}
+            </p>
           )}
         </div>
         <div>
@@ -545,12 +592,19 @@ export function SalaryDialog({
           </label>
           <input
             id="salary-tax"
-            maxLength={12}
+            maxLength={UK_LIMITS.tax_code}
             value={taxCode}
             placeholder="Leave empty to keep it"
             onChange={(event) => setTaxCode(event.target.value)}
-            className={FIELD_INPUT}
+            aria-invalid={showError && taxError !== null}
+            aria-describedby={showError && taxError ? 'salary-tax-error' : undefined}
+            className={`${FIELD_INPUT} ${showError && taxError ? FIELD_BAD : ''}`}
           />
+          {showError && taxError && (
+            <p id="salary-tax-error" className={FIELD_ERROR}>
+              {taxError}.
+            </p>
+          )}
         </div>
         <div>
           <label className={FIELD_LABEL} htmlFor="salary-ni">
@@ -558,12 +612,19 @@ export function SalaryDialog({
           </label>
           <input
             id="salary-ni"
-            maxLength={2}
+            maxLength={UK_LIMITS.ni_category}
             value={niCategory}
             placeholder="Leave empty to keep it"
             onChange={(event) => setNiCategory(event.target.value)}
-            className={FIELD_INPUT}
+            aria-invalid={showError && niError !== null}
+            aria-describedby={showError && niError ? 'salary-ni-error' : undefined}
+            className={`${FIELD_INPUT} ${showError && niError ? FIELD_BAD : ''}`}
           />
+          {showError && niError && (
+            <p id="salary-ni-error" className={FIELD_ERROR}>
+              {niError}.
+            </p>
+          )}
         </div>
       </div>
     </AskFrame>

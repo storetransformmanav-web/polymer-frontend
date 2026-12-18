@@ -1,4 +1,4 @@
-import type { PayrollRow } from '../../../lib/api/payroll.ts'
+import type { PayrollConfirmAnswer, PayrollRow } from '../../../lib/api/payroll.ts'
 import { formatCurrency } from '../../../lib/format.ts'
 import { firstPersonName } from '../../../lib/personName.ts'
 import { formatDay } from './payslipView.ts'
@@ -83,4 +83,35 @@ export function rowDownloaded(row: PayrollRow): { done: boolean; on: string } | 
   if (at) return { done: true, on: formatDay(at) }
   if (typeof row.downloaded === 'boolean') return { done: row.downloaded, on: '' }
   return row.downloaded_at === null ? { done: false, on: '' } : null
+}
+
+/**
+ * Who a confirm answer did not save (`unsaved`), and which of them the backend would take with its
+ * warnings accepted (`acceptable`). A blocked answer with no `skipped` list saved nobody. A skip
+ * that names nobody is read as everyone sent — unless only one person was — so nobody is shown as
+ * confirmed by mistake.
+ */
+export function notSaved(
+  answer: PayrollConfirmAnswer,
+  codes: string[],
+): { unsaved: string[]; acceptable: string[] } {
+  if (!answer.skipped.length)
+    return answer.blocked
+      ? { unsaved: codes, acceptable: codes }
+      : { unsaved: [], acceptable: [] }
+  const unsaved = new Set<string>()
+  const acceptable = new Set<string>()
+  const refused = new Set<string>()
+  for (const skip of answer.skipped) {
+    const code = skip.code || (codes.length === 1 ? codes[0] : '')
+    for (const target of code ? [code] : codes) {
+      unsaved.add(target)
+      if (skip.canAccept && code) acceptable.add(target)
+      else refused.add(target)
+    }
+  }
+  return {
+    unsaved: codes.filter((code) => unsaved.has(code)),
+    acceptable: codes.filter((code) => acceptable.has(code) && !refused.has(code)),
+  }
 }

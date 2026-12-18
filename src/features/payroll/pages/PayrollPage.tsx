@@ -31,6 +31,7 @@ import { PayrollToolbar } from '../components/PayrollToolbar.tsx'
 import { useEmployeeTabs } from '../hooks/useEmployeeTabs.ts'
 import {
   isDefaultPayrollPeriod,
+  sentConfirmationKey,
   ukMonth,
   toPayrollFilterParams,
   useConfirmPayroll,
@@ -38,7 +39,7 @@ import {
   useSentConfirmations,
 } from '../hooks/usePayroll.ts'
 import { PayrollEmployeePage } from './PayrollEmployeePage.tsx'
-import { rowConfirmation } from '../utils/confirmation.ts'
+import { notSaved, rowConfirmation } from '../utils/confirmation.ts'
 import { rowPayment } from '../utils/payslipView.ts'
 import { minutesText, periodQuery } from '../utils/format.ts'
 import { formatCurrency } from '../../../lib/format.ts'
@@ -72,6 +73,12 @@ const tickedRow = (row: PayrollRow): TickedRow => ({
   paid: isPaid(row),
 })
 
+/** A line above the table: success lines go by themselves, warnings stay until dismissed. */
+interface Notice {
+  text: string
+  sticky: boolean
+}
+
 /**
  * HRMS → Payroll (administrators, HR, and Finance with view access only; the backend refuses anyone else with a 403 shown as its own message).
  * Figure cards from the answer's `totals`, the period bar (Month / Week, arrows, the backend's label),
@@ -87,11 +94,16 @@ export function PayrollPage() {
   const payroll = usePayroll(!canManage)
   const { filters, data } = payroll
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   // The row whose payslip is being edited (months only: a payslip belongs to one month).
   const [payslipRow, setPayslipRow] = useState<PayrollRow | null>(null)
-  // Ticked employees by ID, forgotten when the period, search or a filter changes (not the page).
-  const tickKey = JSON.stringify(toPayrollFilterParams(filters))
+  // Ticked employees by ID, forgotten when the period, search or a filter changes — not the page,
+  // and not the sort, which only puts the same people in another order.
+  const tickKey = JSON.stringify({
+    ...toPayrollFilterParams(filters),
+    sort: undefined,
+    order: undefined,
+  })
   const [tick, setTick] = useState<{ key: string; rows: Ticks }>({ key: '', rows: NONE })
   const ticked = tick.key === tickKey ? tick.rows : NONE
   const tickedCodes = [...ticked.keys()]
@@ -138,10 +150,10 @@ export function PayrollPage() {
   // A success line goes by itself; a problem stays until it is dismissed or the next action.
   const announce = (message: string) => {
     setProblem(null)
-    setNotice(message)
+    setNotice({ text: message, sticky: false })
   }
   useEffect(() => {
-    if (!notice) return undefined
+    if (!notice || notice.sticky) return undefined
     const timer = window.setTimeout(() => setNotice(null), NOTICE_MS)
     return () => window.clearTimeout(timer)
   }, [notice])
@@ -160,6 +172,9 @@ export function PayrollPage() {
     monthOnScreen && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
       ? (period?.date_from ?? '').slice(0, 7)
       : ''
+  // Pay is confirmed and paid only for a month that is over (the backend's `is_current` says
+  // which one is still running), as the pay columns are left out for the running one.
+  const canSettle = monthOnScreen && period !== undefined && !period.is_current
   // The running month is not over, so a manager's list leaves the pay columns out.
   const hidePay =
     canManage &&
@@ -182,7 +197,8 @@ export function PayrollPage() {
       }
       return next
     })
-  const sentKey = (code: string) => `${period?.kind}|${period?.date_from}|${code}`
+  const sentKey = (code: string) =>
+    sentConfirmationKey(period?.kind ?? '', period?.date_from ?? '', code)
   // A row that states its own confirmation wins, except while ours is still being saved.
   const items = (data?.items ?? []).map((row) => {
     const mine = sent[sentKey(row.employee.employee_code)]
@@ -213,12 +229,14 @@ export function PayrollPage() {
       paid: row ? isPaid(row) : saved.paid,
     }
   })
+  // Someone whose confirmation is still on its way is never sent a second time.
+  const inFlight = (code: string) => sent[sentKey(code)]?.saving === true
   // Step 1, Yes, confirm: the ticked people not confirmed yet that the API allows (a row it
   // doesn't mark `true` is left out of the request).
   const toConfirm: ConfirmRequest = {
     status: 'confirmed',
     employees: tickedState
-      .filter((item) => item.canConfirm && !item.confirmed)
+      .filter((item) => item.canConfirm && !item.confirmed && !inFlight(item.code))
       .map(({ code, name }) => ({ code, name })),
   }
   // Step 2, Mark as paid: only once confirmed, and not paid already.
@@ -228,55 +246,68 @@ export function PayrollPage() {
   /**
    * Sends at once, with no question; the row shows Yes first and goes back only if it can't be
    * saved. Where the backend asks for its warnings to be accepted (`can_accept`), the same
-   * request is sent once more with `accept_warnings`, and the reasons are shown afterwards.
+   * request is sent once more with `accept_warnings`, and the reasons are shown afterwards. What
+   * the first request saved stays saved even if the second one fails.
    */
   async function sendConfirmation(request: ConfirmRequest) {
-    if (!period) return
+    if (!period || !canSettle) return
     const month = period.date_from.slice(0, 7)
-    const codes = request.employees.map((item) => item.code)
+    const codes = request.employees
+      .map((item) => item.code)
+      .filter((code) => code !== '' && !inFlight(code))
+    if (codes.length === 0) return
     const { status } = request
     setNotice(null)
     setProblem(null)
     remember(codes.map(sentKey), { status, saving: true })
     try {
-      let answer = await confirmWrite.save({ month, employees: codes, status })
-      const accept = answer.skipped.length
-        ? codes.filter((code) =>
-            answer.skipped.some((skip) => skip.canAccept && skip.code === code),
+      const first = await confirmWrite.save({ month, employees: codes, status })
+      const firstLeft = notSaved(first, codes)
+      const saved = codes.filter((code) => !firstLeft.unsaved.includes(code))
+      const unsaved = firstLeft.unsaved.filter(
+        (code) => !firstLeft.acceptable.includes(code),
+      )
+      let message = first.message
+      const reasons = [...first.warnings]
+      if (firstLeft.acceptable.length) {
+        try {
+          const second = await confirmWrite.save({
+            month,
+            employees: firstLeft.acceptable,
+            status,
+            accept_warnings: true,
+          })
+          const secondLeft = notSaved(second, firstLeft.acceptable)
+          saved.push(
+            ...firstLeft.acceptable.filter((code) => !secondLeft.unsaved.includes(code)),
           )
-        : answer.blocked
-          ? codes
-          : []
-      let unsaved = answer.skipped.length
-        ? answer.skipped.filter((skip) => !skip.canAccept).map((skip) => skip.code)
-        : []
-      const reasons = [...answer.warnings]
-      if (accept.length) {
-        answer = await confirmWrite.save({
-          month,
-          employees: accept,
-          status,
-          accept_warnings: true,
-        })
-        unsaved = [
-          ...unsaved,
-          ...(answer.blocked && !answer.skipped.length
-            ? accept
-            : answer.skipped.map((skip) => skip.code)),
-        ]
-        reasons.push(...answer.warnings.filter((line) => !reasons.includes(line)))
+          unsaved.push(...secondLeft.unsaved)
+          message = second.message || message
+          reasons.push(...second.warnings.filter((line) => !reasons.includes(line)))
+        } catch (error) {
+          unsaved.push(...firstLeft.acceptable)
+          reasons.push(toUserMessage(error))
+        }
       }
-      const saved = codes.filter((code) => !unsaved.includes(code))
       remember(saved.map(sentKey), { status, saving: false })
       remember(unsaved.map(sentKey), null)
-      const text = [answer.message, ...reasons].filter(Boolean).join(' ')
+      const text = [message, ...reasons].filter(Boolean).join(' ')
       if (saved.length === 0) {
         setProblem(text || 'Nothing was saved.')
         return
       }
       // Everyone stays ticked: the confirmed ones for Mark as paid, the rest to try again.
-      if (unsaved.length) setProblem(text || 'Some were not saved.')
-      else setNotice(text || 'Saved.')
+      if (unsaved.length)
+        setProblem(
+          [
+            `Saved for ${saved.length} of ${codes.length}.`,
+            text || 'The rest were not saved.',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        )
+      // Accepted warnings are worth reading: they stay until dismissed.
+      else setNotice({ text: text || 'Saved.', sticky: reasons.length > 0 })
     } catch (error) {
       remember(codes.map(sentKey), null)
       setProblem(toUserMessage(error))
@@ -387,7 +418,21 @@ export function PayrollPage() {
             salary type on their record.
           </div>
         )}
-        {notice && <FormMessage tone="success">{notice}</FormMessage>}
+        {notice && (
+          <div className="flex items-start gap-1">
+            <div className="min-w-0 flex-1">
+              <FormMessage tone="success">{notice.text}</FormMessage>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss message"
+              onClick={() => setNotice(null)}
+              className="text-text-muted hover:text-text shrink-0 cursor-pointer border-none bg-transparent p-2"
+            >
+              <XIcon width={16} height={16} />
+            </button>
+          </div>
+        )}
         {problem && (
           <div className="flex items-start gap-1">
             <div className="min-w-0 flex-1">
@@ -465,7 +510,12 @@ export function PayrollPage() {
           {ticked.size > 0 && (
             <div className="border-border bg-accent-tint/60 flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
               <span className="text-[0.85rem] font-bold">{ticked.size} selected</span>
-              {canManage && monthOnScreen && (
+              {canManage && monthOnScreen && !canSettle && period && (
+                <span className="text-text-muted text-[0.78rem]">
+                  Pay can be confirmed once {period.label || 'this month'} is over.
+                </span>
+              )}
+              {canManage && canSettle && (
                 <>
                   <button
                     type="button"
@@ -532,7 +582,7 @@ export function PayrollPage() {
               canManage={canManage}
               hidePay={hidePay}
               onConfirm={
-                period && canManage && monthOnScreen
+                period && canManage && canSettle
                   ? (row) =>
                       void sendConfirmation({
                         status: 'confirmed',
@@ -574,7 +624,7 @@ export function PayrollPage() {
         </section>
       </div>
 
-      {paying && payslipMonth && (
+      {paying && payslipMonth && canSettle && (
         <PayDialog
           month={payslipMonth}
           monthLabel={period?.label ?? ''}

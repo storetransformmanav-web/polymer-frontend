@@ -65,9 +65,10 @@ import {
   type PayrollSettingsBody,
 } from './payroll.ts'
 import {
-  payslipMessageSchema,
   payslipResponseSchema,
   payslipYearResponseSchema,
+  readPayslipMessage,
+  readPayslipSave,
   type EmployeeSalaryBody,
   type PayslipAnswer,
   type PayslipMessage,
@@ -6376,7 +6377,8 @@ export const api = {
       const data = await apiClient.put<unknown>(ENDPOINTS.hr.payslip(ref), body, {
         params: { month },
       })
-      return payslipResponseSchema.parse(data)
+      // Already saved: an answer that can't be read is still a success.
+      return readPayslipSave(data)
     },
 
     /** One month's payslip (`GET /hr/payroll/payslips/{ref}?month=`). */
@@ -6406,13 +6408,13 @@ export const api = {
     /** Marks a month as paid for one or many employees (`POST …/payslips/pay`). Never retried. */
     async payPayslips(body: PayslipPayBody): Promise<PayslipMessage> {
       const data = await apiClient.post<unknown>(ENDPOINTS.hr.payslipsPay, body)
-      return payslipMessageSchema.parse(data)
+      return readPayslipMessage(data)
     },
 
     /** Reopens a paid month (`POST …/payslips/reopen`). Never retried. */
     async reopenPayslip(body: PayslipReopenBody): Promise<PayslipMessage> {
       const data = await apiClient.post<unknown>(ENDPOINTS.hr.payslipsReopen, body)
-      return payslipMessageSchema.parse(data)
+      return readPayslipMessage(data)
     },
 
     /** One employee's months for a year (`GET …/employees/{ref}/payslips?year=`). */
@@ -6429,7 +6431,7 @@ export const api = {
       body: EmployeeSalaryBody,
     ): Promise<PayslipMessage> {
       const data = await apiClient.put<unknown>(ENDPOINTS.hr.employee(ref), body)
-      return payslipMessageSchema.parse(data)
+      return readPayslipMessage(data)
     },
 
     /** The salary in effect today, the planned one and the history (`GET /hr/employees/{ref}`). */
@@ -6460,7 +6462,10 @@ export const api = {
     /** Saves what changed in the settings (`PUT /hr/payroll/settings`). Never retried. */
     async savePayrollSettings(body: PayrollSettingsBody): Promise<PayrollSettingsAnswer> {
       const data = await apiClient.put<unknown>(ENDPOINTS.hr.payrollSettings, body)
-      return payrollSettingsResponseSchema.parse(data)
+      // Already saved: the settings it sends back are read as leniently as a GET's.
+      return payrollSettingsResponseSchema.parse(
+        data !== null && typeof data === 'object' ? data : {},
+      )
     },
 
     /** Removes the holiday on a date (`DELETE /hr/holidays/{date}`). Never retried. */

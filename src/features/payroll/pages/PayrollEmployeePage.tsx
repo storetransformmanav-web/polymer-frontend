@@ -7,6 +7,7 @@ import {
   StatusPill,
 } from '../../../components/ui/DetailsHeader.tsx'
 import { ExportButton, ExportStatus } from '../../../components/ui/ExportControls.tsx'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import {
   CalendarIcon,
@@ -261,8 +262,11 @@ export function PayrollEmployeePage({
   const confirmation = row ? rowConfirmation(row) : null
   const payment = row ? rowPayment(row) : null
   const paid = payment?.status === 'paid'
+  // The month on screen is still running (the backend's own flag): its pay can't be confirmed
+  // or paid yet, as on the list, which leaves those columns out for it.
+  const monthRunning = period?.is_current === true
   // Pay is marked as paid only once it is confirmed, and only once.
-  const canMarkPaid = confirmation?.tone === 'confirmed' && !paid
+  const canMarkPaid = confirmation?.tone === 'confirmed' && !paid && !monthRunning
   const code = emp?.employee_code ?? ''
   const askConfirm = (status: ConfirmRequest['status']) => {
     setNotice(null)
@@ -439,7 +443,22 @@ export function PayrollEmployeePage({
             {/* The one way to change pay here: an increment, or the first salary when none is saved. */}
             {canManage && row && payslipRef && (
               <div className="border-border border-t pt-3">
-                {canIncrement || salaryRecord.loading ? (
+                {salaryRecord.error && !canIncrement ? (
+                  // Not knowing the saved salary is not the same as having none: "Set salary"
+                  // here could overwrite one.
+                  <div className="flex flex-col items-center gap-2 text-center">
+                    <FormMessage tone="error">
+                      {`The saved salary could not be read: ${salaryRecord.error}`}
+                    </FormMessage>
+                    <button
+                      type="button"
+                      onClick={salaryRecord.retry}
+                      className={NAV_BUTTON}
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : canIncrement || salaryRecord.loading ? (
                   <button
                     type="button"
                     disabled={!canIncrement}
@@ -573,7 +592,12 @@ export function PayrollEmployeePage({
                     Pay is confirmed by month. Switch to Month to confirm it.
                   </span>
                 )}
-                {canManage && code && payslipMonth && (
+                {canManage && code && payslipMonth && monthRunning && (
+                  <span className="text-text-muted ml-auto text-[0.78rem]">
+                    Pay can be confirmed once {period?.label || 'this month'} is over.
+                  </span>
+                )}
+                {canManage && code && payslipMonth && !monthRunning && (
                   <div className="ml-auto flex flex-wrap gap-2">
                     {row.can_undo === true && (
                       <button
@@ -612,6 +636,14 @@ export function PayrollEmployeePage({
                     )}
                   </div>
                 )}
+              </div>
+            )}
+            {payroll.refreshError && (
+              // A failed re-read keeps the figures already shown, and says they may be out of date.
+              <div className="shrink-0 px-4 pt-3">
+                <FormMessage tone="error">
+                  {`These figures could not be refreshed: ${payroll.refreshError} They may be out of date.`}
+                </FormMessage>
               </div>
             )}
             {notice && (

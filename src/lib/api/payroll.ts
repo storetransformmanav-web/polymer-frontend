@@ -1,4 +1,14 @@
 import { z } from 'zod'
+import {
+  flag,
+  maybeNum,
+  maybeWord,
+  num,
+  record,
+  text,
+  word,
+  words,
+} from './payrollFields.ts'
 
 /**
  * HRMS → Payroll: `GET /hr/payroll`, `GET /hr/payroll/export`, `GET` and `PUT /hr/payroll/settings`.
@@ -9,22 +19,33 @@ import { z } from 'zod'
  * which the page shows as the backend's own message.
  */
 
-const num = z
-  .number()
-  .nullish()
-  .transform((value) => value ?? 0)
-const word = z
-  .string()
-  .nullish()
-  .transform((value) => value ?? '')
-const maybeWord = z
-  .string()
-  .nullish()
-  .transform((value) => value || null)
-const flag = z
-  .boolean()
-  .nullish()
-  .transform((value) => value ?? false)
+/** A part of the answer that may be missing: read as if it were empty (every field has a default). */
+function orEmpty<T extends z.ZodType>(schema: T) {
+  // `.optional()` lets the key be missing altogether (Zod 4 refuses a missing key otherwise).
+  return z
+    .unknown()
+    .optional()
+    .transform((value) => {
+      const parsed = schema.safeParse(value ?? {})
+      return parsed.success
+        ? (parsed.data as z.output<T>)
+        : (schema.parse({}) as z.output<T>)
+    })
+}
+
+/** A list shown as it comes; an entry that can't be read is left out. */
+function list<T extends z.ZodType>(schema: T) {
+  return z
+    .array(z.unknown())
+    .nullish()
+    .transform((items) =>
+      (items ?? []).flatMap((item) => {
+        const parsed = schema.safeParse(item)
+        return parsed.success ? [parsed.data as z.output<T>] : []
+      }),
+    )
+    .catch([])
+}
 
 const periodSchema = z.object({
   kind: word,
@@ -40,18 +61,17 @@ const settingsSchema = z.object({
   ready: z
     .boolean()
     .nullish()
-    .transform((value) => value ?? true),
+    .transform((value) => value ?? true)
+    .catch(true),
   salaries_ready: z
     .boolean()
     .nullish()
-    .transform((value) => value ?? true),
+    .transform((value) => value ?? true)
+    .catch(true),
   overtime_rate: num,
   overtime_rate_text: word,
   currency: word,
-  rules: z
-    .array(z.string())
-    .nullish()
-    .transform((value) => value ?? []),
+  rules: words,
   updated_at: maybeWord,
   updated_by: maybeWord,
   // Office details and pension: the form is drawn from whatever keys these carry.
@@ -75,10 +95,7 @@ const paySchema = z.object({
   total_pay_text: word,
   net_pay: z.unknown().optional(),
   net_pay_text: z.unknown().optional(),
-  lines: z
-    .array(payLineSchema)
-    .nullish()
-    .transform((value) => value ?? []),
+  lines: list(payLineSchema),
 })
 
 const employeeSchema = z.object({
@@ -98,13 +115,9 @@ const employeeSchema = z.object({
       weekly: word,
     })
     .nullish()
-    .transform((value) => value ?? null),
+    .transform((value) => value ?? null)
+    .catch(null),
 })
-
-const maybeNum = z
-  .number()
-  .nullish()
-  .transform((value) => value ?? null)
 
 const rowFields = z.object({
   expected_minutes: num,
@@ -131,14 +144,18 @@ const rowFields = z.object({
   is_active: z
     .boolean()
     .nullish()
-    .transform((value) => value ?? true),
+    .transform((value) => value ?? true)
+    .catch(true),
   salary_type: maybeWord,
   salary_text: maybeWord,
   // Whether the month is paid. The list's field names are not documented, so the likely ones are read.
   payment_status: word,
   payment_status_label: word,
   payslip_status: word,
-  pay: paySchema.nullish().transform((value) => value ?? null),
+  pay: paySchema
+    .nullish()
+    .transform((value) => value ?? null)
+    .catch(null),
   note: maybeWord,
   // Pay confirmation. Only `can_confirm` / `can_undo` are named by the API guide; the other names
   // are likely ones, read as they come (see `utils/confirmation.ts`) so none can fail the list.
@@ -188,13 +205,13 @@ const totalsSchema = z.object({
 
 export const payrollResponseSchema = z.object({
   message: word,
-  period: periodSchema,
-  settings: settingsSchema,
+  period: orEmpty(periodSchema),
+  settings: orEmpty(settingsSchema),
   items: z
     .array(rowSchema)
     .nullish()
     .transform((value) => value ?? []),
-  totals: totalsSchema,
+  totals: orEmpty(totalsSchema),
   page: num,
   page_size: num,
   total: num,
@@ -203,7 +220,7 @@ export const payrollResponseSchema = z.object({
 
 export const payrollSettingsResponseSchema = z.object({
   message: word,
-  settings: settingsSchema,
+  settings: orEmpty(settingsSchema),
 })
 
 export type PayrollPeriod = z.infer<typeof periodSchema>
@@ -249,13 +266,6 @@ export interface PayrollConfirmAnswer {
   /** Employees the backend left unchanged, and why; each reason is also in `warnings`. */
   skipped: { code: string; canAccept: boolean }[]
 }
-
-const record = (value: unknown): Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
-
-const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
 /** The answer's shape is not documented, so it is read leniently: it can never fail a saved change. */
 export function readPayrollConfirm(data: unknown): PayrollConfirmAnswer {
@@ -336,13 +346,10 @@ const daySchema = z.object({
 
 export const employeePayrollResponseSchema = z.object({
   message: word,
-  period: periodSchema,
-  settings: settingsSchema,
+  period: orEmpty(periodSchema),
+  settings: orEmpty(settingsSchema),
   row: rowSchema,
-  days: z
-    .array(daySchema)
-    .nullish()
-    .transform((value) => value ?? []),
+  days: list(daySchema),
 })
 
 export type PayrollDay = z.infer<typeof daySchema>

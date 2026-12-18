@@ -77,40 +77,48 @@ export function PayslipYearPanel({
             </tr>
           </thead>
           <tbody>
-            {items.map((item) => (
-              <tr key={item.month} className="border-border border-b">
-                <td className="px-3 py-2.5 font-medium">
-                  {item.month_label || item.month}
-                </td>
-                <td className="px-3 py-2.5 tabular-nums">
-                  <Sensitive label={`net pay, ${item.month_label || item.month}`}>
-                    {item.net_pay_text || formatCurrency(item.net_pay ?? 0, currency)}
-                  </Sensitive>
-                </td>
-                <td className="px-3 py-2.5">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold ${paymentTone(item.status)}`}
-                  >
-                    {item.status_label || item.status || '—'}
-                  </span>
-                  {item.paid_on && (
-                    <span className="text-text-muted ml-2 text-[0.74rem]">
-                      {formatDay(item.paid_on)}
+            {items.map((item, index) => {
+              // Only a real calendar month opens its payslip: a missing or odd one would open
+              // another month's (no month at all opens last month).
+              const month = /^\d{4}-\d{2}/.test(item.month) ? item.month.slice(0, 7) : ''
+              const openable = month !== ''
+              return (
+                <tr key={item.month || index} className="border-border border-b">
+                  <td className="px-3 py-2.5 font-medium">
+                    {item.month_label || item.month}
+                  </td>
+                  <td className="px-3 py-2.5 tabular-nums">
+                    <Sensitive label={`net pay, ${item.month_label || item.month}`}>
+                      {item.net_pay_text || formatCurrency(item.net_pay ?? 0, currency)}
+                    </Sensitive>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold ${paymentTone(item.status)}`}
+                    >
+                      {item.status_label || item.status || '—'}
                     </span>
-                  )}
-                </td>
-                <td className="px-3 py-2.5 text-right">
-                  <button
-                    type="button"
-                    aria-label={`Open the payslip for ${item.month_label || item.month}`}
-                    onClick={() => onOpenMonth(item.month)}
-                    className="text-accent cursor-pointer border-none bg-transparent text-[0.8rem] font-semibold"
-                  >
-                    View payslip
-                  </button>
-                </td>
-              </tr>
-            ))}
+                    {item.paid_on && (
+                      <span className="text-text-muted ml-2 text-[0.74rem]">
+                        {formatDay(item.paid_on)}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    {openable && (
+                      <button
+                        type="button"
+                        aria-label={`Open the payslip for ${item.month_label || item.month}`}
+                        onClick={() => onOpenMonth(month)}
+                        className="text-accent cursor-pointer border-none bg-transparent text-[0.8rem] font-semibold"
+                      >
+                        View payslip
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       )}

@@ -332,6 +332,78 @@ describe('editing a payslip', () => {
   })
 })
 
+describe('payslip safety', () => {
+  it('shows nothing to press when the server sends another month’s payslip', async () => {
+    open({ month: '2026-10', month_label: 'October 2026', stage: 'ready', pay: {} })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The server sent the payslip for October 2026, not November 2026',
+    )
+    expect(button('Edit amounts')).not.toBeInTheDocument()
+    expect(button('Mark as paid')).not.toBeInTheDocument()
+    expect(button('Download PDF')).not.toBeInTheDocument()
+  })
+
+  it('shows each extra line’s problem beside it, and saves nothing', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payslip').mockResolvedValue(slip({ stage: 'ready' }))
+    const save = vi.spyOn(api.hr, 'savePayslip')
+    renderWithProviders(
+      <PayslipDialog
+        row={row}
+        month="2026-11"
+        monthLabel="November 2026"
+        currency="GBP"
+        onClose={() => {}}
+        onDone={() => {}}
+      />,
+    )
+    const payments = await screen.findByRole('region', { name: 'Other payments' })
+    await user.click(within(payments).getByRole('button', { name: 'Add' }))
+    await user.type(
+      within(payments).getByRole('textbox', { name: 'Other payments: amount 1' }),
+      '0',
+    )
+    await user.click(screen.getByRole('button', { name: 'Save payslip' }))
+
+    expect(
+      within(payments).getByRole('textbox', { name: 'Other payments: name 1' }),
+    ).toHaveAttribute('aria-invalid', 'true')
+    expect(
+      within(payments).getByText('Give this line a name, e.g. Bonus.'),
+    ).toBeInTheDocument()
+    expect(within(payments).getByText('Enter an amount above 0.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Yes, update' })).not.toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('opens the form only once the saved payslip has been read again', async () => {
+    let answer: (value: ReturnType<typeof slip>) => void = () => {}
+    vi.spyOn(api.hr, 'payslip').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    renderWithProviders(
+      <PayslipDialog
+        row={row}
+        month="2026-11"
+        monthLabel="November 2026"
+        currency="GBP"
+        onClose={() => {}}
+        onDone={() => {}}
+      />,
+    )
+    expect(button('Save payslip')).not.toBeInTheDocument()
+    answer(
+      slip({
+        stage: 'ready',
+        amounts: { other_payments: [{ label: 'Bonus', amount: 50 }] },
+      }),
+    )
+    expect(await screen.findByDisplayValue('Bonus')).toBeInTheDocument()
+  })
+})
+
 describe('the payslip amounts', () => {
   const payslip = slip({
     amounts: { income_tax: 100, opening: { gross_pay: null, income_tax: 50 } },

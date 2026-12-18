@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  HOURLY_RATE_MAX,
+  SALARY_MAX,
   applyIncrement,
   incrementError,
   monthLabel,
+  salaryMax,
   salaryMonths,
   salaryText,
 } from './salary.ts'
@@ -77,5 +80,23 @@ describe('a salary increment', () => {
       'The new salary is larger than can be saved.',
     )
     expect(incrementError(30000, 'percent', '5')).toBeNull()
+  })
+})
+
+describe('the most a salary can be', () => {
+  it('caps an hourly rate far lower than a yearly or monthly salary', () => {
+    expect(salaryMax('hourly')).toBe(HOURLY_RATE_MAX)
+    expect(salaryMax('annual')).toBe(SALARY_MAX)
+    expect(salaryMax('monthly')).toBe(SALARY_MAX)
+  })
+
+  it('takes only a plain number as an increment', () => {
+    for (const typed of ['1e3', '0x10', '-5'])
+      expect(incrementError(30000, 'amount', typed)).toBe('Enter a number above 0.')
+    expect(applyIncrement(30000, 'amount', '1e3')).toBeNull()
+    expect(incrementError(30000, 'amount', '10.555')).toBe(
+      'Use at most two decimal places (pence).',
+    )
+    expect(incrementError(30000, 'percent', '2.5')).toBeNull()
   })
 })

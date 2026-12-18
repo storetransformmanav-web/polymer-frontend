@@ -17,8 +17,10 @@ import {
   validatePayslipDraft,
   type PayslipDraft,
   type PayslipLineDraft,
+  type PayslipLineError,
 } from '../utils/payslipDraft.ts'
 import { detailText, fieldLabel } from '../utils/payslipDetails.ts'
+import { isOtherMonth } from '../utils/payslipView.ts'
 
 interface PayslipDialogProps {
   row: PayrollRow
@@ -36,16 +38,23 @@ const INPUT =
   'border-border bg-bg text-text focus:border-accent h-9 w-full rounded-lg border px-3 text-[0.85rem] outline-none'
 const LABEL =
   'text-text-muted mb-1 block text-[0.72rem] font-bold tracking-wide uppercase'
+const BAD = 'border-danger focus:border-danger'
+const LINE_ERROR = 'text-danger m-0 text-[0.75rem]'
 
 function LinesEditor({
   title,
   lines,
   symbol,
+  errors,
+  showErrors,
   onChange,
 }: {
   title: string
   lines: PayslipLineDraft[]
   symbol: string
+  /** Each line's own problems, by its place in the list. */
+  errors: PayslipLineError[]
+  showErrors: boolean
   onChange: (lines: PayslipLineDraft[]) => void
 }) {
   return (
@@ -62,51 +71,73 @@ function LinesEditor({
           Add
         </button>
       </div>
-      {lines.map((line, index) => (
-        <div key={index} className="flex items-center gap-2">
-          <input
-            aria-label={`${title}: name ${index + 1}`}
-            placeholder="Name, e.g. Bonus"
-            maxLength={PAYSLIP_LABEL_MAX}
-            value={line.label}
-            onChange={(event) =>
-              onChange(
-                lines.map((entry, at) =>
-                  at === index ? { ...entry, label: event.target.value } : entry,
-                ),
-              )
-            }
-            className={INPUT}
-          />
-          <div className="relative w-36 shrink-0">
-            <span className="text-text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[0.85rem]">
-              {symbol}
-            </span>
-            <input
-              aria-label={`${title}: amount ${index + 1}`}
-              inputMode="decimal"
-              maxLength={12}
-              value={line.amount}
-              onChange={(event) =>
-                onChange(
-                  lines.map((entry, at) =>
-                    at === index ? { ...entry, amount: event.target.value } : entry,
-                  ),
-                )
-              }
-              className={`${INPUT} pl-7`}
-            />
+      {lines.map((line, index) => {
+        const error = showErrors ? errors[index] : undefined
+        const labelId = `${title}-${index}-label-error`.replace(/\s+/g, '-')
+        const amountId = `${title}-${index}-amount-error`.replace(/\s+/g, '-')
+        return (
+          <div key={index} className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <input
+                aria-label={`${title}: name ${index + 1}`}
+                placeholder="Name, e.g. Bonus"
+                maxLength={PAYSLIP_LABEL_MAX}
+                aria-invalid={!!error?.label}
+                aria-describedby={error?.label ? labelId : undefined}
+                value={line.label}
+                onChange={(event) =>
+                  onChange(
+                    lines.map((entry, at) =>
+                      at === index ? { ...entry, label: event.target.value } : entry,
+                    ),
+                  )
+                }
+                className={`${INPUT} ${error?.label ? BAD : ''}`}
+              />
+              <div className="relative w-36 shrink-0">
+                <span className="text-text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[0.85rem]">
+                  {symbol}
+                </span>
+                <input
+                  aria-label={`${title}: amount ${index + 1}`}
+                  inputMode="decimal"
+                  maxLength={15}
+                  placeholder="0.00"
+                  aria-invalid={!!error?.amount}
+                  aria-describedby={error?.amount ? amountId : undefined}
+                  value={line.amount}
+                  onChange={(event) =>
+                    onChange(
+                      lines.map((entry, at) =>
+                        at === index ? { ...entry, amount: event.target.value } : entry,
+                      ),
+                    )
+                  }
+                  className={`${INPUT} pl-7 ${error?.amount ? BAD : ''}`}
+                />
+              </div>
+              <button
+                type="button"
+                aria-label={`Remove ${title.toLowerCase()} line ${index + 1}`}
+                onClick={() => onChange(lines.filter((_, at) => at !== index))}
+                className="text-text-muted hover:text-danger cursor-pointer border-none bg-transparent p-1"
+              >
+                <TrashIcon width={16} height={16} />
+              </button>
+            </div>
+            {error?.label && (
+              <p id={labelId} className={LINE_ERROR}>
+                {error.label}
+              </p>
+            )}
+            {error?.amount && (
+              <p id={amountId} className={LINE_ERROR}>
+                {error.amount}
+              </p>
+            )}
           </div>
-          <button
-            type="button"
-            aria-label={`Remove ${title.toLowerCase()} line ${index + 1}`}
-            onClick={() => onChange(lines.filter((_, at) => at !== index))}
-            className="text-text-muted hover:text-danger cursor-pointer border-none bg-transparent p-1"
-          >
-            <TrashIcon width={16} height={16} />
-          </button>
-        </div>
-      ))}
+        )
+      })}
       {lines.length === 0 && (
         <p className="text-text-muted m-0 text-[0.78rem]">None added here.</p>
       )}
@@ -126,7 +157,14 @@ export function PayslipDialog(props: PayslipDialogProps) {
   const loaded = usePayslip(ref, month)
   // The saved amounts come first, so the form opens with what HR already entered. When they
   // can't be read the form is not offered: a list saved over unread lines would replace them.
-  if (loaded.isPending || loaded.error) {
+  // A copy kept from earlier is read again before the form opens, so it never starts from lines
+  // someone has changed since; once open, the form keeps what is being typed.
+  const [opened, setOpened] = useState(false)
+  const problem = loaded.error ?? loaded.refreshError
+  const fresh = !loaded.isPending && !loaded.isFetching && !problem
+  if (fresh && !opened) setOpened(true)
+  const otherMonth = loaded.payslip !== null && isOtherMonth(loaded.payslip, month)
+  if (!opened || otherMonth) {
     return (
       <Dialog
         title={`Payslip for ${row.employee.full_name}`}
@@ -143,7 +181,7 @@ export function PayslipDialog(props: PayslipDialogProps) {
             >
               Close
             </button>
-            {loaded.error && (
+            {problem && !otherMonth && (
               <button
                 type="button"
                 disabled={loaded.isFetching}
@@ -156,9 +194,13 @@ export function PayslipDialog(props: PayslipDialogProps) {
           </>
         }
       >
-        {loaded.error ? (
+        {otherMonth ? (
           <FormMessage tone="error">
-            {`The saved payslip could not be read, so it can't be changed yet. ${loaded.error}`}
+            {`The server sent the payslip for ${loaded.payslip?.month_label || loaded.payslip?.month}, not ${props.monthLabel || month}, so nothing can be changed here. Refresh the page and try again.`}
+          </FormMessage>
+        ) : problem ? (
+          <FormMessage tone="error">
+            {`The saved payslip could not be read, so it can't be changed yet. ${problem}`}
           </FormMessage>
         ) : (
           <div aria-busy="true" className="flex flex-col gap-2">
@@ -189,7 +231,8 @@ function PayslipForm({
   const [showErrors, setShowErrors] = useState(false)
 
   const symbol = currencySymbol(currency || 'GBP')
-  const errors = validatePayslipDraft(draft)
+  // Only what would be sent is checked, so a figure saved earlier never blocks another change.
+  const errors = validatePayslipDraft(draft, start)
   const body = buildPayslipBody(start, draft)
   const changed = Object.keys(body).length > 0
   const ref = row.employee.employee_code || row.employee.user_id
@@ -360,7 +403,7 @@ function PayslipForm({
                   <input
                     id={`payslip-${key}`}
                     inputMode="decimal"
-                    maxLength={12}
+                    maxLength={15}
                     // An empty box is a saved null: the backend works the amount out.
                     placeholder={hint(automatic[key])}
                     value={draft.amounts[key]}
@@ -371,7 +414,7 @@ function PayslipForm({
                       })
                     }
                     aria-invalid={showErrors && !!errors.amounts[key]}
-                    className={`${INPUT} pl-7`}
+                    className={`${INPUT} pl-7 ${showErrors && errors.amounts[key] ? BAD : ''}`}
                   />
                 </div>
                 {showErrors && errors.amounts[key] && (
@@ -386,6 +429,8 @@ function PayslipForm({
             title="Other payments"
             lines={draft.otherPayments}
             symbol={symbol}
+            errors={errors.payments}
+            showErrors={showErrors}
             onChange={(lines) =>
               setDraft({ ...draft, otherPayments: lines, paymentsTouched: true })
             }
@@ -394,6 +439,8 @@ function PayslipForm({
             title="Other deductions"
             lines={draft.otherDeductions}
             symbol={symbol}
+            errors={errors.deductions}
+            showErrors={showErrors}
             onChange={(lines) =>
               setDraft({ ...draft, otherDeductions: lines, deductionsTouched: true })
             }
@@ -423,7 +470,7 @@ function PayslipForm({
                       <input
                         id={`payslip-opening-${key}`}
                         inputMode="decimal"
-                        maxLength={12}
+                        maxLength={15}
                         value={value}
                         onChange={(event) =>
                           setDraft({
@@ -458,9 +505,14 @@ function PayslipForm({
               <p className="text-danger m-0 mt-1 text-[0.75rem]">{errors.note}</p>
             )}
           </div>
-          {showErrors && errors.lines && (
-            <FormMessage tone="error">{errors.lines}</FormMessage>
+          {showErrors && hasPayslipErrors(errors) && (
+            <FormMessage tone="error">
+              {errors.lines ??
+                'Fix the amounts marked above, then save the payslip again.'}
+            </FormMessage>
           )}
+          {/* The backend's refusal stays in view after Cancel, beside the boxes to fix. */}
+          {error && <FormMessage tone="error">{error}</FormMessage>}
         </div>
       )}
     </Dialog>

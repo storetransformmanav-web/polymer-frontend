@@ -1,4 +1,5 @@
 import { detailText, record } from './payslipDetails.ts'
+import { moneyError, parseMoney } from './money.ts'
 import type {
   Payslip,
   PayslipLineInput,
@@ -66,51 +67,118 @@ export function startPayslipDraft(payslip?: Payslip | null): PayslipDraft {
   }
 }
 
-function parseAmount(text: string): number | null {
-  const trimmed = text.trim()
-  if (trimmed === '') return null
-  const value = Number(trimmed)
-  return Number.isFinite(value) ? value : Number.NaN
-}
-
-function validAmount(value: number | null): boolean {
-  return value === null || (value >= 0 && value <= PAYSLIP_AMOUNT_MAX)
+export interface PayslipLineError {
+  label?: string
+  amount?: string
 }
 
 export interface PayslipErrors {
   amounts: Partial<Record<PayslipAmountKey, string>>
+  /** The first extra line with a problem, in words ("Other payments, line 2: …"); null when none. */
   lines: string | null
+  /** Each extra payment's own problems, by its place in the list. */
+  payments: PayslipLineError[]
+  /** Each extra deduction's own problems, by its place in the list. */
+  deductions: PayslipLineError[]
   opening: string | null
   note: string | null
 }
 
-export function validatePayslipDraft(draft: PayslipDraft): PayslipErrors {
-  const errors: PayslipErrors = { amounts: {}, lines: null, opening: null, note: null }
-  for (const key of ALL_KEYS) {
-    const value = parseAmount(draft.amounts[key])
-    if (Number.isNaN(value) || !validAmount(value)) {
-      errors.amounts[key] = 'Enter an amount of 0 or more.'
-    }
+const AMOUNT_RULES = { min: 'zero', max: PAYSLIP_AMOUNT_MAX } as const
+/** An extra payment or deduction of £0 changes nothing, so a line needs more than 0. */
+const LINE_RULES = { min: 'positive', max: PAYSLIP_AMOUNT_MAX } as const
+
+/** Whether two boxes hold the same amount ("120.5" and "120.50" do). */
+function sameAmount(a: string, b: string): boolean {
+  const left = parseMoney(a)
+  const right = parseMoney(b)
+  if (left === null || right === null) return left === right
+  if (Number.isNaN(left) || Number.isNaN(right)) return a.trim() === b.trim()
+  return left === right
+}
+
+function lineError(line: PayslipLineDraft): PayslipLineError | null {
+  const named = line.label.trim() !== ''
+  const typed = line.amount.trim() !== ''
+  // A row left blank is not a line: it is never sent.
+  if (!named && !typed) return null
+  const error: PayslipLineError = {}
+  if (!named) error.label = 'Give this line a name, e.g. Bonus.'
+  else if (line.label.trim().length > PAYSLIP_LABEL_MAX)
+    error.label = `Keep the name to ${PAYSLIP_LABEL_MAX} characters.`
+  const amount = moneyError(line.amount, {
+    ...LINE_RULES,
+    required: 'Enter the amount for this line.',
+  })
+  if (amount) error.amount = amount
+  return error.label || error.amount ? error : null
+}
+
+function linesErrors(
+  lines: PayslipLineDraft[],
+  title: string,
+): { each: PayslipLineError[]; first: string | null } {
+  let first: string | null = null
+  const each = lines.map((line, index) => {
+    const error = lineError(line) ?? {}
+    const reason = error.label ?? error.amount
+    if (reason && first === null) first = `${title}, line ${index + 1}: ${reason}`
+    return error
+  })
+  return { each, first }
+}
+
+/**
+ * The reasons the draft can't be saved. Given the draft it started from, only what would be sent
+ * is checked — a changed amount, a list that was changed — so a figure already saved can never
+ * block saving something else.
+ */
+export function validatePayslipDraft(
+  draft: PayslipDraft,
+  start?: PayslipDraft,
+): PayslipErrors {
+  const errors: PayslipErrors = {
+    amounts: {},
+    lines: null,
+    payments: draft.otherPayments.map(() => ({})),
+    deductions: draft.otherDeductions.map(() => ({})),
+    opening: null,
+    note: null,
   }
-  for (const typed of Object.values(draft.opening)) {
-    const value = parseAmount(typed)
-    if (Number.isNaN(value) || !validAmount(value)) {
-      errors.opening = 'Enter each total since April as an amount of 0 or more.'
+  for (const key of ALL_KEYS) {
+    if (start && sameAmount(start.amounts[key], draft.amounts[key])) continue
+    const reason = moneyError(draft.amounts[key], AMOUNT_RULES)
+    if (reason) errors.amounts[key] = reason
+  }
+  const openingChanged =
+    !start ||
+    Object.keys(draft.opening).some(
+      (key) => !sameAmount(start.opening[key] ?? '', draft.opening[key]),
+    )
+  if (openingChanged) {
+    for (const typed of Object.values(draft.opening)) {
+      const reason = moneyError(typed, AMOUNT_RULES)
+      if (reason) {
+        errors.opening = `Totals since April: ${reason}`
+        break
+      }
     }
   }
   if (draft.note.length > PAYSLIP_NOTE_MAX) {
     errors.note = `Keep the note to ${PAYSLIP_NOTE_MAX} characters.`
   }
-  for (const line of [...draft.otherPayments, ...draft.otherDeductions]) {
-    const amount = parseAmount(line.amount)
-    const named = line.label.trim() !== ''
-    if (!named && amount === null) continue
-    if (!named) {
-      errors.lines = 'Give every extra payment and deduction a name.'
-    } else if (amount === null || Number.isNaN(amount) || !validAmount(amount)) {
-      errors.lines = 'Give every extra payment and deduction an amount of 0 or more.'
-    }
+  const firsts: (string | null)[] = []
+  if (!start || listChanged(start, draft, 'payments')) {
+    const payments = linesErrors(draft.otherPayments, 'Other payments')
+    errors.payments = payments.each
+    firsts.push(payments.first)
   }
+  if (!start || listChanged(start, draft, 'deductions')) {
+    const deductions = linesErrors(draft.otherDeductions, 'Other deductions')
+    errors.deductions = deductions.each
+    firsts.push(deductions.first)
+  }
+  errors.lines = firsts.find((first) => first !== null) ?? null
   return errors
 }
 
@@ -126,32 +194,62 @@ export function hasPayslipErrors(errors: PayslipErrors): boolean {
 function toLines(drafts: PayslipLineDraft[]): PayslipLineInput[] {
   return drafts
     .filter((line) => line.label.trim() !== '')
-    .map((line) => ({ label: line.label.trim(), amount: parseAmount(line.amount) ?? 0 }))
+    .map((line) => ({ label: line.label.trim(), amount: parseMoney(line.amount) ?? 0 }))
 }
 
-/** The smallest body: only an amount or note that changed, a list only once it was touched. */
+/** Whether a list was touched and now holds something other than what was saved. */
+function listChanged(
+  start: PayslipDraft,
+  draft: PayslipDraft,
+  which: 'payments' | 'deductions',
+): boolean {
+  const touched = which === 'payments' ? draft.paymentsTouched : draft.deductionsTouched
+  if (!touched) return false
+  const before = which === 'payments' ? start.otherPayments : start.otherDeductions
+  const after = which === 'payments' ? draft.otherPayments : draft.otherDeductions
+  // Rows left blank are never sent, so adding and removing one changes nothing.
+  const kept = (lines: PayslipLineDraft[]) =>
+    lines.filter((line) => line.label.trim() !== '' || line.amount.trim() !== '')
+  const a = kept(before)
+  const b = kept(after)
+  return (
+    a.length !== b.length ||
+    a.some(
+      (line, index) =>
+        line.label.trim() !== b[index].label.trim() ||
+        !sameAmount(line.amount, b[index].amount),
+    )
+  )
+}
+
+/**
+ * The smallest body: only an amount or note that changed, and a list only once it was changed
+ * (it replaces the saved list, so it is then sent whole).
+ */
 export function buildPayslipBody(
   start: PayslipDraft,
   draft: PayslipDraft,
 ): PayslipSaveBody {
   const body: PayslipSaveBody = {}
   for (const key of ALL_KEYS) {
-    if (draft.amounts[key].trim() !== start.amounts[key].trim()) {
-      body[key] = parseAmount(draft.amounts[key])
+    if (!sameAmount(draft.amounts[key], start.amounts[key])) {
+      body[key] = parseMoney(draft.amounts[key])
     }
   }
   const openingKeys = Object.keys(draft.opening)
   if (
-    openingKeys.some((key) => draft.opening[key].trim() !== start.opening[key].trim())
+    openingKeys.some((key) => !sameAmount(draft.opening[key], start.opening[key] ?? ''))
   ) {
     body.opening = Object.fromEntries(
-      openingKeys.map((key) => [key, parseAmount(draft.opening[key])]),
+      openingKeys.map((key) => [key, parseMoney(draft.opening[key])]),
     )
   }
   if (draft.note.trim() !== start.note.trim()) {
     body.note = draft.note.trim() === '' ? null : draft.note.trim()
   }
-  if (draft.paymentsTouched) body.other_payments = toLines(draft.otherPayments)
-  if (draft.deductionsTouched) body.other_deductions = toLines(draft.otherDeductions)
+  if (listChanged(start, draft, 'payments'))
+    body.other_payments = toLines(draft.otherPayments)
+  if (listChanged(start, draft, 'deductions'))
+    body.other_deductions = toLines(draft.otherDeductions)
   return body
 }

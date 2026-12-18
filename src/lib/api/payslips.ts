@@ -1,4 +1,13 @@
 import { z } from 'zod'
+import {
+  maybeFlag,
+  maybeNum,
+  maybeWord,
+  num,
+  readWriteMessage,
+  word,
+  words,
+} from './payrollFields.ts'
 
 /**
  * HRMS → Payroll → payslips (`/hr/payroll/payslips…`, `/hr/payroll/employees/{ref}/payslips`,
@@ -57,31 +66,6 @@ export interface EmployeeSalaryBody {
   ni_category?: string | null
 }
 
-const word = z
-  .string()
-  .nullish()
-  .transform((value) => value ?? '')
-const maybeWord = z
-  .string()
-  .nullish()
-  .transform((value) => value || null)
-const num = z
-  .number()
-  .nullish()
-  .transform((value) => value ?? 0)
-const maybeNum = z
-  .number()
-  .nullish()
-  .transform((value) => value ?? null)
-const maybeFlag = z
-  .boolean()
-  .nullish()
-  .transform((value) => value ?? null)
-const words = z
-  .array(z.string())
-  .nullish()
-  .transform((value) => value ?? [])
-
 const lineSchema = z.object({
   key: word,
   label: word,
@@ -89,7 +73,33 @@ const lineSchema = z.object({
   amount: num,
 })
 
-const inputLineSchema = z.object({ label: word, amount: num })
+/**
+ * A line HR saved (an extra payment or deduction). Read strictly: the edit form sends the whole
+ * list back, so a line it could not read would be lost — the payslip then fails to load and the
+ * form is not offered.
+ */
+const savedAmount = z.union([
+  z.number(),
+  z
+    .string()
+    .regex(/^\s*-?\d+(\.\d+)?\s*$/)
+    .transform(Number),
+])
+const inputLineSchema = z.object({ label: word, amount: savedAmount })
+
+/** A list of lines; an entry that is not an object is left out, never failing the payslip. */
+function lines<T extends z.ZodType>(schema: T) {
+  return z
+    .array(z.unknown())
+    .nullish()
+    .transform((list) =>
+      (list ?? []).flatMap((item) => {
+        const parsed = schema.safeParse(item)
+        return parsed.success ? [parsed.data as z.output<T>] : []
+      }),
+    )
+    .catch([])
+}
 
 const payslipSchema = z.object({
   employee: z
@@ -99,7 +109,8 @@ const payslipSchema = z.object({
       full_name: word,
     })
     .nullish()
-    .transform((value) => value ?? null),
+    .transform((value) => value ?? null)
+    .catch(null),
   month: word,
   month_label: word,
   /** `salary_only`, `to_confirm`, `ready` or `paid`. */
@@ -114,14 +125,8 @@ const payslipSchema = z.object({
       ni_number: word,
       ni_category: word,
       salary_text: word,
-      payments: z
-        .array(lineSchema)
-        .nullish()
-        .transform((value) => value ?? []),
-      deductions: z
-        .array(lineSchema)
-        .nullish()
-        .transform((value) => value ?? []),
+      payments: lines(lineSchema),
+      deductions: lines(lineSchema),
       // What the backend would use for an empty Tax, NI or pension box.
       income_tax_automatic: z.unknown().optional(),
       national_insurance_automatic: z.unknown().optional(),
@@ -145,7 +150,9 @@ const payslipSchema = z.object({
       net_pay_text: word,
     })
     .nullish()
-    .transform((value) => value ?? null),
+    .transform((value) => value ?? null)
+    .catch(null),
+  // What HR saved; strict where the edit form writes it back (see `inputLineSchema`).
   amounts: z
     .object({
       income_tax: maybeNum,
@@ -188,9 +195,24 @@ export const payslipResponseSchema = z.object({
 })
 export type PayslipAnswer = z.infer<typeof payslipResponseSchema>
 
-/** The answers of the writes that carry nothing but a message. */
-export const payslipMessageSchema = z.object({ message: word })
-export type PayslipMessage = z.infer<typeof payslipMessageSchema>
+/**
+ * The answer of `PUT /hr/payroll/payslips/{ref}`. The change is already saved when it arrives, so
+ * an answer that can't be read gives just its message — never an error that would make HR save
+ * the same amounts again.
+ */
+export function readPayslipSave(data: unknown): PayslipAnswer {
+  const parsed = payslipResponseSchema.safeParse(data)
+  return parsed.success ? parsed.data : { ...readWriteMessage(data), payslip: null }
+}
+
+/** The answers of the writes that carry nothing but a message (pay, reopen, salary). */
+export interface PayslipMessage {
+  message: string
+}
+
+/** Read leniently: an empty or unexpected answer to an accepted write is still a success. */
+export const readPayslipMessage = (data: unknown): PayslipMessage =>
+  readWriteMessage(data)
 
 const yearItemSchema = z.object({
   month: word,
@@ -207,10 +229,7 @@ const yearItemSchema = z.object({
 export const payslipYearResponseSchema = z.object({
   message: word,
   year: num,
-  items: z
-    .array(yearItemSchema)
-    .nullish()
-    .transform((value) => value ?? []),
+  items: lines(yearItemSchema),
 })
 export type PayslipYear = z.infer<typeof payslipYearResponseSchema>
 export type PayslipYearItem = z.infer<typeof yearItemSchema>

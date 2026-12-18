@@ -35,3 +35,17 @@ export function rowPayment(row: {
       (status ? status[0].toUpperCase() + status.slice(1) : ''),
   }
 }
+
+/** The calendar month a payslip says it is for (`YYYY-MM`); '' when it doesn't say. */
+export function payslipMonthOf(payslip: { month: string }): string {
+  return /^\d{4}-\d{2}/.test(payslip.month) ? payslip.month.slice(0, 7) : ''
+}
+
+/**
+ * True when the backend answered with another month's payslip than the one asked for: nothing
+ * may then be changed, paid or downloaded from it for the month on screen.
+ */
+export function isOtherMonth(payslip: { month: string }, month: string): boolean {
+  const own = payslipMonthOf(payslip)
+  return own !== '' && own !== month
+}

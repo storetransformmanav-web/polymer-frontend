@@ -17,7 +17,7 @@ import { PayDialog, ReopenDialog } from './PayslipDialogs.tsx'
 import { PayslipDialog } from './PayslipDialog.tsx'
 import { ConfirmPayDialog } from './ConfirmPayDialog.tsx'
 import { PayslipBreakdown } from './PayslipBreakdown.tsx'
-import { formatDay, paymentTone } from '../utils/payslipView.ts'
+import { formatDay, isOtherMonth, paymentTone } from '../utils/payslipView.ts'
 import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
 /**
@@ -161,6 +161,20 @@ export function PayslipPanel({
       <p className="text-text-muted m-0 p-6 text-center text-[0.9rem]">
         {slip.message || 'There is no payslip for this month.'}
       </p>
+    )
+  }
+  // The backend answered for another month: nothing of it may be paid, changed or downloaded
+  // as if it were the month on screen.
+  if (isOtherMonth(payslip, month)) {
+    return (
+      <div className="flex flex-col items-center gap-3 px-4 py-10 text-center text-[0.9rem]">
+        <FormMessage tone="error">
+          {`The server sent the payslip for ${payslip.month_label || payslip.month}, not ${monthLabel || month}, so it is not shown here. Try again, and if it happens again, tell the payroll administrator.`}
+        </FormMessage>
+        <button type="button" onClick={slip.retry} className={BUTTON}>
+          Try again
+        </button>
+      </div>
     )
   }
 

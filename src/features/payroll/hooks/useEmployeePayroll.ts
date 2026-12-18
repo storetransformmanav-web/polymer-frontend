@@ -21,6 +21,8 @@ export function useEmployeePayroll(ref: string, params: EmployeePayrollParams) {
     isFetching: query.isFetching,
     isShowingPrevious: query.isPlaceholderData,
     error: query.isError && !query.data ? toUserMessage(query.error) : null,
+    /** A re-read failed while the earlier answer is still on screen. */
+    refreshError: query.isError && query.data ? toUserMessage(query.error) : null,
     retry: () => void query.refetch(),
   }
 }

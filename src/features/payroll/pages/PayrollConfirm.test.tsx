@@ -6,6 +6,7 @@ import { NAV_ENTRIES, isNavGroup } from '../../../app/router/navigation.ts'
 import { googleSignIn } from '../../../app/store/authSlice.ts'
 import { createAppStore } from '../../../app/store/store.ts'
 import { visibleNavEntries } from '../../../hooks/useAccess.ts'
+import { ApiError } from '../../../lib/api/ApiError.ts'
 import { api, type AuthUser } from '../../../lib/api/endpoints.ts'
 import {
   employeePayrollResponseSchema,
@@ -379,6 +380,152 @@ describe('confirming pay', () => {
     expect(screen.getByRole('button', { name: 'Mark as paid (1)' })).toBeEnabled()
   })
 
+  it('keeps what the first request saved when accepting the warnings fails', async () => {
+    const user = userEvent.setup()
+    const plain = (code: string, name: string, id: string) => ({
+      employee: { user_id: id, employee_code: code, full_name: name },
+      pay: ROW.pay,
+      can_confirm: true,
+    })
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(
+      payrollResponseSchema.parse({
+        period: PERIOD,
+        settings: { currency: 'GBP' },
+        items: [
+          plain('PBP-2001', 'Alex Morgan', 'u-1'),
+          plain('PBP-2002', 'Bea Khan', 'u-2'),
+        ],
+        totals: {},
+        page: 1,
+        page_size: 50,
+        total: 2,
+        total_pages: 1,
+      }),
+    )
+    const confirm = vi
+      .spyOn(api.hr, 'confirmPayroll')
+      .mockResolvedValueOnce(
+        readPayrollConfirm({
+          message: 'Pay confirmed.',
+          changed: ['PBP-2001'],
+          skipped: [
+            {
+              employee_code: 'PBP-2002',
+              full_name: 'Bea Khan',
+              reason: 'A check-out is missing.',
+              can_accept: true,
+            },
+          ],
+        }),
+      )
+      .mockRejectedValueOnce(new ApiError('The server is busy.', {}))
+    open(signedIn('hr', HR))
+
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Select every employee on this page' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Yes, confirm (2)' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Saved for 1 of 2.')
+    expect(screen.getByRole('alert')).toHaveTextContent('The server is busy.')
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ employees: ['PBP-2002'], accept_warnings: true }),
+    )
+    // Alex was saved by the first request and stays confirmed; Bea can be tried again.
+    expect(
+      screen.queryByRole('button', { name: 'Confirm pay for Alex Morgan' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm pay for Bea Khan' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Yes, confirm (1)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Mark as paid (1)' })).toBeEnabled()
+  })
+
+  it('never sends a person twice while their confirmation is on its way', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(
+      answer({ employee: ROW.employee, pay: ROW.pay, can_confirm: true }),
+    )
+    const confirm = vi
+      .spyOn(api.hr, 'confirmPayroll')
+      .mockReturnValue(new Promise(() => {}))
+    open(signedIn('hr', HR))
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm pay for Alex Morgan' }))
+    // Already on its way: the bulk button counts nobody.
+    expect(screen.getByRole('button', { name: 'Yes, confirm (0)' })).toBeDisabled()
+    expect(confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the ticks when the list is sorted', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    open(signedIn('hr', HR))
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
+    await user.click(screen.getByRole('button', { name: /^Employee code/ }))
+    expect(await screen.findByText('1 selected')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Select Alex Morgan' })).toBeChecked()
+  })
+
+  it('offers no confirming or paying while the month is still running', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(
+      payrollResponseSchema.parse({
+        ...answer(ROW),
+        period: { ...PERIOD, label: 'December 2026', is_current: true },
+        settings: {},
+        totals: {},
+        items: [ROW],
+      }),
+    )
+    const confirm = vi.spyOn(api.hr, 'confirmPayroll')
+    open(signedIn('hr', HR))
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Alex Morgan' }))
+    expect(
+      screen.getByText('Pay can be confirmed once December 2026 is over.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^Yes, confirm/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^Mark as paid/ }),
+    ).not.toBeInTheDocument()
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('keeps accepted warnings on screen; a plain success line goes by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      vi.spyOn(api.hr, 'payroll').mockResolvedValue(
+        answer({ employee: ROW.employee, pay: ROW.pay, can_confirm: true }),
+      )
+      vi.spyOn(api.hr, 'confirmPayroll').mockResolvedValue(
+        readPayrollConfirm({
+          message: 'Pay confirmed.',
+          warnings: ['Alex Morgan: a check-out is missing on 3 Nov.'],
+        }),
+      )
+      open(signedIn('hr', HR))
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Confirm pay for Alex Morgan' }),
+      )
+      const line = await screen.findByText(/a check-out is missing on 3 Nov/)
+      act(() => {
+        vi.advanceTimersByTime(20_000)
+      })
+      expect(line).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Dismiss message' }))
+      expect(line).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps a problem on screen until it is dismissed', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
@@ -518,6 +665,52 @@ describe('confirming pay', () => {
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({ month: '2026-11', employees: ['PBP-2001'] }),
     )
+  })
+
+  it('offers no Confirm on an employee’s page while the month is running', async () => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    vi.spyOn(api.hr, 'salaryRecord').mockResolvedValue(readSalaryRecord({}))
+    vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+      employeePayrollResponseSchema.parse({
+        period: { ...PERIOD, label: 'December 2026', is_current: true },
+        settings: {},
+        row: ROW,
+        days: [],
+      }),
+    )
+    open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-12')
+
+    expect(
+      await screen.findByText('Pay can be confirmed once December 2026 is over.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+  })
+
+  it('does not offer Set salary when the saved salary could not be read', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    const salary = vi
+      .spyOn(api.hr, 'salaryRecord')
+      .mockRejectedValueOnce(new ApiError('The records service is down.', {}))
+      .mockResolvedValue(readSalaryRecord({}))
+    vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+      employeePayrollResponseSchema.parse({
+        period: PERIOD,
+        settings: {},
+        row: ROW,
+        days: [],
+      }),
+    )
+    open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-11')
+
+    expect(
+      await screen.findByText(/The saved salary could not be read/),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set salary' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('button', { name: 'Set salary' })).toBeInTheDocument()
+    expect(salary).toHaveBeenCalledTimes(2)
   })
 
   describe('Mark as paid on an employee’s page', () => {

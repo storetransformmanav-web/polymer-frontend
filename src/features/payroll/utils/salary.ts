@@ -79,8 +79,24 @@ export const INCREMENT_REASONS = [
 export const INCREMENT_PERCENT_MAX = 100
 /** The largest salary the form will send (the same cap as the payslip amounts). */
 export const SALARY_MAX = 100_000_000
+/**
+ * The largest hourly rate the form will send. A guard against a yearly figure typed into the
+ * hourly box (30000 an hour), not a pay rule — the backend still has the last word.
+ */
+export const HOURLY_RATE_MAX = 1000
+
+/** The most a salary of this pay type can be, as the form checks it. */
+export function salaryMax(payType: string): number {
+  return payType === 'hourly' ? HOURLY_RATE_MAX : SALARY_MAX
+}
 
 const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100
+
+/** A plain number typed ("2.5", "1000"); NaN for "1e3", "0x10", "-5" or anything else. */
+function plainNumber(typed: string): number {
+  const text = typed.trim()
+  return /^(\d+(\.\d+)?|\.\d+)$/.test(text) ? Number(text) : Number.NaN
+}
 
 export interface IncrementResult {
   /** The salary after the increment, to the penny. */
@@ -97,8 +113,8 @@ export function applyIncrement(
   mode: IncrementMode,
   typed: string,
 ): IncrementResult | null {
-  const value = Number(typed.trim())
-  if (typed.trim() === '' || !Number.isFinite(value) || value <= 0) return null
+  const value = plainNumber(typed)
+  if (!Number.isFinite(value) || value <= 0) return null
   const newSalary = cents(
     mode === 'percent' ? current + (current * value) / 100 : current + value,
   )
@@ -115,8 +131,10 @@ export function incrementError(
 ): string | null {
   const text = typed.trim()
   if (text === '') return 'Enter how much to raise the salary by.'
-  const value = Number(text)
+  const value = plainNumber(text)
   if (!Number.isFinite(value) || value <= 0) return 'Enter a number above 0.'
+  if (mode === 'amount' && /\.\d{3,}$/.test(text))
+    return 'Use at most two decimal places (pence).'
   if (mode === 'percent' && value > INCREMENT_PERCENT_MAX)
     return `Enter a percentage of ${INCREMENT_PERCENT_MAX} or less.`
   const result = applyIncrement(current, mode, text)

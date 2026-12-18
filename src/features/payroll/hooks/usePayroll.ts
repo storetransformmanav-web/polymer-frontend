@@ -175,6 +175,8 @@ export function usePayroll(viewOnly = false) {
     isFetching: query.isFetching,
     isShowingPrevious: query.isPlaceholderData,
     error: query.isError && !query.data ? toUserMessage(query.error) : null,
+    /** A re-read failed while the earlier answer is still on screen. */
+    refreshError: query.isError && query.data ? toUserMessage(query.error) : null,
     hasFilters: hasActivePayrollFilters(chosen),
     /** Anything other than a page change sends the list back to page 1. */
     change: (changes: Partial<PayrollFilters>) =>
@@ -228,6 +230,8 @@ export function usePayslip(ref: string, month: string, enabled = true) {
     isPending: on && query.isPending,
     isFetching: query.isFetching,
     error: query.isError && !query.data ? toUserMessage(query.error) : null,
+    /** The last read failed although an older copy is still shown (null otherwise). */
+    refreshError: query.isError && query.data ? toUserMessage(query.error) : null,
     retry: () => void query.refetch(),
   }
 }
@@ -327,6 +331,10 @@ export interface SentConfirmation {
 }
 
 const SENT_KEY = ['payroll-confirmations']
+
+/** Where a sent confirmation is kept: by the period's kind and first day, and the employee. */
+export const sentConfirmationKey = (kind: string, dateFrom: string, code: string) =>
+  `${kind}|${dateFrom}|${code}`
 const NOTHING_SENT: Record<string, SentConfirmation> = {}
 
 /**

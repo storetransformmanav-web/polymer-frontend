@@ -5,7 +5,12 @@ import { CheckCircleIcon } from '../../../components/ui/icons.tsx'
 import { ApiError } from '../../../lib/api/ApiError.ts'
 import type { PayrollConfirmationStatus } from '../../../lib/api/payroll.ts'
 import { MAX_TEXT } from '../../../lib/inputLimits.ts'
-import { useConfirmPayroll } from '../hooks/usePayroll.ts'
+import {
+  sentConfirmationKey,
+  useConfirmPayroll,
+  useSentConfirmations,
+} from '../hooks/usePayroll.ts'
+import { notSaved } from '../utils/confirmation.ts'
 
 const BUTTON =
   'cursor-pointer rounded-lg border px-4 py-2 text-[0.85rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
@@ -46,6 +51,7 @@ export function ConfirmPayDialog({
   // Nothing more this window can do: the backend refused, warnings accepted or not.
   const [stuck, setStuck] = useState(false)
   const write = useConfirmPayroll()
+  const { remember } = useSentConfirmations()
   const count = request.employees.length
   const who = `${count} ${count === 1 ? 'employee' : 'employees'}`
   const names = request.employees.slice(0, NAMES_SHOWN).map((item) => item.name)
@@ -80,6 +86,15 @@ export function ConfirmPayDialog({
         setStuck(!canAccept)
         return
       }
+      // The list keeps what it sent for each person; what was saved here replaces it, so the
+      // list behind this page says the same.
+      const { unsaved } = notSaved(answer, codes)
+      remember(
+        codes
+          .filter((code) => !unsaved.includes(code))
+          .map((code) => sentConfirmationKey('month', dateFrom, code)),
+        { status: request.status, saving: false },
+      )
       onDone([answer.message, ...answer.warnings].filter(Boolean).join(' '))
     } catch (error) {
       // A refusal that accepting the warnings may get past; anything else stays a refusal. One
