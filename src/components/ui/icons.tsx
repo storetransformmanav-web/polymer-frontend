@@ -1127,3 +1127,13 @@ export function CoinsIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function TrendingUpIcon(props: IconProps) {
+  // A line rising to the right, with an arrow head: a salary increase.
+  return (
+    <svg {...base} {...props}>
+      <path d="M2.5 14.5 8 9l3.5 3.5L17.5 6.5" />
+      <path d="M13 6.5h4.5V11" />
+    </svg>
+  )
+}

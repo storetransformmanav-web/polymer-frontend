@@ -12,18 +12,12 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { ROW_ACTION_DANGER, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
 import type { SalaryChange, SalaryRecord } from '../../../lib/api/salary.ts'
-import { formatCurrency } from '../../../lib/format.ts'
 import { useDeleteSalaryChange } from '../hooks/usePayroll.ts'
 import { stampText } from '../utils/format.ts'
+import { salaryText } from '../utils/salary.ts'
 
 const BUTTON =
   'cursor-pointer rounded-lg border px-4 py-2 text-[0.85rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
-
-const PER: Record<string, string> = {
-  annual: 'a year',
-  monthly: 'a month',
-  hourly: 'an hour',
-}
 
 /** A calendar day (`2027-01-01`), shown without a time zone shifting it. */
 function dayText(day: string): string {
@@ -39,9 +33,9 @@ function dayText(day: string): string {
 
 /** The backend's words for a salary, else its amount ("£2,500.00 a month"); £0.00 when it sent neither. */
 function salaryWords(change: SalaryChange, currency: string): string {
-  if (change.salary_text) return change.salary_text
-  const per = PER[change.salary_type ?? ''] ?? ''
-  return [formatCurrency(change.salary ?? 0, currency), per].filter(Boolean).join(' ')
+  return (
+    change.salary_text || salaryText(change.salary, change.salary_type ?? '', currency)
+  )
 }
 
 /** The planned salary, with a Delete button that asks first. */

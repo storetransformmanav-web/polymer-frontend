@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -495,5 +495,77 @@ describe('figures the backend left out', () => {
     const card = screen.getByText('Salary Information').closest('section')!
     const salary = within(card).getByText('Salary', { exact: true }).closest('div')!
     expect(within(salary).getByText('£0.00')).toBeInTheDocument()
+  })
+})
+
+describe('the Give increment button', () => {
+  const page = (record: object) => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    vi.spyOn(api.hr, 'salaryRecord').mockResolvedValue(readSalaryRecord(record))
+    vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+      employeePayrollResponseSchema.parse({
+        period: PERIOD,
+        settings: { currency: 'GBP' },
+        row: ROW,
+        days: [],
+      }),
+    )
+    return open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-11')
+  }
+
+  it('opens the increment window from the employee’s saved salary', async () => {
+    const user = userEvent.setup()
+    page({ employee: { salary: 30000, salary_type: 'annual' } })
+
+    const button = await screen.findByRole('button', { name: 'Give increment' })
+    // On once the saved salary has been read.
+    await waitFor(() => expect(button).toBeEnabled())
+    // The one way to change pay here: there is no pencil any more.
+    expect(
+      screen.queryByRole('button', { name: 'Change salary' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set salary' })).not.toBeInTheDocument()
+    await user.click(button)
+    const dialog = screen.getByRole('dialog', { name: 'Salary increment' })
+    expect(within(dialog).getByText('Alex Morgan')).toBeInTheDocument()
+    expect(
+      within(within(dialog).getByRole('region', { name: 'Current salary' })).getByText(
+        '£30,000.00 a year',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('offers Set salary instead when no salary is saved', async () => {
+    const user = userEvent.setup()
+    page({})
+    const button = await screen.findByRole('button', { name: 'Set salary' })
+    expect(
+      screen.queryByRole('button', { name: 'Give increment' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('No salary is saved yet. Set one to give increments later.'),
+    ).toBeInTheDocument()
+
+    await user.click(button)
+    const dialog = screen.getByRole('dialog', { name: 'Set salary' })
+    expect(within(dialog).getByLabelText('Pay type')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Salary or rate')).toBeInTheDocument()
+  })
+
+  it('is not there for Finance', async () => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+      employeePayrollResponseSchema.parse({
+        period: PERIOD,
+        settings: {},
+        row: ROW,
+        days: [],
+      }),
+    )
+    open(signedIn('finance', FINANCE), '/hrms/payroll/u-1')
+    await screen.findByRole('tablist', { name: 'Payroll views' })
+    expect(
+      screen.queryByRole('button', { name: 'Give increment' }),
+    ).not.toBeInTheDocument()
   })
 })

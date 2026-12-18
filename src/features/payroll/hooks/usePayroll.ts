@@ -274,6 +274,8 @@ export function useSalaryRecord(ref: string, enabled: boolean) {
   })
   return {
     record: query.data ?? null,
+    /** The first read is still on its way. */
+    loading: query.isLoading,
     error: query.isError && !query.data ? toUserMessage(query.error) : null,
     retry: () => void query.refetch(),
   }

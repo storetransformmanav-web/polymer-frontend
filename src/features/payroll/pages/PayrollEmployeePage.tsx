@@ -14,9 +14,9 @@ import {
   CreditCardIcon,
   FileTextIcon,
   LayersIcon,
-  PencilIcon,
   PoundIcon,
   TagIcon,
+  TrendingUpIcon,
   UserCogIcon,
   UsersIcon,
   XCircleIcon,
@@ -35,6 +35,8 @@ import { DownloadPayDialog } from '../components/DownloadPayDialog.tsx'
 import { PayrollDaysTable } from '../components/PayrollDaysTable.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
 import { SalaryDialog } from '../components/PayslipDialogs.tsx'
+import { SalaryIncrementDialog } from '../components/SalaryIncrementDialog.tsx'
+import { SALARY_PER } from '../utils/salary.ts'
 import { PayslipPanel } from '../components/PayslipPanel.tsx'
 import { PayslipYearPanel } from '../components/PayslipYearPanel.tsx'
 import { NextSalary, SalaryHistory } from '../components/SalaryHistory.tsx'
@@ -54,6 +56,8 @@ const CARD = 'border-border bg-bg flex flex-col overflow-hidden rounded-2xl bord
 const NAV_BUTTON =
   'border-border bg-bg text-text hover:border-accent inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 const dash = '—'
+const SALARY_BUTTON =
+  'bg-accent text-accent-contrast hover:bg-accent-hover inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-none text-[0.88rem] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 function CardTitle({
   icon: Icon,
@@ -138,6 +142,7 @@ export function PayrollEmployeePage({
   const [view, setView] = useState<'daily' | 'payslip' | 'year' | 'history'>('daily')
   const [notice, setNotice] = useState<string | null>(null)
   const [salaryOpen, setSalaryOpen] = useState(false)
+  const [incrementOpen, setIncrementOpen] = useState(false)
   // `payroll.manage: false` (Finance): the daily details and the download only.
   const { canManage } = useAccess('payroll')
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null)
@@ -157,6 +162,19 @@ export function PayrollEmployeePage({
   const fullName = row?.employee.full_name
   const salaryRecord = useSalaryRecord(payslipRef, canManage)
   const salary = salaryRecord.record
+  const payType = salary?.salaryType ?? row?.salary_type ?? ''
+  // The salary in effect now: the saved record, else what the row says for this pay type.
+  const currentSalary =
+    salary && salary.salary !== null
+      ? salary.salary
+      : row?.salary_type === 'hourly'
+        ? row.hourly_rate
+        : row?.salary_type === 'monthly' && kind === 'month'
+          ? (row?.period_salary ?? null)
+          : null
+  // An increment raises a saved salary of a known pay type; it keeps that type.
+  const canIncrement =
+    currentSalary !== null && currentSalary > 0 && payType in SALARY_PER
 
   useEffect(() => {
     if (fullName) onName(ref, fullName)
@@ -358,23 +376,7 @@ export function PayrollEmployeePage({
           </section>
 
           <section aria-label="Salary information" className={`${CARD} gap-2 p-4`}>
-            <div className="flex items-start justify-between gap-2">
-              <CardTitle icon={CreditCardIcon} title="Salary Information" />
-              {canManage && row && payslipRef && (
-                <button
-                  type="button"
-                  aria-label="Change salary"
-                  title="Change salary"
-                  onClick={() => {
-                    setNotice(null)
-                    setSalaryOpen(true)
-                  }}
-                  className="text-text-muted hover:text-accent cursor-pointer border-none bg-transparent p-1"
-                >
-                  <PencilIcon width={16} height={16} />
-                </button>
-              )}
-            </div>
+            <CardTitle icon={CreditCardIcon} title="Salary Information" />
             <div>
               {row?.pay && (
                 <InfoRow
@@ -427,6 +429,42 @@ export function PayrollEmployeePage({
                 }
               />
             </div>
+            {/* The one way to change pay here: an increment, or the first salary when none is saved. */}
+            {canManage && row && payslipRef && (
+              <div className="border-border border-t pt-3">
+                {canIncrement || salaryRecord.loading ? (
+                  <button
+                    type="button"
+                    disabled={!canIncrement}
+                    onClick={() => {
+                      setNotice(null)
+                      setIncrementOpen(true)
+                    }}
+                    className={SALARY_BUTTON}
+                  >
+                    <TrendingUpIcon width={18} height={18} />
+                    Give increment
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotice(null)
+                        setSalaryOpen(true)
+                      }}
+                      className={SALARY_BUTTON}
+                    >
+                      <PoundIcon width={18} height={18} />
+                      Set salary
+                    </button>
+                    <p className="text-text-muted m-0 mt-1.5 text-center text-[0.75rem]">
+                      No salary is saved yet. Set one to give increments later.
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
             {salary?.next && (
               <NextSalary
                 change={salary.next}
@@ -644,20 +682,28 @@ export function PayrollEmployeePage({
           }}
         />
       )}
-      {salaryOpen && row && payslipRef && (
-        <SalaryDialog
+      {incrementOpen && row && payslipRef && canIncrement && currentSalary !== null && (
+        <SalaryIncrementDialog
           employeeRef={payslipRef}
           who={row.employee.full_name}
-          currentType={salary?.salaryType ?? row.salary_type ?? ''}
-          currentSalary={
-            salary && salary.salary !== null
-              ? salary.salary
-              : row.salary_type === 'hourly'
-                ? row.hourly_rate
-                : row.salary_type === 'monthly' && kind === 'month'
-                  ? row.period_salary
-                  : null
-          }
+          payType={payType}
+          currentSalary={currentSalary}
+          currency={currency}
+          planned={salary?.next ?? null}
+          onClose={() => setIncrementOpen(false)}
+          onDone={(message) => {
+            setIncrementOpen(false)
+            setNotice(message)
+          }}
+        />
+      )}
+      {salaryOpen && row && payslipRef && (
+        <SalaryDialog
+          title="Set salary"
+          employeeRef={payslipRef}
+          who={row.employee.full_name}
+          currentType={payType}
+          currentSalary={currentSalary}
           month={payslipMonth}
           currency={currency}
           onClose={() => setSalaryOpen(false)}

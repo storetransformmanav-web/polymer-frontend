@@ -8,7 +8,6 @@ import {
   RefreshIcon,
 } from '../../../components/ui/icons.tsx'
 import { PAYROLL_SALARY_TYPES } from '../../../lib/api/payroll.ts'
-import { formatCurrency } from '../../../lib/format.ts'
 import {
   PAYMENT_METHODS,
   type EmployeeSalaryBody,
@@ -20,6 +19,8 @@ import {
   usePayslip,
   useSaveEmployeeSalary,
 } from '../hooks/usePayroll.ts'
+import { FIELD_ERROR, FIELD_INPUT, FIELD_LABEL } from '../utils/formStyles.ts'
+import { SALARY_PER as PER, salaryMonths, salaryText } from '../utils/salary.ts'
 
 const BUTTON =
   'cursor-pointer rounded-lg border px-4 py-2 text-[0.85rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
@@ -29,25 +30,6 @@ const INPUT =
   'border-border bg-bg text-text focus:border-accent h-9 w-full rounded-lg border px-3 text-[0.85rem] outline-none'
 const LABEL =
   'text-text-muted mb-1 block text-[0.72rem] font-bold tracking-wide uppercase'
-
-/** A year back to a year ahead of this UK month; the backend says which are too early. */
-function salaryMonths(now = new Date()) {
-  const [year, month] = now
-    .toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
-    .split('-')
-    .map(Number)
-  return Array.from({ length: 25 }, (_, i) => {
-    const date = new Date(Date.UTC(year, month - 1 + i - 12, 1))
-    return {
-      value: date.toISOString().slice(0, 10),
-      label: date.toLocaleDateString('en-GB', {
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }),
-    }
-  })
-}
 
 const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 const methodLabel = (method: string) => cap(method.replace(/_/g, ' '))
@@ -61,7 +43,8 @@ function Tile({ children }: { children: ReactNode }) {
 }
 
 /** The shared frame: the form, then "Are you sure?", and only the second button sends. */
-function AskFrame({
+/** A form, then its "Are you sure?" step with the summary; the backend's refusal shows in both. */
+export function AskFrame({
   title,
   subtitle,
   icon,
@@ -78,6 +61,7 @@ function AskFrame({
   error,
   children,
   summary,
+  large = false,
 }: {
   title: string
   subtitle: string
@@ -95,12 +79,15 @@ function AskFrame({
   error: string | null
   children: ReactNode
   summary: ReactNode
+  /** A wider window with more room between its fields (the salary windows). */
+  large?: boolean
 }) {
   return (
     <Dialog
       title={title}
       role="dialog"
-      wide
+      wide={!large}
+      extraWide={large}
       banded
       icon={<Tile>{icon}</Tile>}
       subtitle={asking ? 'Are you sure you want to update this?' : subtitle}
@@ -139,7 +126,7 @@ function AskFrame({
         )
       }
     >
-      <div className="flex flex-col gap-4">
+      <div className={`flex flex-col ${large ? 'gap-5 py-1' : 'gap-4'}`}>
         {asking ? summary : children}
         {error && <FormMessage tone="error">{error}</FormMessage>}
       </div>
@@ -327,18 +314,13 @@ export function ReopenDialog({
   )
 }
 
-const PER: Record<string, string> = {
-  annual: 'a year',
-  monthly: 'a month',
-  hourly: 'an hour',
-}
-
 /**
  * Change the salary and pay type (`PUT /hr/employees/{ref}`); only what is typed is sent. A new
  * pay type needs its own amount: the old figure means something else under it (a year's salary
  * is not an hourly rate), so it is never carried over.
  */
 export function SalaryDialog({
+  title = 'Change salary',
   employeeRef,
   who,
   currentType,
@@ -348,6 +330,8 @@ export function SalaryDialog({
   onClose,
   onDone,
 }: {
+  /** The window's heading: "Set salary" for someone with none saved yet. */
+  title?: string
   employeeRef: string
   who: string
   currentType: string
@@ -419,7 +403,7 @@ export function SalaryDialog({
   const changed = Object.keys(body).length > 0
   /** "£2,500.00 a month"; £0.00 when there is no figure. */
   const payText = (value: number | null, payType: string) =>
-    [formatCurrency(value ?? 0, currency), PER[payType] ?? ''].filter(Boolean).join(' ')
+    salaryText(value, payType, currency)
 
   async function confirm() {
     try {
@@ -432,7 +416,8 @@ export function SalaryDialog({
 
   return (
     <AskFrame
-      title="Change salary"
+      large
+      title={title}
       subtitle={who}
       icon={<CreditCardIcon width={18} height={18} />}
       asking={asking}
@@ -452,7 +437,7 @@ export function SalaryDialog({
       onClose={onClose}
       error={error}
       summary={
-        <ul className="border-border bg-surface m-0 flex list-none flex-col gap-1.5 border p-3 text-[0.85rem]">
+        <ul className="border-border bg-surface m-0 flex list-none flex-col gap-2 border p-4 text-[0.9rem]">
           {body.salary_type && (
             <li>
               Pay type: {typeChanged && startType && <>{cap(startType)} → </>}
@@ -489,9 +474,8 @@ export function SalaryDialog({
         </ul>
       }
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">
         <SelectField
-          compact
           id="salary-type"
           label="Pay type"
           value={type}
@@ -505,7 +489,7 @@ export function SalaryDialog({
           onChange={setType}
         />
         <div>
-          <label className={LABEL} htmlFor="salary-amount">
+          <label className={FIELD_LABEL} htmlFor="salary-amount">
             Salary or rate
           </label>
           <input
@@ -520,22 +504,17 @@ export function SalaryDialog({
             }
             onChange={(event) => setSalary(event.target.value)}
             aria-invalid={showError && (amountBad || amountMissing)}
-            className={INPUT}
+            className={FIELD_INPUT}
           />
           {showError && amountBad && (
-            <p className="text-danger m-0 mt-1 text-[0.75rem]">
-              Enter an amount of 0 or more.
-            </p>
+            <p className={FIELD_ERROR}>Enter an amount of 0 or more.</p>
           )}
           {showError && amountMissing && (
-            <p className="text-danger m-0 mt-1 text-[0.75rem]">
-              Enter the new amount for this pay type.
-            </p>
+            <p className={FIELD_ERROR}>Enter the new amount for this pay type.</p>
           )}
         </div>
         <div>
           <SelectField
-            compact
             shortList
             id="salary-from"
             label="Starts from"
@@ -544,13 +523,11 @@ export function SalaryDialog({
             onChange={setStartsOn}
           />
           {showError && payChanged && !startsOn && (
-            <p className="text-danger m-0 mt-1 text-[0.75rem]">
-              Choose the month it starts.
-            </p>
+            <p className={FIELD_ERROR}>Choose the month it starts.</p>
           )}
         </div>
         <div>
-          <label className={LABEL} htmlFor="salary-reason">
+          <label className={FIELD_LABEL} htmlFor="salary-reason">
             Reason
           </label>
           <input
@@ -559,11 +536,11 @@ export function SalaryDialog({
             value={reason}
             placeholder="For example: Yearly raise"
             onChange={(event) => setReason(event.target.value)}
-            className={INPUT}
+            className={FIELD_INPUT}
           />
         </div>
         <div>
-          <label className={LABEL} htmlFor="salary-tax">
+          <label className={FIELD_LABEL} htmlFor="salary-tax">
             Tax code
           </label>
           <input
@@ -572,11 +549,11 @@ export function SalaryDialog({
             value={taxCode}
             placeholder="Leave empty to keep it"
             onChange={(event) => setTaxCode(event.target.value)}
-            className={INPUT}
+            className={FIELD_INPUT}
           />
         </div>
         <div>
-          <label className={LABEL} htmlFor="salary-ni">
+          <label className={FIELD_LABEL} htmlFor="salary-ni">
             NI category
           </label>
           <input
@@ -585,7 +562,7 @@ export function SalaryDialog({
             value={niCategory}
             placeholder="Leave empty to keep it"
             onChange={(event) => setNiCategory(event.target.value)}
-            className={INPUT}
+            className={FIELD_INPUT}
           />
         </div>
       </div>
