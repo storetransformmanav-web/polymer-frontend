@@ -13,6 +13,11 @@ interface DialogProps {
   wide?: boolean
   /** Wider still, for a dialog that shows a table or a preview. */
   extraWide?: boolean
+  /**
+   * Nearly the whole window, for a document such as a PDF: the content takes all the height left
+   * between the heading and the buttons.
+   */
+  fill?: boolean
   /** A round tile at the heading's left (an info icon for a question). */
   icon?: ReactNode
   /** A round ✕ at the heading's right (Escape and the backdrop close it either way). */
@@ -47,6 +52,7 @@ export function Dialog({
   role = 'alertdialog',
   wide = false,
   extraWide = false,
+  fill = false,
   closeButton = false,
   icon,
   banded = false,
@@ -103,7 +109,7 @@ export function Dialog({
         role={role}
         aria-modal="true"
         aria-label={title}
-        className={`bg-bg border-border relative flex max-h-[90svh] w-full flex-col gap-4 overflow-x-hidden overflow-y-auto ${plain ? 'rounded-[14px]' : 'rounded-2xl'} border p-5 text-left whitespace-normal ${extraWide ? 'max-w-2xl' : wide ? 'max-w-xl' : 'max-w-md'} shadow-[0_10px_40px_rgba(0,0,0,0.2)] transition-all duration-200 motion-reduce:transition-none starting:scale-95 starting:opacity-0`}
+        className={`bg-bg border-border relative flex w-full flex-col gap-4 overflow-x-hidden overflow-y-auto ${plain ? 'rounded-[14px]' : 'rounded-2xl'} border p-5 text-left whitespace-normal ${fill ? 'h-[94svh] max-h-[94svh] max-w-6xl' : `max-h-[90svh] ${extraWide ? 'max-w-2xl' : wide ? 'max-w-xl' : 'max-w-md'}`} shadow-[0_10px_40px_rgba(0,0,0,0.2)] transition-all duration-200 motion-reduce:transition-none starting:scale-95 starting:opacity-0`}
       >
         {banded ? (
           <div
@@ -153,7 +159,9 @@ export function Dialog({
         ) : (
           <h2 className="text-[1.05rem] leading-snug font-semibold">{title}</h2>
         )}
-        <div className="text-text-muted flex min-w-0 flex-col gap-3 text-[0.88rem] leading-relaxed">
+        <div
+          className={`text-text-muted flex min-w-0 flex-col gap-3 text-[0.88rem] leading-relaxed ${fill ? 'min-h-0 flex-1' : ''}`}
+        >
           {children}
         </div>
         {footer !== null && (

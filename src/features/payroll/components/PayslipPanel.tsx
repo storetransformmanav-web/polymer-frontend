@@ -16,6 +16,13 @@ import { detailRows, detailText, record } from '../utils/payslipDetails.ts'
 import { formatDay, paymentTone } from '../utils/payslipView.ts'
 import { Sensitive } from '../../../components/ui/Sensitive.tsx'
 
+/**
+ * How the browser's PDF viewer opens the preview: fitted to the width, with no page thumbnails
+ * beside it (`navpanes` for Chrome and Edge, `pagemode` for Firefox; a viewer ignores what it
+ * doesn't know).
+ */
+const PDF_VIEW = '#view=FitH&navpanes=0&pagemode=none'
+
 const BUTTON =
   'border-border bg-bg text-text hover:border-accent inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 const SOLID =
@@ -439,7 +446,7 @@ export function PayslipPanel({
         <Dialog
           title={`Payslip preview · ${label}`}
           role="dialog"
-          extraWide
+          fill
           onClose={() => setPreview(null)}
           footer={
             <button
@@ -453,9 +460,9 @@ export function PayslipPanel({
           }
         >
           <iframe
-            src={preview}
+            src={`${preview}${PDF_VIEW}`}
             title={`Payslip PDF for ${who}, ${label}`}
-            className="border-border h-[70vh] w-full border"
+            className="border-border min-h-0 w-full flex-1 border"
           />
         </Dialog>
       )}

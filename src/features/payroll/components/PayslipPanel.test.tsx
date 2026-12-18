@@ -1,7 +1,7 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ApiError } from '../../../lib/api/ApiError.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import { payrollResponseSchema } from '../../../lib/api/payroll.ts'
@@ -74,6 +74,38 @@ describe('a payslip follows its stage', () => {
     expect(button('Mark as paid')).toBeInTheDocument()
     expect(screen.getByText('£120.00')).toBeInTheDocument()
     expect(screen.getByText('£4,000.00')).toBeInTheDocument()
+  })
+
+  it('previews the PDF fitted to the width, with no thumbnails, in a large window', async () => {
+    const user = userEvent.setup()
+    const { createObjectURL, revokeObjectURL } = URL
+    const revoke = vi.fn()
+    URL.createObjectURL = vi.fn(() => 'blob:payslip')
+    URL.revokeObjectURL = revoke
+    onTestFinished(() => {
+      URL.createObjectURL = createObjectURL
+      URL.revokeObjectURL = revokeObjectURL
+    })
+    const pdf = vi.spyOn(api.hr, 'payslipPdf').mockResolvedValue({
+      blob: new Blob(['%PDF-1.7'], { type: 'application/pdf' }),
+      filename: 'payslip.pdf',
+    })
+    open({ stage: 'ready', status: 'pending', pay: {} })
+
+    await user.click(await screen.findByRole('button', { name: 'Preview PDF' }))
+    expect(pdf).toHaveBeenCalledWith('PBP-2001', '2026-11', true)
+    const frame = await screen.findByTitle('Payslip PDF for Alex Morgan, November 2026')
+    expect(frame).toHaveAttribute(
+      'src',
+      'blob:payslip#view=FitH&navpanes=0&pagemode=none',
+    )
+    const dialog = screen.getByRole('dialog', {
+      name: 'Payslip preview · November 2026',
+    })
+    expect(dialog).toHaveClass('h-[94svh]')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(revoke).toHaveBeenCalledWith('blob:payslip')
   })
 
   it('offers only the PDF and Reopen once paid', async () => {
