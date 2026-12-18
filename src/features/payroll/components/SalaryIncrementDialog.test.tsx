@@ -181,10 +181,18 @@ describe('giving a salary increment', () => {
       },
     }).next
     show({ planned })
+    const dialog = screen.getByRole('dialog', { name: 'Salary increment' })
+    expect(within(dialog).getByText('Next salary')).toBeInTheDocument()
+    expect(within(dialog).getByText('£32,000.00 a year')).toBeInTheDocument()
+    expect(within(dialog).getByText('From 1 Jan 2027')).toBeInTheDocument()
     expect(
-      screen.getByText(
-        'A salary change is already planned from January 2027 (£32,000.00 a year). This increment is worked out from the current salary.',
+      within(dialog).getByText(
+        'Already planned. This increment is worked out from the current salary.',
       ),
     ).toBeInTheDocument()
+    // Only shown here: the planned salary is deleted from the payroll page's own card.
+    expect(
+      within(dialog).queryByRole('button', { name: 'Delete' }),
+    ).not.toBeInTheDocument()
   })
 })

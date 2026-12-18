@@ -1,5 +1,4 @@
 import { useId, useState, type ReactNode } from 'react'
-import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import { ChevronRightIcon, TrendingUpIcon } from '../../../components/ui/icons.tsx'
 import type { EmployeeSalaryBody } from '../../../lib/api/payslips.ts'
@@ -20,6 +19,7 @@ import {
   type IncrementMode,
 } from '../utils/salary.ts'
 import { AskFrame } from './PayslipDialogs.tsx'
+import { NextSalaryCard } from './SalaryHistory.tsx'
 
 const KICKER = 'text-text-muted text-[0.7rem] font-bold tracking-wide uppercase'
 const ERROR = 'text-danger m-0 text-[0.78rem]'
@@ -125,7 +125,6 @@ export function SalaryIncrementDialog({
   const result = applyIncrement(currentSalary, mode, typed)
   const problem = incrementError(currentSalary, mode, typed)
   const startsLabel = monthLabel(startsOn)
-  const plannedLabel = planned?.starts_on ? monthLabel(planned.starts_on) : ''
   const now = salaryText(currentSalary, payType, currency)
   const after = result ? salaryText(result.newSalary, payType, currency) : ''
   const increase = result
@@ -217,6 +216,14 @@ export function SalaryIncrementDialog({
         </div>
       }
     >
+      {planned && (
+        <NextSalaryCard
+          change={planned}
+          currency={currency}
+          note="Already planned. This increment is worked out from the current salary."
+        />
+      )}
+
       {/* Before → after, always in view while the form is filled in. */}
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr]">
         <section
@@ -265,15 +272,6 @@ export function SalaryIncrementDialog({
           )}
         </section>
       </div>
-
-      {planned && (
-        <FormMessage tone="info">
-          {`A salary change is already planned from ${plannedLabel} (${
-            planned.salary_text ||
-            salaryText(planned.salary, planned.salary_type ?? payType, currency)
-          }). This increment is worked out from the current salary.`}
-        </FormMessage>
-      )}
 
       <Step number={1} title="How much is the increase?">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">

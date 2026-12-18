@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { Sensitive } from '../../../components/ui/Sensitive.tsx'
@@ -38,6 +38,46 @@ function salaryWords(change: SalaryChange, currency: string): string {
   )
 }
 
+/**
+ * The planned salary as a small card: a calendar tile, "Next salary", the pay and the day it starts.
+ * `note` adds a line under it; `children` go at its right (the Delete button and its question).
+ */
+export function NextSalaryCard({
+  change,
+  currency,
+  note,
+  className = '',
+  children,
+}: {
+  change: SalaryChange
+  currency: string
+  note?: string
+  className?: string
+  children?: ReactNode
+}) {
+  const from = change.starts_on ? dayText(change.starts_on) : ''
+  return (
+    <div
+      className={`border-border flex items-center gap-3 rounded-[12px] border p-3 ${className}`}
+    >
+      <span className="bg-warning-bg text-warning inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+        <CalendarIcon width={18} height={18} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="text-text-muted text-[0.7rem] font-bold tracking-wide uppercase">
+          Next salary
+        </span>
+        <span className="text-[0.88rem] font-bold">
+          <Sensitive label="next salary">{salaryWords(change, currency)}</Sensitive>
+        </span>
+        {from && <span className="text-text-muted text-[0.76rem]">From {from}</span>}
+        {note && <span className="text-text-muted mt-1 text-[0.76rem]">{note}</span>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
 /** The planned salary, with a Delete button that asks first. */
 export function NextSalary({
   change,
@@ -66,19 +106,7 @@ export function NextSalary({
   }
 
   return (
-    <div className="border-border mt-1 flex items-center gap-3 rounded-[12px] border p-3">
-      <span className="bg-warning-bg text-warning inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]">
-        <CalendarIcon width={18} height={18} />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-text-muted text-[0.7rem] font-bold tracking-wide uppercase">
-          Next salary
-        </span>
-        <span className="text-[0.88rem] font-bold">
-          <Sensitive label="next salary">{pay}</Sensitive>
-        </span>
-        {from && <span className="text-text-muted text-[0.76rem]">From {from}</span>}
-      </div>
+    <NextSalaryCard change={change} currency={currency} className="mt-1">
       {change.starts_on && (
         <button
           type="button"
@@ -131,7 +159,7 @@ export function NextSalary({
           </div>
         </Dialog>
       )}
-    </div>
+    </NextSalaryCard>
   )
 }
 
