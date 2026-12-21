@@ -3,8 +3,8 @@ import { Badge } from '../../../components/ui/Badge.tsx'
 import {
   DETAIL_TD as TD,
   DETAIL_TH as TH,
-  DetailSection,
 } from '../../../components/ui/DetailSection.tsx'
+import { SecurityCard } from './SecurityCard.tsx'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { IconAction } from '../../../components/ui/IconAction.tsx'
@@ -253,13 +253,12 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
 
   return (
     <>
-      <DetailSection
+      <SecurityCard
         title="Permissions"
         count={count > 0 ? count : undefined}
         icon={ListChecksIcon}
-        compact
-        tinted
         actions={actions}
+        fill
       >
         {saved && !editing && (
           <div className="mb-2">
@@ -286,7 +285,7 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
             No permissions listed for this user.
           </p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex min-h-0 flex-1 flex-col gap-2">
             {canEdit && roleEditable && role && (
               <p className="text-text-muted m-0 flex items-start gap-2 text-[0.8rem]">
                 <InfoIcon width={14} height={14} className="mt-0.5 shrink-0" />
@@ -294,7 +293,7 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
                 {role.label || role.name} role.
               </p>
             )}
-            <div className="border-border-strong relative max-h-96 overflow-auto rounded-lg border">
+            <div className="border-border-strong relative min-h-0 flex-1 overflow-auto rounded-lg border max-lg:max-h-[30rem]">
               <table className="w-full min-w-[360px] table-fixed border-collapse">
                 <colgroup>
                   <col />
@@ -353,7 +352,7 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
             </div>
           </div>
         )}
-      </DetailSection>
+      </SecurityCard>
 
       {asking && role && (
         <Dialog

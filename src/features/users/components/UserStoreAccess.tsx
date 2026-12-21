@@ -1,6 +1,6 @@
 import { useState } from 'react'
+import { SecurityCard } from './SecurityCard.tsx'
 import { shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
-import { DetailSection } from '../../../components/ui/DetailSection.tsx'
 import { IconAction } from '../../../components/ui/IconAction.tsx'
 import { CheckIcon, PencilIcon, StoreIcon, XIcon } from '../../../components/ui/icons.tsx'
 import type { Shop, UserDetail } from '../../../lib/api/endpoints.ts'
@@ -93,17 +93,17 @@ export function UserStoreAccess({
   )
 
   return (
-    <DetailSection
+    <SecurityCard
       title="Store access"
       count={isAdmin ? undefined : user.shop_keys.length}
       icon={StoreIcon}
-      compact
-      tinted
       actions={actions}
     >
       {isAdmin ? (
         <p className="text-[0.9rem]">Administrators can see every store.</p>
-      ) : editing ? (
+      ) : editing || shops.length > 0 ? (
+        /* Every store is listed with its tick, so who has which store shows without the pencil;
+           the boxes can be changed only after the pencil. */
         <div
           onKeyDown={(event) => {
             if (event.key === 'Escape') setDraft(null)
@@ -112,17 +112,23 @@ export function UserStoreAccess({
           {shops.length === 0 ? (
             <p className="text-text-muted text-[0.9rem]">No stores available.</p>
           ) : (
-            <ul className="border-border divide-border flex max-w-md flex-col divide-y overflow-hidden rounded-lg border">
+            <ul className="border-border divide-border flex flex-col divide-y overflow-hidden rounded-lg border">
               {shops.map((shop) => {
                 const key = shopValue(shop)
+                const ticked = (draft ?? user.shop_keys).includes(key)
                 return (
                   <li key={shop.id}>
-                    <label className="hover:bg-surface flex cursor-pointer items-center gap-3 px-3 py-2.5 text-[0.88rem]">
+                    <label
+                      className={`flex items-center gap-3 px-3 py-2.5 text-[0.88rem] ${
+                        editing ? 'hover:bg-surface cursor-pointer' : ''
+                      }`}
+                    >
                       <input
                         type="checkbox"
-                        checked={draft.includes(key)}
+                        checked={ticked}
+                        disabled={!editing}
                         onChange={() => toggle(key)}
-                        className="accent-accent h-4 w-4 shrink-0 cursor-pointer"
+                        className="accent-accent h-4 w-4 shrink-0 cursor-pointer disabled:cursor-default"
                       />
                       <span className="min-w-0 truncate font-medium">
                         {shopLabel(shop)}
@@ -149,6 +155,6 @@ export function UserStoreAccess({
           ))}
         </ul>
       )}
-    </DetailSection>
+    </SecurityCard>
   )
 }

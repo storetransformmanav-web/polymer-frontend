@@ -1,14 +1,19 @@
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { CopyButton } from '../../../components/ui/CopyButton.tsx'
 import type { Shop } from '../../../lib/api/endpoints.ts'
 import { DetailSection, DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
 import {
+  AlertTriangleIcon,
+  CalendarIcon,
   PhoneIcon,
   LockIcon,
   ShieldCheckIcon,
+  UserIcon,
   UsersIcon,
+  type IconProps,
 } from '../../../components/ui/icons.tsx'
+import { SecurityCard } from './SecurityCard.tsx'
 import type { UserDetail } from '../../../lib/api/endpoints.ts'
 import { formatDateTime } from '../../../lib/format.ts'
 import { isAdminRole } from '../utils/format.ts'
@@ -32,6 +37,29 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     <div className="border-border hover:bg-accent-tint/30 -mx-1 flex items-start gap-3 rounded-sm border-t px-1 py-2 text-[0.88rem] transition-colors first:border-t-0 first:pt-1 last:pb-1">
       <dt className="text-text-muted w-36 shrink-0 pt-0.5 font-medium">{label}</dt>
       <dd className="m-0 min-w-0 flex-1 font-semibold break-words">{children}</dd>
+    </div>
+  )
+}
+
+/** A label / value line of the Security & Access cards, with a small outline icon before the label. */
+function IconRow({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: ComponentType<IconProps>
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className="border-border flex items-center gap-3 border-t py-2 text-[0.88rem] first:border-t-0 first:pt-0.5 last:pb-0.5">
+      <dt className="text-text-muted flex w-40 shrink-0 items-center gap-2 font-medium">
+        <Icon width={15} height={15} className="shrink-0" />
+        {label}
+      </dt>
+      <dd className="text-text m-0 min-w-0 flex-1 font-semibold break-words">
+        {children}
+      </dd>
     </div>
   )
 }
@@ -259,67 +287,72 @@ export function UserSecurityAccessPanel({
   const isLocked = Boolean(pin?.locked_until) || (pin?.failed_attempts ?? 0) > 0
 
   return (
-    <div className="flex flex-col gap-3">
-      <DetailSection title="Security & Access" icon={ShieldCheckIcon} compact tinted>
-        <div className="grid md:grid-cols-2">
-          <div className="min-w-0 md:pr-4">
-            <h4 className="m-0 mb-1 flex items-center gap-2 text-[0.9rem] font-semibold">
-              <ShieldCheckIcon width={16} height={16} className="text-accent" />
-              Security PIN
-            </h4>
-            <dl className="m-0">
-              <Row label="PIN">
-                <UserPinCell user={user} />
-              </Row>
-              <Row label="Last set">{dateTimeOrNull(pin?.set_at) ?? '—'}</Row>
-              <Row label="Set by">{pin?.set_by ?? '—'}</Row>
-            </dl>
-          </div>
-          <div className="border-border min-w-0 border-t pt-3 md:border-t-0 md:border-l md:pt-0 md:pl-4">
-            <h4 className="m-0 mb-1 flex items-center gap-2 text-[0.9rem] font-semibold">
-              <LockIcon width={16} height={16} className="text-accent" />
-              Access & Login
-            </h4>
-            <dl className="m-0">
-              <Row label="Failed attempts">
-                {pin?.failed_attempts == null ? '—' : String(pin.failed_attempts)}
-              </Row>
-              <Row label="Locked until">
-                <span className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span>{dateTimeOrNull(pin?.locked_until) ?? '—'}</span>
-                  {pin?.is_set && isLocked && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAsk({
-                          change: {
-                            label: 'Security PIN lock',
-                            from: dateTimeOrNull(pin.locked_until)
-                              ? 'Locked'
-                              : 'Not locked',
-                            to: 'Unlocked',
-                          },
-                          body: buildUserEmployeeBody(user, {
-                            unlock_security_pin: true,
-                          }),
-                        })
-                      }
-                      className="border-border bg-bg text-text hover:border-accent cursor-pointer rounded-md border px-2 py-0.5 text-[0.75rem] font-semibold transition-colors"
-                    >
-                      Unlock PIN
-                    </button>
-                  )}
+    /* Two columns of one height from lg: the left column's cards set it, and the Permissions card
+       (taken out of the flow) fills it and scrolls inside itself. */
+    <div className="grid gap-3 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-3">
+        <SecurityCard title="Security PIN" icon={ShieldCheckIcon}>
+          <dl className="m-0">
+            <IconRow icon={LockIcon} label="PIN">
+              <UserPinCell user={user} />
+            </IconRow>
+            <IconRow icon={CalendarIcon} label="Last set">
+              {dateTimeOrNull(pin?.set_at) ?? '—'}
+            </IconRow>
+            <IconRow icon={UserIcon} label="Set by">
+              {pin?.set_by ?? '—'}
+            </IconRow>
+          </dl>
+        </SecurityCard>
+
+        <SecurityCard title="Access & Login" icon={LockIcon}>
+          <dl className="m-0">
+            <IconRow icon={AlertTriangleIcon} label="Failed attempts">
+              {pin?.failed_attempts == null ? (
+                '—'
+              ) : (
+                <span className="bg-accent-tint text-accent inline-flex min-w-7 justify-center rounded-full px-2 py-0.5 text-[0.78rem] font-bold">
+                  {pin.failed_attempts}
                 </span>
-              </Row>
-            </dl>
-          </div>
-        </div>
-      </DetailSection>
+              )}
+            </IconRow>
+            <IconRow icon={LockIcon} label="Locked until">
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span>{dateTimeOrNull(pin?.locked_until) ?? '—'}</span>
+                {pin?.is_set && isLocked && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAsk({
+                        change: {
+                          label: 'Security PIN lock',
+                          from: dateTimeOrNull(pin.locked_until)
+                            ? 'Locked'
+                            : 'Not locked',
+                          to: 'Unlocked',
+                        },
+                        body: buildUserEmployeeBody(user, {
+                          unlock_security_pin: true,
+                        }),
+                      })
+                    }
+                    className="border-border bg-bg text-text hover:border-accent cursor-pointer rounded-md border px-2 py-0.5 text-[0.75rem] font-semibold transition-colors"
+                  >
+                    Unlock PIN
+                  </button>
+                )}
+              </span>
+            </IconRow>
+          </dl>
+        </SecurityCard>
 
-      <div className="grid items-stretch gap-3 md:grid-cols-2 [&>section]:h-full [&>section[data-state=closed]]:h-auto [&>section[data-state=closed]]:self-start">
         <UserStoreAccess user={user} shops={shops} shopNames={shopNames} onAsk={onAsk} />
+      </div>
 
-        <UserPermissionsCard user={user} canEdit={canEditPermissions} />
+      <div className="relative min-w-0 lg:min-h-[24rem]">
+        <div className="flex flex-col lg:absolute lg:inset-0">
+          <UserPermissionsCard user={user} canEdit={canEditPermissions} />
+        </div>
       </div>
     </div>
   )
