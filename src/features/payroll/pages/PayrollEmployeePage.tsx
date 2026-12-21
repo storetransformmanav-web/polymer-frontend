@@ -338,12 +338,12 @@ export function PayrollEmployeePage({
                   {[confirmation.by, confirmation.on].filter(Boolean).join(', ')}
                 </HeaderChip>
               )}
-              {/* The employee's own record, not the overtime-rate setting (that is `settings.updated_*`). */}
+              {/* The employee's own record (`GET /hr/employees/{ref}`), read for those who manage payroll. */}
               <HeaderChip showLabel icon={ClockIcon} label="Last updated">
-                {ukStampText(data?.updated_at)}
+                {ukStampText(salary?.updatedAt)}
               </HeaderChip>
               <HeaderChip showLabel icon={UserCogIcon} label="Updated by">
-                {data?.updated_by || '–'}
+                {salary?.updatedBy || '–'}
               </HeaderChip>
             </>
           ) : undefined

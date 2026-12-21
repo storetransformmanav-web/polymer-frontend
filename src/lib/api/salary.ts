@@ -52,6 +52,12 @@ const recordSchema = z.object({
   salary_history: z.array(changeSchema).nullish().catch(null),
 })
 
+const updateSchema = z.object({
+  updated_at: word,
+  updated_by: z.unknown().optional(),
+  updated_by_name: z.unknown().optional(),
+})
+
 export type SalaryChange = z.infer<typeof changeSchema>
 
 export interface SalaryRecord {
@@ -61,6 +67,9 @@ export interface SalaryRecord {
   next: SalaryChange | null
   /** Newest first, as the backend sends it. */
   history: SalaryChange[]
+  /** When the employee's record last changed, and who by, when the backend says. */
+  updatedAt: string | null
+  updatedBy: string | null
 }
 
 const object = (value: unknown): Record<string, unknown> =>
@@ -82,11 +91,14 @@ export function readSalaryRecord(data: unknown): SalaryRecord {
   const keys = ['salary_history', 'next_salary', 'salary_text', 'salary']
   const found = places.find((place) => keys.some((key) => key in place)) ?? {}
   const record = recordSchema.parse(found)
+  const update = updateSchema.parse(places.find((place) => 'updated_at' in place) ?? {})
   return {
     salary: record.salary,
     salaryType: record.salary_type,
     salaryText: record.salary_text,
     next: record.next_salary ?? null,
     history: record.salary_history ?? [],
+    updatedAt: update.updated_at,
+    updatedBy: firstPersonName(update.updated_by_name, update.updated_by) || null,
   }
 }
