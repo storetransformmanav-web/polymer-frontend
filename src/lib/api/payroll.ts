@@ -9,6 +9,7 @@ import {
   word,
   words,
 } from './payrollFields.ts'
+import { personName } from '../personName.ts'
 
 /**
  * HRMS → Payroll: `GET /hr/payroll`, `GET /hr/payroll/export`, `GET` and `PUT /hr/payroll/settings`.
@@ -350,6 +351,17 @@ export const employeePayrollResponseSchema = z.object({
   settings: orEmpty(settingsSchema),
   row: rowSchema,
   days: list(daySchema),
+  /** When this employee's record was last changed (UTC); null until somebody edits it. */
+  updated_at: z
+    .string()
+    .nullish()
+    .catch(null)
+    .transform((value) => value || null),
+  /** Who changed it last (a name, or a user object read for its name); '' when nobody has. */
+  updated_by: z
+    .unknown()
+    .optional()
+    .transform((value) => personName(value)),
 })
 
 export type PayrollDay = z.infer<typeof daySchema>

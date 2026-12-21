@@ -46,6 +46,8 @@ export function useUpdateUser(roles: Role[] = []) {
       })
       void queryClient.invalidateQueries({ queryKey: ['users'] })
       void queryClient.invalidateQueries({ queryKey: userDetailsKey(id) })
+      // An employee's payroll page shows who changed the record last; read it again.
+      void queryClient.invalidateQueries({ queryKey: ['payroll'] })
     },
   })
 

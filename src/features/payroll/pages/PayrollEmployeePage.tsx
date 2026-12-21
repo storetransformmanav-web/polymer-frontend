@@ -46,7 +46,7 @@ import { ukMonth, useSalaryRecord } from '../hooks/usePayroll.ts'
 import { rowConfirmation } from '../utils/confirmation.ts'
 import {
   hoursText,
-  stampText,
+  ukStampText,
   withoutColumn,
   withoutFooterRows,
   withoutSummaryRows,
@@ -217,6 +217,9 @@ export function PayrollEmployeePage({
       next.set(changes.period === 'month' ? 'month' : 'week', changes.anchor)
     setSearch(next)
   }
+  // The period is the page's one filter: anything but the default (Month, last month) can be cleared.
+  const hasFilters = kind !== 'month' || Boolean(month && month !== ukMonth(-1))
+  const clearFilters = () => setSearch(new URLSearchParams())
 
   const cards: Kpi[] = [
     {
@@ -335,16 +338,13 @@ export function PayrollEmployeePage({
                   {[confirmation.by, confirmation.on].filter(Boolean).join(', ')}
                 </HeaderChip>
               )}
-              {settings?.updated_at && (
-                <HeaderChip showLabel icon={ClockIcon} label="Last updated">
-                  {stampText(settings.updated_at)}
-                </HeaderChip>
-              )}
-              {settings?.updated_by && (
-                <HeaderChip showLabel icon={UserCogIcon} label="Updated by">
-                  {settings.updated_by}
-                </HeaderChip>
-              )}
+              {/* The employee's own record, not the overtime-rate setting (that is `settings.updated_*`). */}
+              <HeaderChip showLabel icon={ClockIcon} label="Last updated">
+                {ukStampText(data?.updated_at)}
+              </HeaderChip>
+              <HeaderChip showLabel icon={UserCogIcon} label="Updated by">
+                {data?.updated_by || '–'}
+              </HeaderChip>
             </>
           ) : undefined
         }
@@ -566,6 +566,22 @@ export function PayrollEmployeePage({
                     dateTo={period?.date_to ?? ''}
                     onApply={goTo}
                   />
+                )}
+                {view !== 'history' && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    disabled={!hasFilters}
+                    title="Back to Month view and last month"
+                    className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+                      hasFilters
+                        ? 'border-danger text-danger hover:bg-danger-bg'
+                        : 'border-border text-text-muted hover:border-danger hover:text-danger'
+                    }`}
+                  >
+                    <XIcon width={14} height={14} />
+                    Clear All
+                  </button>
                 )}
               </div>
             </div>

@@ -90,6 +90,25 @@ export function stampText(value: string | null | undefined): string {
   return Number.isNaN(new Date(value).getTime()) ? value : formatDateTimeAmPm(value)
 }
 
+/** A UTC date-time in UK time, as "17 Dec 2026, 12:15 pm"; '–' when there is none. */
+export function ukStampText(value: string | null | undefined): string {
+  if (!value) return '–'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  })
+    .format(date)
+    .replace(/\s/g, ' ')
+    .replace(/(am|pm)/i, (marker) => marker.toLowerCase())
+}
+
 /** Drops everything from the first blank line on (the summary block under an employee's days). */
 export function withoutFooterRows(csv: string): string {
   const lines = csv.split(/\r?\n/)
