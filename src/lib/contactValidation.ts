@@ -106,6 +106,20 @@ export function normalizeUkPhone(value: string): string | null {
   return `+44${national.slice(1)}`
 }
 
+/**
+ * A valid UK number written the usual UK way, for showing in a box: "07123 456789",
+ * "020 7946 0000", "0800 123 4567", "01632 960961". Anything that isn't a valid UK number is
+ * returned as it is, so a half-typed value is never changed under the person typing it.
+ */
+export function formatUkPhone(value: string): string {
+  if (!isValidUkPhone(value)) return value
+  const n = toNationalDigits(value) as string
+  if (n.length !== 11) return n.length === 10 ? `${n.slice(0, 5)} ${n.slice(5)}` : n
+  if (n.startsWith('02')) return `${n.slice(0, 3)} ${n.slice(3, 7)} ${n.slice(7)}`
+  if (/^0[389]/.test(n)) return `${n.slice(0, 4)} ${n.slice(4, 7)} ${n.slice(7)}`
+  return `${n.slice(0, 5)} ${n.slice(5)}`
+}
+
 // --- Email -------------------------------------------------------------------------------------
 
 /** The characters an unquoted email username may hold (RFC 5322 "atext", plus the dot). */

@@ -28,10 +28,38 @@ import type {
   UserCreateBody,
   UserCreateEmployee,
 } from '../../../lib/api/endpoints.ts'
+import { formatUkPhone } from '../../../lib/contactValidation.ts'
+import {
+  filterUkInput,
+  normalizeUkField,
+  validateUkField,
+  type UkField,
+} from '../../../lib/ukValidation.ts'
 import { useManagerOptions } from '../hooks/useManagerOptions.ts'
 import { isAdminRole } from '../utils/format.ts'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** The longest postcode accepted (UK postcodes are at most 8, a space included). */
+const POSTCODE_MAX = 10
+
+/** The boxes checked by UK rules as they are typed: phone, contact phone and postcode. */
+type UkBox = 'phone' | 'emergencyPhone' | 'postcode'
+const UK_BOX_FIELD: Record<UkBox, UkField> = {
+  phone: 'phone',
+  emergencyPhone: 'emergency_phone',
+  postcode: 'postcode',
+}
+
+/** Why a UK box's value can't be sent, or null (an empty box is fine: they are optional). */
+function ukBoxError(box: UkBox, raw: string): string | null {
+  const value = raw.trim()
+  if (value === '') return null
+  if (box === 'postcode' && value.length > POSTCODE_MAX) {
+    return `Postcode must not exceed ${POSTCODE_MAX} characters.`
+  }
+  return validateUkField(UK_BOX_FIELD[box], value)
+}
 const FIELD_LABEL = 'text-text text-[0.82rem] font-semibold'
 const FIELD_INPUT =
   'border-border bg-bg text-text focus:border-accent focus:outline-accent-tint placeholder:text-text-muted/70 h-10 w-full min-w-0 rounded-lg border px-3 text-[0.88rem] font-medium transition-colors outline-none focus:outline-2 aria-[invalid=true]:border-danger'
@@ -242,6 +270,9 @@ export function UserCreateView({
     email?: string
     pin?: string
   }>({})
+  /** The UK boxes left at least once (their problems show from then on, as they are typed). */
+  const [touched, setTouched] = useState<Partial<Record<UkBox, boolean>>>({})
+  const [submitted, setSubmitted] = useState(false)
   /** A new administrator, waiting for "Yes, create". */
   const [pendingAdmin, setPendingAdmin] = useState<UserCreateBody | null>(null)
 
@@ -256,6 +287,26 @@ export function UserCreateView({
     role: `${formId}-role`,
     manager: `${formId}-manager`,
   }
+
+  const ukValue = (box: UkBox) => (box === 'phone' ? phone : extra[box])
+  /** The problem shown under a UK box: once it was left or Create was pressed; too long at once. */
+  function ukError(box: UkBox): string | null {
+    const value = ukValue(box)
+    const problem = ukBoxError(box, value)
+    if (!problem) return null
+    const tooLong = box === 'postcode' && value.trim().length > POSTCODE_MAX
+    return touched[box] || submitted || tooLong ? problem : null
+  }
+  /** Leaving a phone box writes a valid UK number the usual way ("07123 456789"). */
+  function leaveUkBox(box: UkBox) {
+    setTouched((current) => ({ ...current, [box]: true }))
+    if (box === 'postcode') return
+    const formatted = formatUkPhone(ukValue(box).trim())
+    if (box === 'phone') setPhone(formatted)
+    else setExtra((current) => ({ ...current, [box]: formatted }))
+  }
+  const addressError = ukError('postcode')
+  const contactError = ukError('emergencyPhone')
 
   const dirty =
     firstName.trim() !== '' ||
@@ -313,11 +364,17 @@ export function UserCreateView({
     } = {},
   ) {
     const id = `${formId}-${key}`
+    const box = key in UK_BOX_FIELD ? (key as UkBox) : null
+    const problem = box ? ukError(box) : null
     return (
-      <Field id={id} label={label} optional>
+      <Field id={id} label={label} optional error={problem}>
         <input
           id={id}
           type={options.type ?? 'text'}
+          inputMode={box && box !== 'postcode' ? 'tel' : undefined}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? `${id}-error` : undefined}
+          onBlur={box ? () => leaveUkBox(box) : undefined}
           onClick={
             options.type === 'date' || options.type === 'time' ? openPicker : undefined
           }
@@ -325,7 +382,14 @@ export function UserCreateView({
           maxLength={options.maxLength ?? 120}
           placeholder={options.placeholder}
           value={extra[key]}
-          onChange={(event) => setField(key, event.target.value)}
+          onChange={(event) =>
+            setField(
+              key,
+              box
+                ? filterUkInput(UK_BOX_FIELD[box], event.target.value)
+                : event.target.value,
+            )
+          }
           className={FIELD_INPUT}
         />
       </Field>
@@ -347,7 +411,22 @@ export function UserCreateView({
       next.pin = `Enter all ${PIN_LENGTH} digits of the security PIN, or leave it empty`
     }
     setErrors(next)
-    if (next.firstName || next.email || next.pin || !role) return
+    setSubmitted(true)
+    const ukProblems = (Object.keys(UK_BOX_FIELD) as UkBox[]).filter((box) =>
+      ukBoxError(box, ukValue(box)),
+    )
+    if (next.firstName || next.email || next.pin || ukProblems.length > 0 || !role) {
+      // The first UK box with a problem gets the focus (its section opens by itself).
+      if (!next.firstName && !next.email && ukProblems[0]) {
+        const box = ukProblems[0]
+        requestAnimationFrame(() =>
+          document
+            .getElementById(box === 'phone' ? ids.phone : `${formId}-${box}`)
+            ?.focus(),
+        )
+      }
+      return
+    }
 
     const body: UserCreateBody = {
       first_name: firstName.trim(),
@@ -357,9 +436,14 @@ export function UserCreateView({
       // Admins see every store, so only other roles carry a store list.
       shop_keys: isAdmin ? [] : shopKeys,
     }
-    if (phone.trim()) body.phone = phone.trim()
+    // Sent in their stored forms: "+447123456789" and "SW1A 1AA".
+    if (phone.trim()) body.phone = normalizeUkField('phone', phone)
     if (reminders) body.reminder_emails = true
-    const employee = buildEmployee(extra)
+    const employee = buildEmployee({
+      ...extra,
+      postcode: normalizeUkField('postcode', extra.postcode),
+      emergencyPhone: normalizeUkField('emergency_phone', extra.emergencyPhone),
+    })
     if (employee) body.employee = employee
 
     // An administrator can see and change everything, so that one is asked first.
@@ -476,16 +560,20 @@ export function UserCreateView({
                   className={FIELD_INPUT}
                 />
               </Field>
-              <Field id={ids.phone} label="Phone" optional>
+              <Field id={ids.phone} label="Phone" optional error={ukError('phone')}>
                 <input
                   id={ids.phone}
                   type="tel"
+                  inputMode="tel"
                   autoComplete="off"
-                  maxLength={40}
-                  placeholder="+44 20 7946 0000"
+                  maxLength={20}
+                  placeholder="07123 456789 or +44 7123 456789"
                   value={phone}
+                  aria-invalid={ukError('phone') ? true : undefined}
+                  aria-describedby={ukError('phone') ? `${ids.phone}-error` : undefined}
+                  onBlur={() => leaveUkBox('phone')}
                   onChange={(event) => {
-                    setPhone(event.target.value)
+                    setPhone(filterUkInput('phone', event.target.value))
                     edited()
                   }}
                   className={FIELD_INPUT}
@@ -653,6 +741,7 @@ export function UserCreateView({
             icon={MapPinIcon}
             titleExtra={OPTIONAL}
             defaultOpen={false}
+            forceOpen={Boolean(addressError)}
           >
             <div className="grid grid-cols-1 gap-4 min-[520px]:grid-cols-2">
               {textField('dateOfBirth', 'Date of birth', { type: 'date' })}
@@ -660,7 +749,11 @@ export function UserCreateView({
               {textField('address1', 'Address line 1', { placeholder: '1 High Street' })}
               {textField('address2', 'Address line 2')}
               {textField('city', 'City', { placeholder: 'London' })}
-              {textField('postcode', 'Postcode', { placeholder: 'SW1A 1AA' })}
+              {textField('postcode', 'Postcode', {
+                placeholder: 'SW1A 1AA',
+                // Room past the limit, so "must not exceed 10 characters" can be shown.
+                maxLength: 20,
+              })}
             </div>
           </DetailSection>
 
@@ -669,12 +762,14 @@ export function UserCreateView({
             icon={PhoneIcon}
             titleExtra={OPTIONAL}
             defaultOpen={false}
+            forceOpen={Boolean(contactError)}
           >
             <div className="grid grid-cols-1 gap-4 min-[520px]:grid-cols-2">
               {textField('emergencyName', 'Contact name', { placeholder: 'Alex Taylor' })}
               {textField('emergencyPhone', 'Contact phone', {
                 type: 'tel',
                 placeholder: '07700 900456',
+                maxLength: 20,
               })}
             </div>
           </DetailSection>

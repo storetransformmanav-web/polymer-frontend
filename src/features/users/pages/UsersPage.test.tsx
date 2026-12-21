@@ -687,8 +687,10 @@ describe('UsersPage', () => {
       await user.type(within_.getByLabelText('First name'), '  Jane ')
       await user.type(within_.getByLabelText(/^Last name/), 'Doe')
       await user.type(within_.getByLabelText('Email address'), ' Jane@Company.com ')
-      await user.type(within_.getByLabelText(/^Phone/), '80159632145')
+      await user.type(within_.getByLabelText(/^Phone/), '07123456789')
       await user.click(await within_.findByLabelText('Polymer UK'))
+      // Leaving the box writes the number the UK way.
+      expect(within_.getByLabelText(/^Phone/)).toHaveValue('07123 456789')
       const callsBefore = list.mock.calls.length
 
       await user.click(within_.getAllByRole('button', { name: 'Create user' })[0])
@@ -701,7 +703,8 @@ describe('UsersPage', () => {
           email: 'jane@company.com',
           role: 'office',
           shop_keys: ['polymer-uk'],
-          phone: '80159632145',
+          // Sent with its country code.
+          phone: '+447123456789',
         }),
       )
       await waitFor(() =>
@@ -715,6 +718,33 @@ describe('UsersPage', () => {
       ).toBeInTheDocument()
       // Every cached users query was invalidated, so the list is fetched again.
       await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(callsBefore))
+    })
+
+    it('checks the phone and postcode by UK rules as they are typed, and blocks Create', async () => {
+      const user = userEvent.setup()
+      const form = await openForm(user)
+      const within_ = within(form)
+      await user.type(within_.getByLabelText('First name'), 'Jane')
+      await user.type(within_.getByLabelText('Email address'), 'jane@company.com')
+
+      // Letters can't be typed into a phone number; a wrong number is explained once left.
+      const phone = within_.getByLabelText(/^Phone/)
+      await user.type(phone, '80a159')
+      expect(phone).toHaveValue('80159')
+      await user.tab()
+      expect(
+        within_.getByText('Start with 0, +44 or 0044, e.g. 07123 456789'),
+      ).toBeInTheDocument()
+
+      // A postcode longer than 10 characters is refused at once, while typing.
+      await user.click(within_.getByRole('button', { name: /Personal and address/ }))
+      await user.type(within_.getByLabelText(/^Postcode/), 'SW1A 1AA 123')
+      expect(
+        within_.getByText('Postcode must not exceed 10 characters.'),
+      ).toBeInTheDocument()
+
+      await user.click(within_.getAllByRole('button', { name: 'Create user' })[0])
+      expect(create).not.toHaveBeenCalled()
     })
 
     it('does not ask for stores for an administrator, and sends none', async () => {
