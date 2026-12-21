@@ -128,6 +128,18 @@ export function useIsAdmin(): boolean {
   return useRole()?.trim().toLowerCase() === 'admin'
 }
 
+/**
+ * Who gets Payroll's list of everyone: `admin` and `hr`, or any role the backend gives `payroll`
+ * view (Finance). `payroll.view: false` and the "office" role never do — they, and everyone else,
+ * see only their own pay.
+ */
+export function useSeesAllPayroll(): boolean {
+  const view = usePermissions()?.payroll?.view
+  const role = useRole()?.trim().toLowerCase()
+  if (view === false || isOfficeRole(role)) return false
+  return view === true || !role || ADMIN_ROLES.has(role)
+}
+
 /** True for the `admin` and `hr` roles: the Leave page then also shows every employee's requests. */
 export function useIsAdminOrHr(): boolean {
   const role = useRole()?.trim().toLowerCase()

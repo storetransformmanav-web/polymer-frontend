@@ -97,12 +97,53 @@ const paths = (role: string, permissions?: AuthUser['permissions']) =>
 afterEach(() => vi.restoreAllMocks())
 
 describe('who sees Payroll', () => {
-  it('shows it to a role granted payroll view, not to one without', () => {
+  it('shows it to everyone, whatever their role or permissions', () => {
     expect(paths('finance', FINANCE)).toContain('/hrms/payroll')
     expect(paths('finance', FINANCE)).not.toContain('/hrms/settings')
-    expect(paths('driver')).not.toContain('/hrms/payroll')
-    expect(paths('admin')).toContain('/hrms/payroll')
-    expect(paths('hr', { payroll: { view: false } })).not.toContain('/hrms/payroll')
+    expect(paths('driver')).toContain('/hrms/payroll')
+    expect(paths('office')).toContain('/hrms/payroll')
+    expect(paths('driver', { payroll: { view: false } })).toContain('/hrms/payroll')
+  })
+
+  it('gives anyone else only their own pay, read only', async () => {
+    const user = userEvent.setup()
+    const list = vi.spyOn(api.hr, 'payroll')
+    const record = vi.spyOn(api.hr, 'salaryRecord')
+    const own = vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+      employeePayrollResponseSchema.parse({
+        period: PERIOD,
+        settings: {},
+        row: { ...ROW, can_confirm: true, can_undo: true },
+        days: [],
+      }),
+    )
+    vi.spyOn(api.hr, 'payslip').mockResolvedValue(
+      payslipResponseSchema.parse({
+        payslip: { month: '2026-11', stage: 'ready', status: 'pending', pay: {} },
+      }),
+    )
+    const store = signedIn('driver', {})
+    const id = String(store.getState().auth.session?.user.id)
+    // Someone else's address: back to their own.
+    open(store, '/hrms/payroll/someone-else')
+
+    await user.click(await screen.findByRole('tab', { name: 'Payslip' }))
+    expect(await screen.findByRole('button', { name: 'Preview PDF' })).toBeInTheDocument()
+    expect(own.mock.calls.every((call) => call[0] === id)).toBe(true)
+    for (const name of [
+      'Confirm',
+      'Set to Not confirmed',
+      'Mark as paid',
+      'Edit amounts',
+      'Set salary',
+      'Give increment',
+      'Back to payroll',
+    ]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByRole('tab', { name: 'Salary History' })).not.toBeInTheDocument()
+    expect(list).not.toHaveBeenCalled()
+    expect(record).not.toHaveBeenCalled()
   })
 })
 

@@ -227,12 +227,10 @@ export const NAV_ENTRIES: NavEntry[] = [
         // badge: 'In Progress',
       },
       {
-        // Administrators and HR: a row per employee for a week or month, with the pay worked out by the backend.
+        // Everyone: administrators, HR and Finance get every employee, anyone else only their own pay
+        // (`PayrollPage`), so no role or permission hides the link.
         to: '/hrms/payroll',
         label: 'Payroll',
-        adminOnly: true,
-        // Finance (and any role the backend gives `payroll` view) sees it too.
-        grantArea: 'payroll',
         icon: PoundIcon,
         fillHeight: true,
         badge: 'In Progress',
@@ -273,6 +271,7 @@ export const OFFICE_PATHS: ReadonlySet<string> = new Set([
   ...SHOPIFY_PATHS,
   '/hrms/attendance',
   '/hrms/leave',
+  '/hrms/payroll',
 ])
 
 /** The first Shopify Management page — where an "office" user lands. */

@@ -76,6 +76,7 @@ export function PayslipPanel({
   currency,
   monthRunning = false,
   onNotice,
+  readOnly = false,
 }: {
   row: PayrollRow
   month: string
@@ -84,6 +85,8 @@ export function PayslipPanel({
   /** The month is still running (the backend's `is_current`): its pay can't be confirmed or paid yet. */
   monthRunning?: boolean
   onNotice: (message: string) => void
+  /** An employee's own payslip: preview and download only, whatever the answer allows. */
+  readOnly?: boolean
 }) {
   const ref = row.employee.employee_code || row.employee.user_id
   const slip = usePayslip(ref, month)
@@ -104,10 +107,10 @@ export function PayslipPanel({
   const stage = payslip?.stage ?? ''
   const paid = stage === 'paid' || payslip?.status === 'paid'
   const open = stage === 'ready' || (stage === '' && !paid)
-  const canEdit = open && payslip?.can_edit !== false
-  const canPay = open && payslip?.can_pay !== false && !monthRunning
+  const canEdit = !readOnly && open && payslip?.can_edit !== false
+  const canPay = !readOnly && open && payslip?.can_pay !== false && !monthRunning
   const canPdf = paid || open
-  const canReopen = paid && payslip?.can_reopen !== false
+  const canReopen = !readOnly && paid && payslip?.can_reopen !== false
   const paidReason = [
     `Already marked as paid for ${monthLabel || month}`,
     payslip?.paid_on ? ` on ${formatDay(payslip.paid_on)}` : '',
@@ -226,8 +229,9 @@ export function PayslipPanel({
               </button>
             </>
           )}
-          {(row.can_confirm === true ||
-            (stage === 'to_confirm' && row.can_confirm !== false)) &&
+          {!readOnly &&
+            (row.can_confirm === true ||
+              (stage === 'to_confirm' && row.can_confirm !== false)) &&
             !monthRunning && (
               <button
                 type="button"
@@ -239,7 +243,7 @@ export function PayslipPanel({
                 Confirm
               </button>
             )}
-          {row.can_undo === true && !monthRunning && (
+          {!readOnly && row.can_undo === true && !monthRunning && (
             <button
               type="button"
               aria-haspopup="dialog"
@@ -254,7 +258,7 @@ export function PayslipPanel({
               Edit amounts
             </button>
           )}
-          {(canPay || paid) && (
+          {!readOnly && (canPay || paid) && (
             // Once paid the button stays, switched off, and says why on hover.
             <ReasonButton
               reason={paid ? paidReason : null}
@@ -273,7 +277,7 @@ export function PayslipPanel({
         </div>
       </div>
 
-      {monthRunning && (
+      {!readOnly && monthRunning && (
         <p className="text-text-muted m-0 text-[0.78rem]">
           Pay can be confirmed once {label} is over.
         </p>

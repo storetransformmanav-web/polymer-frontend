@@ -116,11 +116,14 @@ function InfoRow({
 export function PayrollEmployeePage({
   employeeRef: ref,
   onName,
+  own = false,
 }: {
   /** The CRM user id, else the employee code. */
   employeeRef: string
   /** Told the person's name once it is known, for their tab. */
   onName: (ref: string, name: string) => void
+  /** The signed-in person looking at their own pay: nothing can be changed, and no list behind. */
+  own?: boolean
 }) {
   const navigate = useNavigate()
   const [search, setSearch] = useSearchParams()
@@ -146,7 +149,8 @@ export function PayrollEmployeePage({
   const [salaryOpen, setSalaryOpen] = useState(false)
   const [incrementOpen, setIncrementOpen] = useState(false)
   // `payroll.manage: false` (Finance): the daily details and the download only.
-  const { canManage } = useAccess('payroll')
+  const access = useAccess('payroll')
+  const canManage = !own && access.canManage
   const [downloadOpen, setDownloadOpen] = useState(false)
   // Pay is confirmed and paid by month. Only once the month asked for is the one on screen: not
   // in Week view, and not while the previous period is still shown as the next one loads.
@@ -282,13 +286,15 @@ export function PayrollEmployeePage({
           <button type="button" onClick={payroll.retry} className={NAV_BUTTON}>
             Try again
           </button>
-          <button
-            type="button"
-            onClick={() => navigate('/hrms/payroll')}
-            className={NAV_BUTTON}
-          >
-            Back to payroll
-          </button>
+          {!own && (
+            <button
+              type="button"
+              onClick={() => navigate('/hrms/payroll')}
+              className={NAV_BUTTON}
+            >
+              Back to payroll
+            </button>
+          )}
         </div>
       </div>
     )
@@ -339,16 +345,20 @@ export function PayrollEmployeePage({
                 </HeaderChip>
               )}
               {/* The employee's own record (`GET /hr/employees/{ref}`), read for those who manage payroll. */}
-              <HeaderChip showLabel icon={ClockIcon} label="Last updated">
-                {ukStampText(salary?.updatedAt)}
-              </HeaderChip>
-              <HeaderChip showLabel icon={UserCogIcon} label="Updated by">
-                {salary?.updatedBy || '–'}
-              </HeaderChip>
+              {!own && (
+                <>
+                  <HeaderChip showLabel icon={ClockIcon} label="Last updated">
+                    {ukStampText(salary?.updatedAt)}
+                  </HeaderChip>
+                  <HeaderChip showLabel icon={UserCogIcon} label="Updated by">
+                    {salary?.updatedBy || '–'}
+                  </HeaderChip>
+                </>
+              )}
             </>
           ) : undefined
         }
-        onBack={() => navigate('/hrms/payroll')}
+        onBack={own ? undefined : () => navigate('/hrms/payroll')}
         backLabel="Back to payroll"
       />
 
@@ -522,7 +532,9 @@ export function PayrollEmployeePage({
                     ['history', 'Salary History'],
                   ] as const
                 )
-                  .filter(([key]) => canManage || key === 'daily')
+                  .filter(
+                    ([key]) => canManage || key === 'daily' || (own && key !== 'history'),
+                  )
                   .map(([key, label]) => (
                     <button
                       key={key}
@@ -636,6 +648,7 @@ export function PayrollEmployeePage({
               </div>
             ) : view === 'payslip' && row ? (
               <PayslipPanel
+                readOnly={own}
                 row={row}
                 monthRunning={monthRunning}
                 month={payslipMonth}
