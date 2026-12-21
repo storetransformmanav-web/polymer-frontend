@@ -21,7 +21,6 @@ import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { PAYROLL_MAX_PAGE_SIZE, type PayrollRow } from '../../../lib/api/payroll.ts'
 import type { ConfirmRequest } from '../components/ConfirmPayDialog.tsx'
 import { PayrollExport } from '../components/PayrollExport.tsx'
-import { StaffImport } from '../components/StaffImport.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
 import { PayslipDialog } from '../components/PayslipDialog.tsx'
 import { PayDialog } from '../components/PayslipDialogs.tsx'
@@ -481,8 +480,6 @@ export function PayrollPage() {
         )}
 
         <KpiCards compact items={cards} />
-
-        {canManage && <StaffImport visible={!activeRef} />}
 
         <PayrollExport
           params={toPayrollFilterParams(filters)}

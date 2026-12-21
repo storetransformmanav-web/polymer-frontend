@@ -11,6 +11,7 @@ import { useAccess, useIsHr } from '../../../hooks/useAccess.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import type { UserCreateBody, UserItem } from '../../../lib/api/endpoints.ts'
 import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.tsx'
+import { StaffImport } from '../components/StaffImport.tsx'
 import { UserCreateView } from '../components/UserCreateView.tsx'
 import { UserDetailsView } from '../components/UserDetailsView.tsx'
 import {
@@ -181,6 +182,7 @@ export function UsersPage() {
         refreshing={users.isFetching}
         onRefresh={users.retry}
       />
+      {canManage && <StaffImport visible={!creatingRoute && !activeId} />}
       {/* The figures belong to the list, so the form takes their place (kept mounted, only hidden). */}
       <div className={creatingRoute || activeId ? 'hidden' : undefined}>
         <UsersKpis

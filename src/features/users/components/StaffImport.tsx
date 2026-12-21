@@ -28,12 +28,12 @@ import {
 import { StaffImportReportView } from './StaffImportReport.tsx'
 
 interface StaffImportProps {
-  /** False while an employee's page is open. */
+  /** False while the list is not on screen (a user's page, the Add user form). */
   visible?: boolean
 }
 
 /**
- * **Import** in the top bar of the Payroll page (`InAppBar`): a staff CSV (`POST
+ * **Import** in the top bar of the User Management page (`InAppBar`): a staff CSV (`POST
  * /hr/import/employees`). Three screens in one window — choose the file and how existing people
  * are handled, **Check file** (`dry_run=true`: nothing is saved, every row says what would
  * happen), then **Import** (`dry_run=false`) and its result. Both calls are never retried. Every

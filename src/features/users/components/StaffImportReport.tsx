@@ -1,7 +1,7 @@
 import { Badge, type BadgeTone } from '../../../components/ui/Badge.tsx'
 import { formatNumber } from '../../../components/ui/csvImport/importFormat.ts'
 import type { StaffImportReport, StaffImportRow } from '../../../lib/api/staffImport.ts'
-import { fieldLabel } from '../utils/payslipDetails.ts'
+import { fieldLabel } from '../../../lib/fieldLabel.ts'
 
 type Kind = 'problem' | 'skipped' | 'new' | 'updated' | 'same' | 'other'
 

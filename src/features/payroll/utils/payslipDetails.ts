@@ -1,3 +1,4 @@
+import { fieldLabel } from '../../../lib/fieldLabel.ts'
 import { formatCurrency } from '../../../lib/format.ts'
 import { formatDay } from './payslipView.ts'
 
@@ -6,25 +7,12 @@ import { formatDay } from './payslipView.ts'
  * documented shape, so they are shown as they come: a name in words and the value as sent.
  */
 
+export { fieldLabel }
+
 export const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {}
-
-const SHORT: Record<string, string> = {
-  ni: 'NI',
-  paye: 'PAYE',
-  vat: 'VAT',
-  utr: 'UTR',
-  id: 'ID',
-}
-
-/** `employer_ni` → "Employer NI". */
-export function fieldLabel(key: string): string {
-  const words = key.split('_').map((word) => SHORT[word] ?? word)
-  const plain = words.join(' ')
-  return plain.charAt(0).toUpperCase() + plain.slice(1)
-}
 
 /** One value in words; '' when there is nothing to show. `money` writes numbers in the currency. */
 export function detailText(value: unknown, money = '', joiner = ', '): string {
