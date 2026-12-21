@@ -46,6 +46,21 @@ const words = z
     (list ?? []).filter((item): item is string => typeof item === 'string'),
   )
 
+/** Row warnings: text, or an object carrying its text as `message`. */
+const notes = z
+  .array(z.unknown())
+  .nullish()
+  .transform((list) =>
+    (list ?? []).flatMap((item) => {
+      if (typeof item === 'string') return item.trim() ? [item] : []
+      if (item && typeof item === 'object' && 'message' in item) {
+        const message = (item as { message: unknown }).message
+        return typeof message === 'string' && message.trim() ? [message] : []
+      }
+      return []
+    }),
+  )
+
 const rowSchema = z.object({
   row: num,
   name: word,
@@ -55,7 +70,7 @@ const rowSchema = z.object({
   action: word,
   employee_code: word,
   fields: words,
-  warnings: words,
+  warnings: notes,
   reason: word,
 })
 

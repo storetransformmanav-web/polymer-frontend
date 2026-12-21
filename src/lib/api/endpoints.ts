@@ -6778,9 +6778,15 @@ export const api = {
   },
 
   shops: {
-    /** Stores the signed-in user may see, in dropdown order (admins see all). */
-    async list(): Promise<Shop[]> {
-      const data = await apiClient.get(ENDPOINTS.shops.list)
+    /**
+     * Stores the signed-in user may see, in dropdown order (admins see all). `assignable: true`
+     * asks only for the stores that may be given to a user (`GET /shops?assignable=true`).
+     */
+    async list(params?: { assignable?: boolean }): Promise<Shop[]> {
+      const data = await apiClient.get(
+        ENDPOINTS.shops.list,
+        params?.assignable ? { params: { assignable: true } } : undefined,
+      )
       return shopListResponseSchema.parse(data).items
     },
   },

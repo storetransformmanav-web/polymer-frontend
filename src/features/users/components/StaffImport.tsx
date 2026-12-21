@@ -11,7 +11,6 @@ import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { PaperclipIcon, SpinnerIcon, UploadIcon } from '../../../components/ui/icons.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
-import { useImportStores } from '../../../hooks/useImportStores.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import type {
@@ -25,6 +24,7 @@ import {
   EXISTING_MODES,
   SAMPLE_STAFF_FILENAME,
 } from '../utils/staffImport.ts'
+import { useAssignableShops } from '../hooks/useAssignableShops.ts'
 import { StaffImportReportView } from './StaffImportReport.tsx'
 
 interface StaffImportProps {
@@ -41,9 +41,10 @@ interface StaffImportProps {
  */
 export function StaffImport({ visible = true }: StaffImportProps) {
   const queryClient = useQueryClient()
-  const { shopOptions } = useImportStores()
   const input = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
+  // The stores that can be given to new Office, Warehouse and Driver users, asked once the window opens.
+  const stores = useAssignableShops(open)
   const [dragging, setDragging] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
@@ -304,15 +305,18 @@ export function StaffImport({ visible = true }: StaffImportProps) {
 
               <SelectField
                 id="staff-import-store"
-                label="Store for new office, driver and warehouse users"
+                label="Store for new Office, Warehouse and Driver users"
                 value={store}
-                options={[
-                  { value: '', label: 'Not chosen — the backend decides' },
-                  ...shopOptions,
-                ]}
+                options={[{ value: '', label: 'No store' }, ...stores.options]}
                 onChange={setStore}
                 disabled={busy}
               />
+              <p className="text-text-muted -mt-2 text-[0.76rem]">
+                {stores.isLoading
+                  ? 'Loading stores…'
+                  : "HR users don't get a store. Leave empty to add stores later on the Users screen."}
+              </p>
+              {stores.error && <FormMessage tone="error">{stores.error}</FormMessage>}
 
               <CheckField
                 label="Send the welcome email to new employees."

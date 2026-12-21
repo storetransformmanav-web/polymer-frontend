@@ -44,4 +44,28 @@ describe('the staff import report', () => {
       screen.getByText('Nothing will change if you import this file.'),
     ).toBeInTheDocument()
   })
+
+  it('shows each row warning, and Store among the fields when a store is given', () => {
+    const warning =
+      'No store given: please add one for this Office user on the Users screen'
+    const { report } = readStaffImport({
+      report: {
+        file_rows: 2,
+        created: 2,
+        rows: [
+          { ...row('No Store', 'create', ['email']), warnings: [warning] },
+          {
+            ...row('With Store', 'create', ['email', 'store']),
+            warnings: [{ message: 'Check the phone' }],
+          },
+        ],
+      },
+    })
+    render(<StaffImportReportView report={report} done={false} message="" />)
+
+    const people = screen.getAllByRole('listitem')
+    expect(people[0]).toHaveTextContent(warning)
+    expect(people[1]).toHaveTextContent('Details that will be saved:EmailStore')
+    expect(people[1]).toHaveTextContent('Check the phone')
+  })
 })

@@ -1,4 +1,5 @@
 import { Badge, type BadgeTone } from '../../../components/ui/Badge.tsx'
+import { AlertTriangleIcon } from '../../../components/ui/icons.tsx'
 import { formatNumber } from '../../../components/ui/csvImport/importFormat.ts'
 import type { StaffImportReport, StaffImportRow } from '../../../lib/api/staffImport.ts'
 import { fieldLabel } from '../../../lib/fieldLabel.ts'
@@ -128,7 +129,6 @@ export function StaffImportReportView({
 function Person({ row, done }: { row: StaffImportRow; done: boolean }) {
   const kind = kindOf(row.action)
   const { tone } = KINDS[kind]
-  const notes = [row.reason, ...row.warnings].filter(Boolean)
   const about = [row.email, row.position || row.role, row.employee_code].filter(Boolean)
   return (
     <li className="border-border flex flex-col gap-1.5 border-b px-3 py-2.5 last:border-b-0">
@@ -160,9 +160,14 @@ function Person({ row, done }: { row: StaffImportRow; done: boolean }) {
           ))}
         </p>
       )}
-      {notes.map((note, i) => (
-        <p key={i} className="text-text-muted m-0 text-[0.76rem]">
-          {note}
+      {row.reason && <p className="text-text-muted m-0 text-[0.76rem]">{row.reason}</p>}
+      {row.warnings.map((warning, i) => (
+        <p
+          key={i}
+          className="bg-warning-bg text-warning m-0 flex items-start gap-1.5 rounded-md px-2 py-1 text-[0.76rem] font-medium"
+        >
+          <AlertTriangleIcon width={13} height={13} className="mt-0.5 shrink-0" />
+          {warning}
         </p>
       ))}
     </li>
