@@ -12,6 +12,7 @@ import { useShops } from '../../../hooks/useShops.ts'
 import type { UserCreateBody, UserItem } from '../../../lib/api/endpoints.ts'
 import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.tsx'
 import { StaffImport } from '../components/StaffImport.tsx'
+import { SwitchUserDialog } from '../components/SwitchUserDialog.tsx'
 import { UserCreateView } from '../components/UserCreateView.tsx'
 import { UserDetailsView } from '../components/UserDetailsView.tsx'
 import {
@@ -92,6 +93,8 @@ export function UsersPage() {
   // The user a trash button asked to delete (the dialog confirms).
   const [deleting, setDeleting] = useState<UserToDelete | null>(null)
   const closeDelete = useCallback(() => setDeleting(null), [])
+  // The user an admin's switch button was pressed for (the dialog asks).
+  const [switching, setSwitching] = useState<UserItem | null>(null)
   // A role or status chosen in a row, waiting for "Yes, update".
   const [changing, setChanging] = useState<{
     user: UserItem
@@ -319,6 +322,7 @@ export function UsersPage() {
                 setNotice(null)
                 setDeleting({ id: user.id, name: userName(user), email: user.email })
               }}
+              onSwitch={setSwitching}
               onRetry={users.retry}
               onClearFilters={users.resetFilters}
             />
@@ -349,6 +353,14 @@ export function UsersPage() {
             setNotice(message || `Updated ${userName(changing.user)}.`)
             setChanging(null)
           }}
+        />
+      )}
+
+      {switching && (
+        <SwitchUserDialog
+          key={`switch-${switching.id}`}
+          user={switching}
+          onClose={() => setSwitching(null)}
         />
       )}
 

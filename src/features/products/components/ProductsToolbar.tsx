@@ -10,7 +10,6 @@ import {
   BoxesIcon,
   CalendarIcon,
   ChevronDownIcon,
-  DollarSignIcon,
   ListChecksIcon,
   SearchIcon,
   SlidersIcon,
@@ -28,8 +27,10 @@ import { STOCK_OPTIONS } from '../utils/filterOptions.ts'
 import { mergeTags } from '../utils/tagSuggestions.ts'
 import type {
   ProductDateField,
+  ProductListResponse,
   ProductSort,
   ProductStatus,
+  SellingLevel,
 } from '../../../lib/api/endpoints.ts'
 
 const STATUS_TABS: { value: ProductStatus | ''; label: string }[] = [
@@ -49,6 +50,50 @@ const SORT_CHOICES: { value: ProductSort; label: string }[] = [
 const SORT_OPTIONS: SelectOption[] = SORT_CHOICES
 /** Not offered in the dropdown, but the Inventory column's header sorts by it: then it is named. */
 const INVENTORY_SORT: SelectOption = { value: 'inventory', label: 'Inventory' }
+/** Likewise the Orders column's header sorts by these: named only while one is on. */
+const ORDER_SORTS: Partial<Record<ProductSort, string>> = {
+  total_orders: 'Orders',
+  total_units_sold: 'Units sold',
+}
+
+type SellingSummary = NonNullable<ProductListResponse['selling_summary']>
+
+/**
+ * The Selling level choices, each with its count from `selling_summary` and the backend's band
+ * edges (`best_from`, `medium_from`) when it sends them.
+ */
+function sellingOptions(summary: SellingSummary | null): SelectOption[] {
+  const best = summary?.best_from
+  const medium = summary?.medium_from
+  const range: Record<SellingLevel, string> = {
+    best: typeof best === 'number' ? `${best}+ orders` : '',
+    medium:
+      typeof medium === 'number' && typeof best === 'number'
+        ? `${medium}–${best - 1} orders`
+        : '',
+    low: typeof medium === 'number' ? `0–${medium - 1} orders` : '',
+  }
+  const words: Record<SellingLevel, string> = {
+    best: 'Best selling',
+    medium: 'Medium selling',
+    low: 'Low selling',
+  }
+  const levels: SellingLevel[] = ['best', 'medium', 'low']
+  return [
+    { value: '', label: 'All selling levels' },
+    ...levels.map((level) => {
+      const count = summary?.[level]
+      const extra = [
+        range[level],
+        typeof count === 'number' ? count.toLocaleString('en-GB') : '',
+      ].filter(Boolean)
+      return {
+        value: level,
+        label: extra.length ? `${words[level]} (${extra.join(' · ')})` : words[level],
+      }
+    }),
+  ]
+}
 const DATE_FIELD_OPTIONS: { value: ProductDateField; label: string }[] = [
   { value: 'created', label: 'Created' },
   { value: 'updated', label: 'Updated' },
@@ -59,14 +104,16 @@ const ORDER_OPTIONS: SelectOption[] = [
 ]
 
 // The filter grid is compact, like the Orders and Customers pages: shorter controls, smaller text.
-const FIELD_INPUT =
-  'border-border bg-bg text-text focus:border-accent focus:outline-accent-tint h-8 w-full min-w-0 rounded-lg border px-2.5 text-[0.76rem] font-medium transition-colors outline-none focus:outline-2'
 const FIELD_LABEL = 'text-text flex items-center gap-1.5 text-[0.72rem] font-semibold'
 
 interface ProductsToolbarProps {
   filters: ProductFilters
   facets: ProductsFacets
   total: number | null
+  /** The list answer's `selling_summary` (counts per selling level), when the user may see orders. */
+  sellingSummary?: SellingSummary | null
+  /** Show the Selling level filter (off for a user with no access to orders). */
+  showSellingLevel?: boolean
   hasFilters: boolean
   /** Rows are ticked: Clear All also has something to clear. */
   hasSelection?: boolean
@@ -88,6 +135,8 @@ export function ProductsToolbar({
   filters,
   facets,
   total,
+  sellingSummary = null,
+  showSellingLevel = false,
   hasFilters,
   hasSelection = false,
   actions,
@@ -121,13 +170,6 @@ export function ProductsToolbar({
   const [search, setSearch] = useDebouncedField(filters.search, (search) =>
     onChange({ search }),
   )
-  const [minPrice, setMinPrice] = useDebouncedField(filters.minPrice, (minPrice) =>
-    onChange({ minPrice }),
-  )
-  const [maxPrice, setMaxPrice] = useDebouncedField(filters.maxPrice, (maxPrice) =>
-    onChange({ maxPrice }),
-  )
-
   const dateName = filters.dateField === 'updated' ? 'Updated date' : 'Created date'
 
   return (
@@ -228,38 +270,19 @@ export function ProductsToolbar({
               options={STOCK_OPTIONS}
               onChange={(stock) => onChange({ stock: stock as ProductFilters['stock'] })}
             />
-            <div className="flex min-w-0 flex-col gap-1">
-              <label htmlFor="filter-min-price" className={FIELD_LABEL}>
-                <DollarSignIcon width={14} height={14} className="text-text-muted" />
-                Min price
-              </label>
-              <input
-                id="filter-min-price"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                placeholder="0.00"
-                value={minPrice}
-                onChange={(event) => setMinPrice(event.target.value)}
-                className={FIELD_INPUT}
+            {showSellingLevel && (
+              <SelectField
+                compact
+                id="filter-selling-level"
+                label="Selling level"
+                icon={ListChecksIcon}
+                value={filters.sellingLevel}
+                options={sellingOptions(sellingSummary)}
+                onChange={(sellingLevel) =>
+                  onChange({ sellingLevel: sellingLevel as SellingLevel | '' })
+                }
               />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <label htmlFor="filter-max-price" className={FIELD_LABEL}>
-                <DollarSignIcon width={14} height={14} className="text-text-muted" />
-                Max price
-              </label>
-              <input
-                id="filter-max-price"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                placeholder="Any"
-                value={maxPrice}
-                onChange={(event) => setMaxPrice(event.target.value)}
-                className={FIELD_INPUT}
-              />
-            </div>
+            )}
             <>
               <SelectField
                 compact
@@ -270,7 +293,12 @@ export function ProductsToolbar({
                 options={
                   filters.sort === 'inventory'
                     ? [...SORT_OPTIONS, INVENTORY_SORT]
-                    : SORT_OPTIONS
+                    : ORDER_SORTS[filters.sort]
+                      ? [
+                          ...SORT_OPTIONS,
+                          { value: filters.sort, label: ORDER_SORTS[filters.sort] ?? '' },
+                        ]
+                      : SORT_OPTIONS
                 }
                 onChange={(sort) => onChange({ sort: sort as ProductSort })}
               />

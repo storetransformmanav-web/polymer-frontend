@@ -108,6 +108,21 @@ export function ProductsPage() {
   // The cards' figures (the stock figures and the total): they do not change when a stock
   // card is pressed.
   const stockFigures = useStockSummary(filters, data)
+  // The order figures (`total_orders`, `selling_summary`) are null for a user with no access to
+  // orders: the Orders column and the Selling level filter are then left out.
+  const ordersAccess = Boolean(
+    data?.selling_summary ||
+    data?.items.some((item) => typeof item.total_orders === 'number'),
+  )
+  const tableColumns = ordersAccess
+    ? columnChoice.columns
+    : columnChoice.columns.filter((column) => column.id !== 'orders')
+  const menuConfig = ordersAccess
+    ? columnChoice.config
+    : {
+        order: columnChoice.config.order.filter((id) => id !== 'orders'),
+        visible: columnChoice.config.visible.filter((id) => id !== 'orders'),
+      }
   // The product whose quick-view side panel is open (opened from a row's image).
   const [quickView, setQuickView] = useState<ProductListItem | null>(null)
   const closeQuickView = useCallback(() => setQuickView(null), [])
@@ -592,6 +607,8 @@ export function ProductsPage() {
           filters={filters}
           facets={products.facets}
           total={data?.total ?? null}
+          sellingSummary={ordersAccess ? (data?.selling_summary ?? null) : null}
+          showSellingLevel={ordersAccess || filters.sellingLevel !== ''}
           hasFilters={products.hasFilters}
           hasSelection={selected.size > 0}
           onChange={products.setFilters}
@@ -618,7 +635,7 @@ export function ProductsPage() {
               {/* Only the table has columns; the cards of a narrow screen do not. */}
               <div className="hidden md:block">
                 <ColumnsMenu
-                  config={columnChoice.config}
+                  config={menuConfig}
                   labelOf={(id) => PRODUCT_COLUMNS[id].label}
                   onToggle={columnChoice.toggle}
                   onMove={columnChoice.move}
@@ -678,7 +695,7 @@ export function ProductsPage() {
               }
               onRetry={products.retry}
               onClearFilters={products.resetFilters}
-              columns={columnChoice.columns}
+              columns={tableColumns}
             />
           </HighlightQuery>
 

@@ -6,8 +6,9 @@ import {
   shownProductColumns,
 } from '../utils/columns.ts'
 
+// v6: the Orders column was added to the defaults.
 // v5: "Last updated" and "Last updated by" replaced the created columns in the defaults, so an older saved choice is not kept.
-const STORAGE_KEY = 'polymer-crm:product-columns:v5'
+const STORAGE_KEY = 'polymer-crm:product-columns:v6'
 
 /**
  * Which columns the products table shows, and in what order — chosen in the Columns menu and

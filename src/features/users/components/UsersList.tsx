@@ -7,6 +7,7 @@ import {
   EyeIcon,
   SearchIcon,
   TrashIcon,
+  UserCogIcon,
 } from '../../../components/ui/icons.tsx'
 import {
   ROW_ACTION,
@@ -15,6 +16,7 @@ import {
   ROW_ACTION_ICON,
 } from '../../../components/ui/rowActions.ts'
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
+import { useSwitchUser } from '../../../hooks/useSwitchUser.ts'
 import type { Role, UserItem } from '../../../lib/api/endpoints.ts'
 import { formatDate, formatDateTime, initials } from '../../../lib/format.ts'
 import {
@@ -70,6 +72,8 @@ interface UsersListProps {
   onOpen: (user: UserItem) => void
   /** The trash button of a row / card: ask to delete this user. */
   onDelete: (user: UserItem) => void
+  /** The switch button of a row / card (admins only): ask to use the app as this user. */
+  onSwitch: (user: UserItem) => void
   /** Every role (the role dropdown of a row). */
   roles: Role[]
   /** Whoever may change a user's role and status; others see plain badges. */
@@ -121,6 +125,36 @@ function RowActions({ user, name, onOpen, onDelete }: RowActionsProps) {
         <TrashIcon width={ROW_ACTION_ICON} height={ROW_ACTION_ICON} />
       </button>
     </span>
+  )
+}
+
+/** The Switch User column: greyed with the backend's reason when it can't be done. */
+function SwitchButton({
+  user,
+  name,
+  onSwitch,
+}: {
+  user: UserItem
+  name: string
+  onSwitch: (user: UserItem) => void
+}) {
+  if (!user.can_switch && !user.switch_note) {
+    return <span className="text-text-muted">—</span>
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`Switch to ${name}`}
+      title={user.can_switch ? `Use the app as ${name}` : (user.switch_note ?? undefined)}
+      aria-disabled={user.can_switch ? undefined : true}
+      onClick={() => {
+        if (user.can_switch) onSwitch(user)
+      }}
+      className="border-border bg-bg text-text hover:border-accent hover:text-accent hover:bg-accent-tint aria-disabled:text-text-muted aria-disabled:hover:border-border aria-disabled:hover:bg-bg aria-disabled:hover:text-text-muted inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.78rem] font-semibold transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+    >
+      <UserCogIcon width={15} height={15} />
+      Switch
+    </button>
   )
 }
 
@@ -191,6 +225,7 @@ export function UsersList({
   shopNames,
   onOpen,
   onDelete,
+  onSwitch,
   roles,
   canEdit,
   onAsk,
@@ -198,6 +233,8 @@ export function UsersList({
   onClearFilters,
 }: UsersListProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)')
+  const { mayOfferSwitch } = useSwitchUser()
+  const offerSwitch = mayOfferSwitch ? onSwitch : undefined
 
   if (error) {
     return (
@@ -293,6 +330,11 @@ export function UsersList({
                       <StatusBadge active={user.is_active} />
                       <SignIn user={user} />
                     </span>
+                    {offerSwitch && (user.can_switch || user.switch_note) && (
+                      <span className="mt-1">
+                        <SwitchButton user={user} name={name} onSwitch={offerSwitch} />
+                      </span>
+                    )}
                     <span className="mt-1 flex items-center gap-2 text-[0.78rem]">
                       <span className="text-text-muted">Email reminders</span>
                       <UserReminderToggle user={user} name={name} />
@@ -332,6 +374,7 @@ export function UsersList({
             <th className={TH}>Last Login</th>
             <th className={`${TH} ${FROM_2XL}`}>Created</th>
             <th className={`${TH} ${FROM_2XL}`}>Created by</th>
+            {offerSwitch && <th className={TH}>Switch User</th>}
             <th className={`${TH} w-24`}>Actions</th>
           </tr>
         </thead>
@@ -344,11 +387,13 @@ export function UsersList({
           {isPending
             ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
                 <tr key={row} aria-hidden="true" className="border-border border-b">
-                  {SKELETON_COLUMNS.map((hidden, cell) => (
-                    <td key={cell} className={`${TD} ${hidden}`}>
-                      <div className="bg-border/70 mx-auto h-4 w-full max-w-24 animate-pulse rounded" />
-                    </td>
-                  ))}
+                  {[...SKELETON_COLUMNS, ...(offerSwitch ? [''] : [])].map(
+                    (hidden, cell) => (
+                      <td key={cell} className={`${TD} ${hidden}`}>
+                        <div className="bg-border/70 mx-auto h-4 w-full max-w-24 animate-pulse rounded" />
+                      </td>
+                    ),
+                  )}
                 </tr>
               ))
             : items.map((user) => {
@@ -420,6 +465,11 @@ export function UsersList({
                     </td>
                     <td className={`${TD} ${FROM_2XL}`}>{dateOrDash(user.created_at)}</td>
                     <td className={`${TD} ${FROM_2XL}`}>{userCreatedBy(user) || '—'}</td>
+                    {offerSwitch && (
+                      <td className={TD}>
+                        <SwitchButton user={user} name={name} onSwitch={offerSwitch} />
+                      </td>
+                    )}
                     <td className={TD}>
                       <RowActions
                         user={user}

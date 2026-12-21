@@ -17,7 +17,6 @@ import {
   XIcon,
 } from '../../../components/ui/icons.tsx'
 import { StatusSelect } from '../../../components/ui/StatusSelect.tsx'
-import type { BadgeTone } from '../../../components/ui/badgeTones.ts'
 import type { UserDetail } from '../../../lib/api/endpoints.ts'
 import type { AreaAccess, RoleFeature } from '../../../lib/api/rolePermissions.ts'
 import {
@@ -46,13 +45,6 @@ const LEVEL_WORDS: Record<Level, string> = {
   manage: 'Can manage',
 }
 
-/** The pill's colour for each level: manage green, view blue, none grey. */
-const LEVEL_TONES: Record<Level, BadgeTone> = {
-  none: 'neutral',
-  view: 'info',
-  manage: 'success',
-}
-
 const BUTTON =
   'inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-[0.85rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 
@@ -70,11 +62,12 @@ interface UserPermissionsCardProps {
 }
 
 /**
- * A user's Permissions card. To read it is the table of what the user may view and manage. For an
- * administrator looking at a non-administrator, a pencil edits **that user's role** — every user
- * with the role changes. Editing turns each area's Yes / No pair into one dropdown (No access / Can
- * view / Can manage — only what the area's `levels` offers; Manage includes view and no view means
- * no manage), grouped under the backend's headings (`GET /roles` `features`). Save first asks
+ * A user's Permissions card: one table of every area the backend lists (`GET /roles` `features`,
+ * under its own headings), with a Can view and a Can manage column. For an administrator looking at
+ * a non-administrator, every Yes / No the area offers (`levels`) is a dropdown that edits **that
+ * user's role** — every user with the role changes (manage on turns view on, view off turns manage
+ * off). Picked straight from the table it asks and saves that one area; with the pencil several can
+ * be changed and saved together. Save first asks
  * "This changes access for all N users with the {role} role.", then sends one `PUT /roles/{role}`
  * with only the changed areas (never retried); the switches then show what the backend answers.
  * The switches are shown only when the role's `can_edit` is true.
@@ -101,13 +94,15 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
           !feature.onlyRoles || (role && feature.onlyRoles.includes(role.name)),
       )
     }
-    return Object.keys(role?.access ?? user.permissions ?? {}).map((area) => ({
-      area,
-      label: '',
-      group: '',
-      levels: { view: true, manage: true },
-      onlyRoles: null,
-    }))
+    return Object.keys(role?.access ?? user.permissions ?? {})
+      .sort((a, b) => a.localeCompare(b))
+      .map((area) => ({
+        area,
+        label: '',
+        group: '',
+        levels: { view: true, manage: true },
+        onlyRoles: null,
+      }))
   }, [catalog.features, role, user.permissions])
 
   const current = (area: string): Level =>
@@ -124,9 +119,6 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
         .map((feature) => ({ feature, to: quick.level }))
     : changed.map((feature) => ({ feature, to: chosen(feature.area) }))
 
-  const viewed = Object.entries(user.permissions ?? {}).sort(([a], [b]) =>
-    a.localeCompare(b),
-  )
   const nameOf = (feature: RoleFeature) => feature.label || areaLabel(feature.area)
 
   function start() {
@@ -167,15 +159,6 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
     }
   }
 
-  const options = (feature: RoleFeature) =>
-    (['none', 'view', 'manage'] as Level[])
-      .filter((level) => level === 'none' || feature.levels[level])
-      .map((level) => ({
-        value: level,
-        label: LEVEL_WORDS[level],
-        tone: LEVEL_TONES[level],
-      }))
-
   // The backend's headings, in the order the areas come.
   const groups: { group: string; items: RoleFeature[] }[] = []
   for (const feature of features) {
@@ -184,13 +167,19 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
     else groups.push({ group: feature.group, items: [feature] })
   }
 
-  /** A Yes / No in the read-only table: a dropdown for an administrator, a plain badge otherwise. */
-  function accessCell(area: string, kind: 'view' | 'manage', value: boolean | undefined) {
-    const feature = features.find((item) => item.area === area)
-    if (!canEdit || !roleEditable || !feature || !feature.levels[kind]) {
-      return yesNoBadge(value)
+  /**
+   * One Yes / No of the table. Where the area offers that switch (`levels`) and the role can be
+   * edited, it is a dropdown: in the edit mode it changes the draft, otherwise it asks at once and
+   * saves that one area. Anything else is a plain badge, and a switch the area doesn't have is a dash.
+   */
+  function accessCell(feature: RoleFeature, kind: 'view' | 'manage') {
+    const area = feature.area
+    const stored = role?.access[area] ?? user.permissions?.[area]
+    if (catalog.features.length > 0 && !feature.levels[kind]) {
+      return <span className="text-text-muted">—</span>
     }
-    const level = current(area)
+    if (!canEdit || !roleEditable) return yesNoBadge(stored?.[kind])
+    const level = editing ? chosen(area) : current(area)
     const on = kind === 'view' ? level !== 'none' : level === 'manage'
     const next = (yes: boolean): Level =>
       kind === 'view'
@@ -211,7 +200,7 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
         title={name}
         label={`${name}: ${word(on)}`}
         menuLabel={name}
-        widthClass="w-16"
+        widthClass="w-[4.5rem]"
         value={on ? 'yes' : 'no'}
         valueLabel={word(on)}
         valueTone={on ? 'success' : 'neutral'}
@@ -221,16 +210,21 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
           tone: yes ? ('success' as const) : ('neutral' as const),
         }))}
         onChange={(picked) => {
+          const to = next(picked === 'yes')
+          if (editing) {
+            setDraft((old) => ({ ...old, [area]: to }))
+            return
+          }
           setSaved(null)
           reset()
-          setQuick({ area, level: next(picked === 'yes') })
+          setQuick({ area, level: to })
           setAsking(true)
         }}
       />
     )
   }
 
-  const count = editing ? features.length : viewed.length
+  const count = features.length
   const actions = !canEdit ? undefined : editing ? (
     <>
       <IconAction
@@ -272,109 +266,91 @@ export function UserPermissionsCard({ user, canEdit }: UserPermissionsCardProps)
             <FormMessage tone="success">{saved}</FormMessage>
           </div>
         )}
-        {editing ? (
-          catalog.isLoading ? (
-            <p role="status" className="text-text-muted m-0 py-2 text-[0.85rem]">
-              Loading permissions…
-            </p>
-          ) : catalog.error ? (
-            <FormMessage tone="error">{catalog.error}</FormMessage>
-          ) : !role ? (
-            <p className="text-text-muted m-0 py-2 text-[0.85rem]">
-              This role was not found, so its permissions can’t be edited.
-            </p>
-          ) : !roleEditable ? (
-            <p className="text-text-muted m-0 py-2 text-[0.85rem]">
-              The permissions of this role can’t be edited.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              <p className="text-text-muted m-0 flex items-start gap-2 text-[0.8rem]">
-                <InfoIcon width={14} height={14} className="mt-0.5 shrink-0" />
-                This changes access for all {role.users_count} users with the{' '}
-                {role.label || role.name} role.
-              </p>
-              <div className="border-border-strong max-h-80 overflow-auto rounded-lg border">
-                <table className="w-full min-w-[320px] border-collapse">
-                  <thead className="sticky top-0 z-[1]">
-                    <tr>
-                      <th className={TH}>Area</th>
-                      <th className={TH}>Access</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {groups.map(({ group, items }) => [
-                      group ? (
-                        <tr key={`group-${group}`} className="bg-accent-tint/40">
-                          <td
-                            colSpan={2}
-                            className="text-text-muted px-3 py-1.5 text-[0.68rem] font-bold tracking-wide uppercase"
-                          >
-                            {group}
-                          </td>
-                        </tr>
-                      ) : null,
-                      ...items.map((feature) => (
-                        <tr
-                          key={feature.area}
-                          className="border-border border-b last:border-b-0"
-                        >
-                          <td className={`${TD} font-semibold`}>{nameOf(feature)}</td>
-                          <td className={TD}>
-                            <StatusSelect
-                              title={nameOf(feature)}
-                              label={`Access to ${nameOf(feature)}: ${LEVEL_WORDS[chosen(feature.area)]}`}
-                              menuLabel={`Access to ${nameOf(feature)}`}
-                              widthClass="w-28"
-                              value={chosen(feature.area)}
-                              valueLabel={LEVEL_WORDS[chosen(feature.area)]}
-                              valueTone={LEVEL_TONES[chosen(feature.area)]}
-                              options={options(feature)}
-                              onChange={(value) =>
-                                setDraft((old) => ({
-                                  ...old,
-                                  [feature.area]: value as Level,
-                                }))
-                              }
-                            />
-                          </td>
-                        </tr>
-                      )),
-                    ])}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )
-        ) : viewed.length === 0 ? (
+        {editing && catalog.isLoading ? (
+          <p role="status" className="text-text-muted m-0 py-2 text-[0.85rem]">
+            Loading permissions…
+          </p>
+        ) : editing && catalog.error ? (
+          <FormMessage tone="error">{catalog.error}</FormMessage>
+        ) : editing && !role ? (
+          <p className="text-text-muted m-0 py-2 text-[0.85rem]">
+            This role was not found, so its permissions can’t be edited.
+          </p>
+        ) : editing && !roleEditable ? (
+          <p className="text-text-muted m-0 py-2 text-[0.85rem]">
+            The permissions of this role can’t be edited.
+          </p>
+        ) : features.length === 0 ? (
           <p className="text-text-muted m-0 flex items-center justify-center gap-2 py-2 text-[0.85rem]">
             <ListChecksIcon width={18} height={18} />
             No permissions listed for this user.
           </p>
         ) : (
-          /* A plain table: the card around it already has the border. */
-          <div className="border-border-strong max-h-80 overflow-auto rounded-lg border">
-            <table className="w-full min-w-[320px] border-collapse">
-              <thead className="sticky top-0 z-[1]">
-                <tr>
-                  <th className={TH}>Area</th>
-                  <th className={TH}>Can view</th>
-                  <th className={TH}>Can manage</th>
-                </tr>
-              </thead>
-              <tbody>
-                {viewed.map(([area, access]) => (
-                  <tr
-                    key={area}
-                    className="border-border even:bg-surface border-b last:border-b-0"
-                  >
-                    <td className={`${TD} font-semibold`}>{areaLabel(area)}</td>
-                    <td className={TD}>{accessCell(area, 'view', access.view)}</td>
-                    <td className={TD}>{accessCell(area, 'manage', access.manage)}</td>
+          <div className="flex flex-col gap-2">
+            {canEdit && roleEditable && role && (
+              <p className="text-text-muted m-0 flex items-start gap-2 text-[0.8rem]">
+                <InfoIcon width={14} height={14} className="mt-0.5 shrink-0" />
+                This changes access for all {role.users_count} users with the{' '}
+                {role.label || role.name} role.
+              </p>
+            )}
+            <div className="border-border-strong relative max-h-96 overflow-auto rounded-lg border">
+              <table className="w-full min-w-[360px] table-fixed border-collapse">
+                <colgroup>
+                  <col />
+                  <col className="w-32" />
+                  <col className="w-32" />
+                </colgroup>
+                <thead className="sticky top-0 z-[1]">
+                  <tr>
+                    <th className={TH}>Area</th>
+                    <th className={`${TH} text-center`}>Can view</th>
+                    <th className={`${TH} text-center`}>Can manage</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {groups.map(({ group, items }) => [
+                    group ? (
+                      <tr key={`group-${group}`} className="bg-accent-tint/40">
+                        <td
+                          colSpan={3}
+                          className="text-text-muted border-border border-b px-3.5 py-1.5 text-[0.68rem] font-bold tracking-wide uppercase"
+                        >
+                          {group}
+                        </td>
+                      </tr>
+                    ) : null,
+                    ...items.map((feature) => (
+                      <tr
+                        key={feature.area}
+                        className={`border-border hover:bg-accent-tint/30 border-b last:border-b-0 ${
+                          editing && chosen(feature.area) !== current(feature.area)
+                            ? 'bg-accent-tint/40'
+                            : ''
+                        }`}
+                      >
+                        <td
+                          className={`${TD} truncate font-semibold`}
+                          title={nameOf(feature)}
+                        >
+                          {nameOf(feature)}
+                        </td>
+                        <td className={`${TD} text-center`}>
+                          <div className="flex justify-center">
+                            {accessCell(feature, 'view')}
+                          </div>
+                        </td>
+                        <td className={`${TD} text-center`}>
+                          <div className="flex justify-center">
+                            {accessCell(feature, 'manage')}
+                          </div>
+                        </td>
+                      </tr>
+                    )),
+                  ])}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </DetailSection>

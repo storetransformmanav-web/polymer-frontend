@@ -13,6 +13,7 @@ export const PRODUCT_COLUMN_IDS = [
   'status',
   'inventory',
   'price',
+  'orders',
   'created',
   'created_by',
   'last_updated',
@@ -56,6 +57,8 @@ export const PRODUCT_COLUMNS: Record<ProductColumnId, ProductColumnDef> =
     column('status', 'Status', 8, 'center'),
     column('inventory', 'Inventory', 9, 'right', 'inventory'),
     column('price', 'Price', 10, 'right', 'price'),
+    // All-time orders (`total_orders`); hidden for a user with no access to orders.
+    column('orders', 'Orders', 7, 'center', 'total_orders'),
     // The date and time it was created (12-hour, AM / PM), then who created it: two columns.
     column('created', 'Created date', 11, 'center', 'created_at'),
     column('created_by', 'Created by', 11),
@@ -81,6 +84,7 @@ export const DEFAULT_VISIBLE_PRODUCT_COLUMNS: ProductColumnId[] = [
   'status',
   'inventory',
   'price',
+  'orders',
   'last_updated',
   'last_updated_by',
 ]

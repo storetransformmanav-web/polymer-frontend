@@ -655,6 +655,11 @@ const shopListResponseSchema = z.object({
 export const USER_STATUSES = ['active', 'inactive'] as const
 
 const userItemSchema = z.object({
+  // Sent on every row of the list too, for an admin only.
+  /** The signed-in admin may "log in as" this user. */
+  can_switch: z.boolean().nullish().catch(undefined),
+  /** Why not, in the backend's words ("Administrators can't be switched to."). */
+  switch_note: z.string().nullish().catch(undefined),
   id: z.string(),
   first_name: z.string().default(''),
   last_name: z.string().default(''),
@@ -798,10 +803,6 @@ const userEmployeeSchema = z.object({
  */
 const userDetailSchema = userItemSchema.extend({
   updated_at: z.string().nullish(),
-  /** The signed-in admin may "log in as" this user. */
-  can_switch: z.boolean().nullish().catch(undefined),
-  /** Why not, in the backend's words ("Administrators can't be switched to."). */
-  switch_note: z.string().nullish().catch(undefined),
   reminder_emails: z.boolean().nullish().catch(undefined),
   employee_code: z.string().nullish(),
   /** Employment, personal, tax, emergency-contact and PIN-status details (the PIN itself is never kept). */
@@ -1640,7 +1641,13 @@ export const PRODUCT_SORTS = [
   'price',
   'inventory',
   'synced_at',
+  'total_orders',
+  'total_units_sold',
 ] as const
+
+/** `selling_level` of `GET /products`: best (100+ orders), medium (50–99), low (0–49) — the backend's bands. */
+export const SELLING_LEVELS = ['best', 'medium', 'low'] as const
+export type SellingLevel = (typeof SELLING_LEVELS)[number]
 
 export const productStatusSchema = z.enum(PRODUCT_STATUSES)
 export const productSortSchema = z.enum(PRODUCT_SORTS)
@@ -1689,6 +1696,21 @@ const productListItemSchema = z.object({
   // `last_updated_by` (text such as "Packaging By Polymer: WebDataLink (app)"), read leniently.
   last_updated_at: z.unknown().optional(),
   last_updated_by: z.unknown().optional(),
+  // All-time order figures (not changed by any filter or date). `null` when the signed-in user
+  // has no access to orders — the Orders column and the Selling level filter are then hidden.
+  total_orders: z.number().nullish().catch(null),
+  total_units_sold: z.number().nullish().catch(null),
+  selling_level: z.string().nullish().catch(null),
+  selling_label: z.string().nullish().catch(null),
+})
+
+/** How many products sit in each selling level (the counts beside the filter's choices). */
+const sellingSummarySchema = z.object({
+  best: z.number().nullish(),
+  medium: z.number().nullish(),
+  low: z.number().nullish(),
+  best_from: z.number().nullish(),
+  medium_from: z.number().nullish(),
 })
 
 // How many variants-by-stock: in stock, low (at or under the threshold) and out of stock.
@@ -1705,6 +1727,7 @@ const productListResponseSchema = z.object({
   items: z.array(productListItemSchema),
   // The four figures shown above the products list.
   stock_summary: stockSummarySchema.nullish(),
+  selling_summary: sellingSummarySchema.nullish().catch(null),
   page: z.number(),
   page_size: z.number(),
   total: z.number(),
@@ -3972,6 +3995,8 @@ export interface ProductListParams {
   in_stock?: boolean
   /** Only the products changed in the last this many days — `changed_days=7` is the **Changed in last 7 days** card. */
   changed_days?: number
+  /** Only the products of one selling level (by all-time order count). */
+  selling_level?: SellingLevel
   /** The date `from` / `to` apply to (the API's default is `created`). */
   date_field?: ProductDateField
   /** First day, included (`YYYY-MM-DD`, UK time). */

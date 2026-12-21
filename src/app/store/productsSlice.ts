@@ -20,6 +20,7 @@ import {
   type ProductDeleteMode,
   type ProductListResponse,
   type ProductSort,
+  type SellingLevel,
   type ProductStatus,
   type ProductUpdateBody,
   type ProductWriteResult,
@@ -66,6 +67,8 @@ export interface ProductFilters {
   stock: '' | 'in' | 'out'
   /** Only the products changed in the last 7 days (the card above the list). */
   changedLast7Days: boolean
+  /** Only one selling level (best / medium / low, by all-time order count); '' = every product. */
+  sellingLevel: SellingLevel | ''
   minPrice: string
   maxPrice: string
   /** Which date the range below filters. */
@@ -87,6 +90,7 @@ export const DEFAULT_FILTERS: ProductFilters = {
   tag: '',
   stock: '',
   changedLast7Days: false,
+  sellingLevel: '',
   minPrice: '',
   maxPrice: '',
   dateField: 'created',
@@ -115,6 +119,7 @@ export function toParams(filters: ProductFilters): ProductListParams {
   if (filters.tag) params.tag = filters.tag
   if (filters.stock) params.in_stock = filters.stock === 'in'
   if (filters.changedLast7Days) params.changed_days = CHANGED_DAYS
+  if (filters.sellingLevel) params.selling_level = filters.sellingLevel
 
   const min = Number.parseFloat(filters.minPrice)
   if (Number.isFinite(min) && min >= 0) params.min_price = min
@@ -187,6 +192,7 @@ export function hasActiveFilters(filters: ProductFilters): boolean {
     filters.tag !== '' ||
     filters.stock !== '' ||
     filters.changedLast7Days ||
+    filters.sellingLevel !== '' ||
     filters.minPrice !== '' ||
     filters.maxPrice !== '' ||
     filters.dateFrom !== '' ||
@@ -500,6 +506,7 @@ function insertCreatedProduct(state: ProductsState, item: ProductListItem) {
     !f.tag &&
     !f.stock &&
     !f.changedLast7Days &&
+    !f.sellingLevel &&
     !f.minPrice &&
     !f.maxPrice &&
     !f.dateFrom &&
@@ -536,6 +543,7 @@ function insertCreatedProduct(state: ProductsState, item: ProductListItem) {
       params.max_price !== undefined ||
       params.in_stock !== undefined ||
       params.changed_days !== undefined ||
+      params.selling_level !== undefined ||
       params.date_field !== undefined
     if (params.page_size !== 1 || params.page !== 1 || narrowed) continue
     if (params.shop && params.shop !== shopKey && params.shop !== item.shop?.domain)

@@ -40,6 +40,7 @@ export function hasUnsupportedFilters(filters: ProductFilters): boolean {
   return (
     filters.stock !== '' ||
     filters.changedLast7Days ||
+    filters.sellingLevel !== '' ||
     filters.minPrice.trim() !== '' ||
     filters.maxPrice.trim() !== '' ||
     filters.dateFrom !== '' ||

@@ -158,6 +158,14 @@ function ColumnCell({
       return <Stock value={product.total_inventory} />
     case 'price':
       return <span className="font-semibold">{formatPriceRange(product)}</span>
+    case 'orders':
+      return typeof product.total_orders === 'number' ? (
+        <span title={product.selling_label ?? undefined}>
+          {product.total_orders.toLocaleString('en-GB')}
+        </span>
+      ) : (
+        DASH
+      )
     case 'sku':
       return <TextCell value={productSkus(product)} />
     case 'category':

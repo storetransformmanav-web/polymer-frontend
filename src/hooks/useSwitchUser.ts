@@ -4,13 +4,38 @@ import { useAppDispatch, useAppSelector } from '../app/store/hooks.ts'
 
 const FAILED = 'Something went wrong. Please try again.'
 
+/**
+ * The page the admin switched from (the users list, or a user's page), kept for this tab so that
+ * switching back returns there. Only a users address is ever followed.
+ */
+const FROM_KEY = 'polymer-crm:switched-from'
+const isUsersPath = (path: string) => /^\/users(\/[\w%.-]+)?$/.test(path)
+
+function rememberPage(path: string) {
+  try {
+    if (isUsersPath(path)) sessionStorage.setItem(FROM_KEY, path)
+    else sessionStorage.removeItem(FROM_KEY)
+  } catch {
+    // No storage: switching back goes to the viewed user's page.
+  }
+}
+
+function rememberedPage(): string | null {
+  try {
+    const path = sessionStorage.getItem(FROM_KEY)
+    return path && isUsersPath(path) ? path : null
+  } catch {
+    return null
+  }
+}
+
 /** The switch back on its way: the top bar and the sidebar share it, so only one is sent. */
 let leaving: Promise<string | null> | null = null
 
 /**
  * An admin "logging in as" another user. Both directions reload the whole app once the backend
  * has answered, so the menus, permissions and every list are the new user's: after switching to
- * the dashboard, after switching back to the page of the user the admin came from.
+ * the dashboard, after switching back to the page the admin switched from.
  */
 export function useSwitchUser() {
   const dispatch = useAppDispatch()
@@ -39,11 +64,15 @@ export function useSwitchUser() {
     isSwitching,
     error,
     clearError: () => setError(null),
-    switchTo: (userId: string, reason: string) =>
-      run(async () => {
+    switchTo: (userId: string, reason: string) => {
+      const from = window.location.pathname
+      return run(async () => {
         const result = await dispatch(switchUser({ userId, reason }))
-        return switchUser.fulfilled.match(result) ? null : (result.payload ?? FAILED)
-      }, '/'),
+        if (!switchUser.fulfilled.match(result)) return result.payload ?? FAILED
+        rememberPage(from)
+        return null
+      }, '/')
+    },
     switchBack: () => {
       const viewed = session?.user.id
       return run(
@@ -57,7 +86,7 @@ export function useSwitchUser() {
             })
           return leaving
         },
-        viewed ? `/users/${encodeURIComponent(viewed)}` : '/',
+        rememberedPage() ?? (viewed ? `/users/${encodeURIComponent(viewed)}` : '/'),
       )
     },
   }
