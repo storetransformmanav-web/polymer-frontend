@@ -1,12 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
 import { InAppBar } from '../../../components/ui/AppBarSlot.tsx'
 import { ExportButton, ExportStatus } from '../../../components/ui/ExportControls.tsx'
 import { useCsvExport } from '../../../hooks/useCsvExport.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import type { PayrollParams } from '../../../lib/api/payroll.ts'
 import { withoutSummaryRows } from '../utils/format.ts'
-import { DownloadPayDialog } from './DownloadPayDialog.tsx'
 
 interface PayrollExportProps {
   /** The filters behind the list, without paging. */
@@ -26,7 +24,7 @@ const stamp = () => {
 }
 
 /**
- * **Export** in the top bar (`InAppBar`): it asks first, then one `GET /hr/payroll/export` with
+ * **Export** in the top bar (`InAppBar`): no question (by choice), one `GET /hr/payroll/export` with
  * the page's own filters and no paging (`employees=` when rows are ticked); the backend builds the
  * CSV and the browser saves it (Excel-friendly). Progress with Cancel stays beside the button; a
  * refusal shows the backend's message and nothing is saved.
@@ -40,11 +38,9 @@ export function PayrollExport({
 }: PayrollExportProps) {
   const { state, start, cancel, dismiss } = useCsvExport()
   const queryClient = useQueryClient()
-  const [asking, setAsking] = useState(false)
   const count = selected.length
 
   const download = () => {
-    setAsking(false)
     void start({
       read: async (signal) => {
         const csv = await api.hr.exportPayroll(
@@ -71,21 +67,9 @@ export function PayrollExport({
         <ExportButton
           label={count ? `Export selected (${count})` : 'Export'}
           disabled={state.status === 'running' || total === 0}
-          onClick={() => setAsking(true)}
+          onClick={download}
         />
       </div>
-      {asking && visible && (
-        <DownloadPayDialog
-          who={
-            count
-              ? `${count} selected ${count === 1 ? 'employee' : 'employees'}`
-              : 'every employee matching your search and filters'
-          }
-          periodLabel={label}
-          onClose={() => setAsking(false)}
-          onConfirm={download}
-        />
-      )}
     </InAppBar>
   )
 }

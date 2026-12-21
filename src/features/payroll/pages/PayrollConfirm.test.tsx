@@ -628,8 +628,8 @@ describe('confirming pay', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Yes, confirm' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Export selected (1)' }))
-    expect(download).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Yes, download' }))
+    // No question first.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     expect(download.mock.calls[0]?.[0]).toMatchObject({ employees: 'PBP-2001' })
   })
