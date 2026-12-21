@@ -243,7 +243,7 @@ export const NAV_ENTRIES: NavEntry[] = [
         grantArea: 'payroll',
         icon: PoundIcon,
         fillHeight: true,
-        badge: 'In Progress',
+        // badge: 'In Progress',
       },
       {
         to: '/hrms/settings',
