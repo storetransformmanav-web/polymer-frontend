@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { BADGE_OUTLINE_CLASSES, BADGE_PILL_BASE, type BadgeTone } from './badgeTones.ts'
 
 export type { BadgeTone }
@@ -8,6 +8,8 @@ export interface BadgeProps {
   children: ReactNode
   /** Extra classes — e.g. a fixed width with `justify-center` so a column of pills lines up. */
   className?: string
+  /** A colour that comes from data (a checked hex code), when no tone fits. */
+  style?: CSSProperties
 }
 
 /**
@@ -15,9 +17,12 @@ export interface BadgeProps {
  * the tone's colour and bold capitals — RECEIVED, SELLABLE, NON-SELLABLE. Generic tone-based
  * coloring, same tone vocabulary as StatCard.
  */
-export function Badge({ tone = 'default', children, className = '' }: BadgeProps) {
+export function Badge({ tone = 'default', children, className = '', style }: BadgeProps) {
   return (
-    <span className={`${BADGE_PILL_BASE} ${BADGE_OUTLINE_CLASSES[tone]} ${className}`}>
+    <span
+      className={`${BADGE_PILL_BASE} ${BADGE_OUTLINE_CLASSES[tone]} ${className}`}
+      style={style}
+    >
       {children}
     </span>
   )

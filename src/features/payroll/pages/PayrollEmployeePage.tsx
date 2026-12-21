@@ -16,6 +16,7 @@ import {
   FileTextIcon,
   LayersIcon,
   PoundIcon,
+  SunIcon,
   TagIcon,
   TrendingUpIcon,
   UserCogIcon,
@@ -236,6 +237,15 @@ export function PayrollEmployeePage({
       info: 'Working days with no check in',
       icon: XCircleIcon,
       tone: row && row.absent_days > 0 ? 'danger' : undefined,
+    },
+    {
+      // The backend counts paid and unpaid leave apart; the card adds the two.
+      label: 'Leave days',
+      value: row ? String(row.paid_leave_days + row.unpaid_leave_days) : dash,
+      info: row
+        ? `Days on leave in the period: ${row.paid_leave_days} paid, ${row.unpaid_leave_days} unpaid`
+        : 'Days on leave in the period, paid and unpaid',
+      icon: SunIcon,
     },
     {
       label: 'Worked',
