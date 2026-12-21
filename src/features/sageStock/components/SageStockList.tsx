@@ -76,7 +76,7 @@ function StatusBadge({ status }: { status: string }) {
   )
 }
 
-/** The CRM product that has this SKU: its picture and name, a link to its page; a dash for a Sage-only item. */
+/** The CRM product that has this SKU: its picture and name, a link to this stock item's page; a dash for a Sage-only item. */
 function ShopifyCell({ item }: { item: SageStockItem }) {
   const shopify = item.shopify
   if (!shopify) return DASH
@@ -101,9 +101,11 @@ function ShopifyCell({ item }: { item: SageStockItem }) {
           <ProductsIcon width={14} height={14} />
         </span>
       )}
-      {shopify.product_id ? (
+      {item.stock_code ? (
+        // Opens this stock item's own page (as a tab here), not the CRM product.
         <Link
-          to={`/products/${encodeURIComponent(shopify.product_id)}`}
+          to={stockPath(item.stock_code)}
+          state={{ linkedName: item.stock_code }}
           className="text-text hover:text-accent min-w-0 truncate no-underline hover:underline"
           title={label}
         >
