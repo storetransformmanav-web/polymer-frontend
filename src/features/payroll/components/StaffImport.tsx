@@ -1,14 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type DragEvent } from 'react'
 import { InAppBar } from '../../../components/ui/AppBarSlot.tsx'
-import { Badge, type BadgeTone } from '../../../components/ui/Badge.tsx'
 import { CheckField } from '../../../components/ui/CheckField.tsx'
 import {
   BUTTON_PLAIN,
   BUTTON_PRIMARY,
-  countLabel,
   formatBytes,
-  formatNumber,
 } from '../../../components/ui/csvImport/importFormat.ts'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
@@ -20,7 +17,6 @@ import { api } from '../../../lib/api/endpoints.ts'
 import type {
   StaffExistingMode,
   StaffImportAnswer,
-  StaffImportReport,
 } from '../../../lib/api/staffImport.ts'
 import { downloadBlob } from '../../../lib/download.ts'
 import {
@@ -29,26 +25,7 @@ import {
   EXISTING_MODES,
   SAMPLE_STAFF_FILENAME,
 } from '../utils/staffImport.ts'
-
-const ACTION_TONES: Record<string, BadgeTone> = {
-  create: 'success',
-  update: 'info',
-  unchanged: 'neutral',
-  skip: 'neutral',
-  error: 'danger',
-}
-
-const TH = 'px-3 py-2 text-left text-[0.7rem] font-bold whitespace-nowrap'
-const TD = 'px-3 py-2 align-top text-[0.8rem]'
-const FIGURES: { key: keyof StaffImportReport; label: string }[] = [
-  { key: 'file_rows', label: 'Rows in file' },
-  { key: 'created', label: 'Created' },
-  { key: 'updated', label: 'Updated' },
-  { key: 'unchanged', label: 'Unchanged' },
-  { key: 'skipped', label: 'Skipped' },
-  { key: 'errors', label: 'Errors' },
-  { key: 'welcome_emails', label: 'Welcome emails' },
-]
+import { StaffImportReportView } from './StaffImportReport.tsx'
 
 interface StaffImportProps {
   /** False while an employee's page is open. */
@@ -303,7 +280,7 @@ export function StaffImport({ visible = true }: StaffImportProps) {
                   </button>
                   <p className="text-[0.8rem]">or drop a CSV file here</p>
                   <p className="text-[0.74rem]">
-                    FirstName, LastName, Email, Phone, Role, Position — up to 25 MB.
+                    See the sample CSV for the columns — up to 25 MB.
                   </p>
                 </div>
               )}
@@ -350,125 +327,16 @@ export function StaffImport({ visible = true }: StaffImportProps) {
 
           {step !== 'pick' && report && (
             <>
-              <FormMessage tone={step === 'done' ? 'success' : 'info'}>
-                {(result ?? checked)?.message ||
-                  (step === 'done' ? 'Employees imported.' : 'Staff file checked.')}
-              </FormMessage>
-              {step === 'review' && (
-                <p className="text-[0.82rem]">
-                  Nothing has been saved yet. Check the rows below, then choose Import
-                  employees.
-                </p>
-              )}
-              <ReportView report={report} />
+              <StaffImportReportView
+                report={report}
+                done={step === 'done'}
+                message={(result ?? checked)?.message ?? ''}
+              />
               {error && <FormMessage tone="error">{error}</FormMessage>}
             </>
           )}
         </Dialog>
       )}
     </>
-  )
-}
-
-function ReportView({ report }: { report: StaffImportReport }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {FIGURES.map(({ key, label }) => (
-          <div
-            key={key}
-            className="border-border bg-surface/40 flex flex-col rounded-lg border px-3 py-2"
-          >
-            <dt className="text-text-muted text-[0.7rem]">{label}</dt>
-            <dd className="text-text text-[1.05rem] font-semibold">
-              {formatNumber(report[key] as number)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      {report.note && <p className="text-[0.82rem]">{report.note}</p>}
-
-      {report.skipped_people.length > 0 && (
-        <NoteList title="Left out" items={report.skipped_people} />
-      )}
-      {report.unused_columns.length > 0 && (
-        <NoteList title="Columns that aren’t used" items={report.unused_columns} />
-      )}
-
-      {report.rows.length > 0 && (
-        <div className="border-border max-h-[18rem] overflow-auto rounded-lg border">
-          <table className="w-full min-w-[40rem] border-collapse">
-            <thead className="bg-table-head text-text border-border-strong sticky top-0 border-b">
-              <tr>
-                <th className={TH}>Row</th>
-                <th className={TH}>Name</th>
-                <th className={TH}>Role</th>
-                <th className={TH}>Action</th>
-                <th className={TH}>Employee ID</th>
-                <th className={TH}>Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.rows.map((row, index) => {
-                const notes = [
-                  row.reason,
-                  ...row.warnings,
-                  row.fields.length > 0 ? `Sets: ${row.fields.join(', ')}` : '',
-                ].filter(Boolean)
-                return (
-                  <tr
-                    key={`${row.row}-${index}`}
-                    className="border-border border-b last:border-b-0"
-                  >
-                    <td className={TD}>{row.row || '—'}</td>
-                    <td className={TD}>
-                      <span className="text-text block font-medium">
-                        {row.name || '—'}
-                      </span>
-                      <span className="text-text-muted block break-all">{row.email}</span>
-                    </td>
-                    <td className={TD}>
-                      {row.role || '—'}
-                      {row.position && (
-                        <span className="text-text-muted block">{row.position}</span>
-                      )}
-                    </td>
-                    <td className={TD}>
-                      <Badge tone={ACTION_TONES[row.action.toLowerCase()] ?? 'neutral'}>
-                        {countLabel(row.action || 'unknown')}
-                      </Badge>
-                    </td>
-                    <td className={TD}>{row.employee_code || '—'}</td>
-                    <td className={`${TD} text-text-muted`}>
-                      {notes.length > 0
-                        ? notes.map((note, i) => (
-                            <span key={i} className="block">
-                              {note}
-                            </span>
-                          ))
-                        : '—'}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function NoteList({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div className="border-border rounded-lg border px-3 py-2">
-      <p className="text-text text-[0.8rem] font-semibold">{title}</p>
-      <ul className="text-text-muted list-disc pl-5 text-[0.8rem]">
-        {items.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
-    </div>
   )
 }
