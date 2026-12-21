@@ -30,6 +30,9 @@
   --color-secondary: #f2dec4;
   --color-danger: #dc2626;
   --color-danger-bg: #fbe4e4;
+  /* Done and good: paid, confirmed, a pay rise. */
+  --color-success: #15803d;
+  --color-success-bg: #dcf3e1;
   --color-warning: #b7791f;
   --color-warning-bg: #fdf1de;
   /* Tinted tiles of the stock summary (allocated, on order). */
@@ -93,6 +96,8 @@
     --color-secondary: #4a4030;
     --color-danger: #f87171;
     --color-danger-bg: #3a1c1c;
+    --color-success: #4ade80;
+    --color-success-bg: #17311f;
     --color-warning: #f0b849;
     --color-warning-bg: #3a2c14;
     --color-info: #60a5fa;
@@ -128,6 +133,8 @@
   --color-secondary: #4a4030;
   --color-danger: #f87171;
   --color-danger-bg: #3a1c1c;
+  --color-success: #4ade80;
+  --color-success-bg: #17311f;
   --color-warning: #f0b849;
   --color-warning-bg: #3a2c14;
   --color-info: #60a5fa;

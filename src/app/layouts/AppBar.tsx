@@ -90,7 +90,8 @@ export function AppBar() {
         {canSync && activeItem?.syncs === 'customers' && <SyncCustomersButton />}
         {canSync && activeItem?.syncs === 'collections' && <SyncCollectionsButton />}
         {canSync && activeItem?.syncs === 'inventory' && <SyncInventoryButton />}
-        <PrivacyToggle />
+        {/* Payroll only (by choice): the pay it hides is there. */}
+        {activeItem?.to === '/hrms/payroll' && <PrivacyToggle />}
         <UserMenu />
       </div>
     </header>

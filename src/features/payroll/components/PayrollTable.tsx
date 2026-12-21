@@ -100,7 +100,12 @@ function ManagerCells({
     <>
       <td className={`${TD} text-center`}>
         {payment.status ? (
-          <span className={`${PILL} ${paymentTone(payment.status)}`}>
+          <span
+            className={`${PILL} inline-flex items-center gap-1 ${paymentTone(payment.status)}`}
+          >
+            {payment.status === 'paid' && (
+              <CheckCircleIcon width={14} height={14} aria-hidden="true" />
+            )}
             {payment.label}
           </span>
         ) : (

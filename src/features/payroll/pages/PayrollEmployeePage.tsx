@@ -372,6 +372,7 @@ export function PayrollEmployeePage({
 
           <section aria-label="Salary information" className={`${CARD} gap-2 p-4`}>
             <CardTitle icon={CreditCardIcon} title="Salary Information" />
+            {/* The chosen period’s salary (the row); the saved record only holds today’s. */}
             <div>
               {row?.pay && (
                 <InfoRow
@@ -386,7 +387,7 @@ export function PayrollEmployeePage({
                 label="Salary type"
                 value={
                   <span className="capitalize">
-                    {salary?.salaryType || row?.salary_type || dash}
+                    {row?.salary_type || salary?.salaryType || dash}
                   </span>
                 }
               />
@@ -394,7 +395,7 @@ export function PayrollEmployeePage({
                 icon={PoundIcon}
                 label="Salary"
                 sensitive
-                value={salary?.salaryText || row?.salary_text || money(null)}
+                value={row?.salary_text || salary?.salaryText || money(null)}
               />
               <InfoRow
                 icon={ClockIcon}
@@ -475,14 +476,19 @@ export function PayrollEmployeePage({
                 )}
               </div>
             )}
-            {salary?.next && (
-              <NextSalary
-                change={salary.next}
-                employeeRef={payslipRef}
-                currency={currency}
-                onDone={setNotice}
-              />
-            )}
+            {/* Not "next" for a period it already applies to: the Salary line shows it there. */}
+            {salary?.next &&
+              !(
+                salary.next.starts_on &&
+                (period?.date_from ?? '') >= salary.next.starts_on
+              ) && (
+                <NextSalary
+                  change={salary.next}
+                  employeeRef={payslipRef}
+                  currency={currency}
+                  onDone={setNotice}
+                />
+              )}
           </section>
         </div>
 
