@@ -88,7 +88,8 @@ export function PayslipPanel({
   /** An employee's own payslip: preview and download only, whatever the answer allows. */
   readOnly?: boolean
 }) {
-  const ref = row.employee.employee_code || row.employee.user_id
+  const code = row.employee.employee_code || row.employee.user_id
+  const ref = readOnly ? 'me' : code
   const slip = usePayslip(ref, month)
   const [dialog, setDialog] = useState<
     'edit' | 'pay' | 'reopen' | 'confirm' | 'unconfirm' | null
@@ -109,7 +110,8 @@ export function PayslipPanel({
   const open = stage === 'ready' || (stage === '' && !paid)
   const canEdit = !readOnly && open && payslip?.can_edit !== false
   const canPay = !readOnly && open && payslip?.can_pay !== false && !monthRunning
-  const canPdf = paid || open
+  // Your own payslip is a PDF only once it is paid.
+  const canPdf = paid || (open && !readOnly)
   const canReopen = !readOnly && paid && payslip?.can_reopen !== false
   const paidReason = [
     `Already marked as paid for ${monthLabel || month}`,
@@ -123,7 +125,7 @@ export function PayslipPanel({
     setDownloading(true)
     try {
       const file = await api.hr.payslipPdf(ref, month)
-      downloadBlob(file.filename || `payslip_${ref}_${month}.pdf`, file.blob)
+      downloadBlob(file.filename || `payslip_${code}_${month}.pdf`, file.blob)
     } catch (error) {
       setFileError(toUserMessage(error))
     } finally {
@@ -290,7 +292,7 @@ export function PayslipPanel({
         </p>
       )}
 
-      {stage === 'salary_only' || stage === 'to_confirm' ? (
+      {stage === 'salary_only' || stage === 'to_confirm' || (readOnly && !paid) ? (
         <dl className="border-border bg-surface m-0 flex justify-between gap-4 border px-4 py-3 text-[0.9rem]">
           <dt className="text-text-muted">Salary</dt>
           <dd className="m-0 font-bold">

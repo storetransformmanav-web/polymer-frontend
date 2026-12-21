@@ -84,11 +84,13 @@ export function NextSalary({
   employeeRef,
   currency,
   onDone,
+  canDelete = true,
 }: {
   change: SalaryChange
   employeeRef: string
   currency: string
   onDone: (message: string) => void
+  canDelete?: boolean
 }) {
   const { save, isSaving, error, reset } = useDeleteSalaryChange()
   const [asking, setAsking] = useState(false)
@@ -107,7 +109,7 @@ export function NextSalary({
 
   return (
     <NextSalaryCard change={change} currency={currency} className="mt-1">
-      {change.starts_on && (
+      {canDelete && change.starts_on && (
         <button
           type="button"
           aria-haspopup="dialog"

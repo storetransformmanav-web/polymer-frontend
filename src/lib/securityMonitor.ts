@@ -37,7 +37,7 @@ const WORDS = new Set(
     'access account-refs actions activity adjust adjustments analytics approve attendance auth ' +
     'cancel collections confirm csrf customers details email-templates employees export google ' +
     'history holidays hr hrms import inventory invoices leave leave-types locks login logout me ' +
-    'media metafields monthly new orders otp pay payroll payslips pin preview products profile ' +
+    'media metafields monthly new orders otp pay payroll my-pay me payslips pin preview products profile ' +
     'punches reasons refunds reject reminders reopen request requests returns reviews roles sage ' +
     'salary-changes sales security settings shops stock summary switch switch-back sync tags ' +
     'time-requests users verify year client-events calculate channels check contact-history ' +

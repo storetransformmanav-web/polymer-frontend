@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
@@ -16,8 +16,7 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
-import { useAppSelector } from '../../../app/store/hooks.ts'
-import { useAccess, useSeesAllPayroll } from '../../../hooks/useAccess.ts'
+import { useAccess } from '../../../hooks/useAccess.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { PAYROLL_MAX_PAGE_SIZE, type PayrollRow } from '../../../lib/api/payroll.ts'
 import type { ConfirmRequest } from '../components/ConfirmPayDialog.tsx'
@@ -86,29 +85,6 @@ interface Notice {
 }
 
 /**
- * HRMS → Payroll. Those who see everyone's pay (`useSeesAllPayroll`) get the list; anyone else
- * gets only their own page, read only, and the list is never asked for.
- */
-export function PayrollPage() {
-  return useSeesAllPayroll() ? <TeamPayroll /> : <OwnPayroll />
-}
-
-const noName = () => {}
-
-/** The signed-in person's own pay. Another employee's address goes back to it. */
-function OwnPayroll() {
-  const id = useAppSelector((state) => String(state.auth.session?.user.id ?? ''))
-  const { '*': splat } = useParams()
-  const asked = splat?.split('/')[0]
-  if (asked && asked !== id) return <Navigate to={LIST_PATH} replace />
-  return (
-    <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
-      <PayrollEmployeePage key={id} employeeRef={id} onName={noName} own />
-    </div>
-  )
-}
-
-/**
  * HRMS → Payroll (administrators, HR, and Finance with view access only; the backend refuses anyone else with a 403 shown as its own message).
  * Figure cards from the answer's `totals`, the period bar (Month / Week, arrows, the backend's label),
  * the Orders-style filter card and a table with a row per employee. All hours, days and pay are
@@ -117,7 +93,7 @@ function OwnPayroll() {
  * An employee opens in this same page (`/hrms/payroll/:ref`) as a tab of their own; the list stays
  * mounted, hidden, so it keeps its period, filters and page.
  */
-function TeamPayroll() {
+export function PayrollPage() {
   // `payroll.manage: false` (Finance): view and download only, of confirmed pay still to be paid.
   const { canManage } = useAccess('payroll')
   const payroll = usePayroll(!canManage)

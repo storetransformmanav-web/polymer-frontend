@@ -27,7 +27,8 @@ import {
   CheckIcon,
 } from '../../../components/ui/icons.tsx'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
-import { useAccess } from '../../../hooks/useAccess.ts'
+import { useAppSelector } from '../../../app/store/hooks.ts'
+import { useAccess, useIsHr } from '../../../hooks/useAccess.ts'
 import { useCsvExport } from '../../../hooks/useCsvExport.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import { PAYROLL_PERIODS, type PayrollPeriodKind } from '../../../lib/api/payroll.ts'
@@ -151,6 +152,9 @@ export function PayrollEmployeePage({
   // `payroll.manage: false` (Finance): the daily details and the download only.
   const access = useAccess('payroll')
   const canManage = !own && access.canManage
+  // HR may not set or raise their own salary, wherever their record is opened from.
+  const isHr = useIsHr()
+  const signedInId = useAppSelector((state) => String(state.auth.session?.user.id ?? ''))
   const [downloadOpen, setDownloadOpen] = useState(false)
   // Pay is confirmed and paid by month. Only once the month asked for is the one on screen: not
   // in Week view, and not while the previous period is still shown as the next one loads.
@@ -163,8 +167,12 @@ export function PayrollEmployeePage({
     monthOnScreen && /^\d{4}-\d{2}/.test(period?.date_from ?? '')
       ? (period?.date_from ?? '').slice(0, 7)
       : ''
-  const payslipRef = row?.employee.employee_code || row?.employee.user_id || ''
+  // Your own calls say `me`; anyone else is named by their employee code.
+  const payslipRef = own
+    ? 'me'
+    : row?.employee.employee_code || row?.employee.user_id || ''
   const fullName = row?.employee.full_name
+  const hrOwnRecord = isHr && (ref === signedInId || row?.employee.user_id === signedInId)
   const salaryRecord = useSalaryRecord(payslipRef, canManage)
   const salary = salaryRecord.record
   const payType = salary?.salaryType ?? row?.salary_type ?? ''
@@ -300,69 +308,163 @@ export function PayrollEmployeePage({
     )
   }
 
+  const viewTabs = (
+    <div role="tablist" aria-label="Payroll views" className="flex gap-1">
+      {(
+        [
+          ['daily', 'Daily Details'],
+          ['payslip', 'Payslip'],
+          ['year', 'Year'],
+          ['history', 'Salary History'],
+        ] as const
+      )
+        .filter(([key]) => canManage || key === 'daily' || (own && key !== 'history'))
+        .map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={view === key}
+            disabled={key !== 'daily' && !payslipRef}
+            onClick={() => setView(key)}
+            className={`cursor-pointer rounded-lg border-none px-3 py-1.5 text-[0.88rem] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+              view === key
+                ? 'bg-accent-tint text-accent'
+                : 'text-text-muted hover:text-text bg-transparent'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+    </div>
+  )
+  const periodControls = (
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      {view === 'daily' && !own && (
+        <>
+          <div className="max-w-[14rem] min-w-0">
+            <ExportStatus
+              state={csv.state}
+              onCancel={csv.cancel}
+              onDismiss={csv.dismiss}
+            />
+          </div>
+          <ExportButton
+            label="Download CSV"
+            disabled={!row || csv.state.status === 'running'}
+            onClick={() => setDownloadOpen(true)}
+          />
+        </>
+      )}
+      {view !== 'history' && (
+        <PayrollPeriodPicker
+          kind={kind}
+          label={period?.label ?? ''}
+          dateFrom={period?.date_from ?? ''}
+          dateTo={period?.date_to ?? ''}
+          onApply={goTo}
+        />
+      )}
+      {view !== 'history' && (
+        <button
+          type="button"
+          onClick={clearFilters}
+          disabled={!hasFilters}
+          title="Back to Month view and last month"
+          className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+            hasFilters
+              ? 'border-danger text-danger hover:bg-danger-bg'
+              : 'border-border text-text-muted hover:border-danger hover:text-danger'
+          }`}
+        >
+          <XIcon width={14} height={14} />
+          Clear All
+        </button>
+      )}
+    </div>
+  )
+
+  const kpis = (
+    <div className="shrink-0">
+      <KpiCards compact items={cards} />
+    </div>
+  )
+
   return (
-    <article className="border-border bg-bg overflow-hidden rounded-2xl border lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+    <article
+      aria-label={own ? 'My Payslips' : undefined}
+      className={
+        own
+          ? 'flex flex-col gap-4 lg:min-h-0 lg:flex-1'
+          : 'border-border bg-bg overflow-hidden rounded-2xl border lg:flex lg:min-h-0 lg:flex-1 lg:flex-col'
+      }
+    >
       <HeaderRefresh visible refreshing={payroll.isFetching} onRefresh={payroll.retry} />
 
-      <DetailsHeader
-        className="border-border mx-4 mt-4 shrink-0 border-b pb-3 sm:mx-5"
-        visual={<HeaderTile>{emp?.initials || '–'}</HeaderTile>}
-        title={emp?.full_name || 'Employee payroll'}
-        status={
-          row ? (
-            <StatusPill
-              label={row.is_active ? 'Active' : 'Inactive'}
-              tone={row.is_active ? 'success' : 'neutral'}
-            />
-          ) : undefined
-        }
-        chips={
-          emp ? (
-            <>
-              {emp.employee_code && (
-                <HeaderChip showLabel icon={TagIcon} label="Employee code">
-                  {emp.employee_code}
-                </HeaderChip>
-              )}
-              {emp.role_label && (
-                <HeaderChip showLabel icon={UserCogIcon} label="Role">
-                  {emp.role_label}
-                </HeaderChip>
-              )}
-              {emp.position && (
-                <HeaderChip showLabel icon={FileTextIcon} label="Position">
-                  {emp.position}
-                </HeaderChip>
-              )}
-              {emp.department && (
-                <HeaderChip showLabel icon={LayersIcon} label="Department">
-                  {emp.department}
-                </HeaderChip>
-              )}
-              {confirmation?.by && (
-                <HeaderChip showLabel icon={CheckCircleIcon} label="Confirmed by">
-                  {[confirmation.by, confirmation.on].filter(Boolean).join(', ')}
-                </HeaderChip>
-              )}
-              {/* The employee's own record (`GET /hr/employees/{ref}`), read for those who manage payroll. */}
-              {!own && (
-                <>
-                  <HeaderChip showLabel icon={ClockIcon} label="Last updated">
-                    {ukStampText(salary?.updatedAt)}
+      {own ? (
+        <>
+          <h1 className="sr-only">My Payslips</h1>
+          {kpis}
+        </>
+      ) : (
+        <DetailsHeader
+          className="border-border mx-4 mt-4 shrink-0 border-b pb-3 sm:mx-5"
+          visual={<HeaderTile>{emp?.initials || '–'}</HeaderTile>}
+          title={emp?.full_name || 'Employee payroll'}
+          status={
+            row ? (
+              <StatusPill
+                label={row.is_active ? 'Active' : 'Inactive'}
+                tone={row.is_active ? 'success' : 'neutral'}
+              />
+            ) : undefined
+          }
+          chips={
+            emp ? (
+              <>
+                {emp.employee_code && (
+                  <HeaderChip showLabel icon={TagIcon} label="Employee code">
+                    {emp.employee_code}
                   </HeaderChip>
-                  <HeaderChip showLabel icon={UserCogIcon} label="Updated by">
-                    {salary?.updatedBy || '–'}
+                )}
+                {emp.role_label && (
+                  <HeaderChip showLabel icon={UserCogIcon} label="Role">
+                    {emp.role_label}
                   </HeaderChip>
-                </>
-              )}
-            </>
-          ) : undefined
-        }
-        onBack={own ? undefined : () => navigate('/hrms/payroll')}
-        backLabel="Back to payroll"
-      />
+                )}
+                {emp.position && (
+                  <HeaderChip showLabel icon={FileTextIcon} label="Position">
+                    {emp.position}
+                  </HeaderChip>
+                )}
+                {emp.department && (
+                  <HeaderChip showLabel icon={LayersIcon} label="Department">
+                    {emp.department}
+                  </HeaderChip>
+                )}
+                {confirmation?.by && (
+                  <HeaderChip showLabel icon={CheckCircleIcon} label="Confirmed by">
+                    {[confirmation.by, confirmation.on].filter(Boolean).join(', ')}
+                  </HeaderChip>
+                )}
+                {/* The employee's own record (`GET /hr/employees/{ref}`), read for those who manage payroll. */}
+                <HeaderChip showLabel icon={ClockIcon} label="Last updated">
+                  {ukStampText(salary?.updatedAt)}
+                </HeaderChip>
+                <HeaderChip showLabel icon={UserCogIcon} label="Updated by">
+                  {salary?.updatedBy || '–'}
+                </HeaderChip>
+              </>
+            ) : undefined
+          }
+          onBack={() => navigate('/hrms/payroll')}
+          backLabel="Back to payroll"
+        />
+      )}
 
-      <div className="grid gap-4 p-3 sm:p-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+      <div
+        className={`grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden ${own ? '' : 'p-3 sm:p-4'}`}
+      >
         {/* Left column: employee, schedule, salary */}
         <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto [&>*]:shrink-0">
           <section aria-label="Work schedule" className={`${CARD} gap-2 p-4`}>
@@ -394,6 +496,11 @@ export function PayrollEmployeePage({
             <CardTitle icon={CreditCardIcon} title="Salary Information" />
             {/* The chosen period’s salary (the row); the saved record only holds today’s. */}
             <div>
+              {own && row && !row.pay && row.note && (
+                <p className="bg-warning-bg text-warning m-0 rounded-lg px-3 py-2 text-[0.8rem]">
+                  {row.note}
+                </p>
+              )}
               {row?.pay && (
                 <InfoRow
                   icon={PoundIcon}
@@ -446,7 +553,7 @@ export function PayrollEmployeePage({
               />
             </div>
             {/* The one way to change pay here: an increment, or the first salary when none is saved. */}
-            {canManage && row && payslipRef && (
+            {canManage && !hrOwnRecord && row && payslipRef && (
               <div className="border-border border-t pt-3">
                 {salaryRecord.error && !canIncrement ? (
                   // Not knowing the saved salary is not the same as having none: "Set salary"
@@ -503,6 +610,7 @@ export function PayrollEmployeePage({
                 (period?.date_from ?? '') >= salary.next.starts_on
               ) && (
                 <NextSalary
+                  canDelete={!hrOwnRecord}
                   change={salary.next}
                   employeeRef={payslipRef}
                   currency={currency}
@@ -514,88 +622,15 @@ export function PayrollEmployeePage({
 
         {/* Right column: period, figures, daily table / summary, settings and rules */}
         <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
-          <div className="shrink-0">
-            <KpiCards compact items={cards} />
-          </div>
+          {!own && kpis}
 
           <section
             aria-label="Payroll details"
             className={`${CARD} min-h-[26rem] lg:min-h-0 lg:flex-1`}
           >
-            <div className="border-border flex shrink-0 items-center gap-1 border-b px-4 py-2">
-              <div role="tablist" aria-label="Payroll views" className="flex gap-1">
-                {(
-                  [
-                    ['daily', 'Daily Details'],
-                    ['payslip', 'Payslip'],
-                    ['year', 'Year'],
-                    ['history', 'Salary History'],
-                  ] as const
-                )
-                  .filter(
-                    ([key]) => canManage || key === 'daily' || (own && key !== 'history'),
-                  )
-                  .map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      role="tab"
-                      aria-selected={view === key}
-                      disabled={key !== 'daily' && !payslipRef}
-                      onClick={() => setView(key)}
-                      className={`cursor-pointer rounded-lg border-none px-3 py-1.5 text-[0.88rem] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
-                        view === key
-                          ? 'bg-accent-tint text-accent'
-                          : 'text-text-muted hover:text-text bg-transparent'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-              </div>
-              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                {view === 'daily' && (
-                  <>
-                    <div className="max-w-[14rem] min-w-0">
-                      <ExportStatus
-                        state={csv.state}
-                        onCancel={csv.cancel}
-                        onDismiss={csv.dismiss}
-                      />
-                    </div>
-                    <ExportButton
-                      label="Download CSV"
-                      disabled={!row || csv.state.status === 'running'}
-                      onClick={() => setDownloadOpen(true)}
-                    />
-                  </>
-                )}
-                {view !== 'history' && (
-                  <PayrollPeriodPicker
-                    kind={kind}
-                    label={period?.label ?? ''}
-                    dateFrom={period?.date_from ?? ''}
-                    dateTo={period?.date_to ?? ''}
-                    onApply={goTo}
-                  />
-                )}
-                {view !== 'history' && (
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    disabled={!hasFilters}
-                    title="Back to Month view and last month"
-                    className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
-                      hasFilters
-                        ? 'border-danger text-danger hover:bg-danger-bg'
-                        : 'border-border text-text-muted hover:border-danger hover:text-danger'
-                    }`}
-                  >
-                    <XIcon width={14} height={14} />
-                    Clear All
-                  </button>
-                )}
-              </div>
+            <div className="border-border flex shrink-0 flex-wrap items-center gap-1 border-b px-4 py-2">
+              {viewTabs}
+              {periodControls}
             </div>
             {payroll.refreshError && (
               // A failed re-read keeps the figures already shown, and says they may be out of date.

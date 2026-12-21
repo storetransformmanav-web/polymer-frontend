@@ -16,7 +16,7 @@ import { SageOrdersPage } from '../../features/sageOrders/index.ts'
 import { SageStockPage } from '../../features/sageStock/index.ts'
 import { LoginPage } from '../../features/auth/index.ts'
 import { LeavePage } from '../../features/leave/index.ts'
-import { PayrollPage } from '../../features/payroll/index.ts'
+import { MyPayPage, PayrollPage } from '../../features/payroll/index.ts'
 import { LocksPage } from '../../features/locks/index.ts'
 import { OrdersPage } from '../../features/orders/index.ts'
 import { ProductsPage } from '../../features/products/index.ts'
@@ -78,6 +78,7 @@ const router = createBrowserRouter([
           // HRMS → Settings (admins only, view only).
           // `*` lets PayrollPage also serve /hrms/payroll/<employee> (a tab per opened employee).
           { path: 'hrms/payroll/*', element: <PayrollPage /> },
+          { path: 'hrms/my-pay', element: <MyPayPage /> },
           { path: 'hrms/settings', element: <HrSettingsPage /> },
           // HRMS → Email templates; `*` also serves /hrms/email-templates/<key> (one email).
           { path: 'hrms/email-templates/*', element: <EmailTemplatesPage /> },

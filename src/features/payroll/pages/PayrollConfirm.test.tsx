@@ -22,6 +22,7 @@ import {
   ukMonth,
   viewOnlyFilters,
 } from '../hooks/usePayroll.ts'
+import { MyPayPage } from './MyPayPage.tsx'
 import { PayrollPage } from './PayrollPage.tsx'
 
 const ROW = {
@@ -97,15 +98,18 @@ const paths = (role: string, permissions?: AuthUser['permissions']) =>
 afterEach(() => vi.restoreAllMocks())
 
 describe('who sees Payroll', () => {
-  it('shows it to everyone, whatever their role or permissions', () => {
+  it('shows Payroll only with the permission or an admin role, and My Payslips to everyone', () => {
     expect(paths('finance', FINANCE)).toContain('/hrms/payroll')
     expect(paths('finance', FINANCE)).not.toContain('/hrms/settings')
-    expect(paths('driver')).toContain('/hrms/payroll')
-    expect(paths('office')).toContain('/hrms/payroll')
-    expect(paths('driver', { payroll: { view: false } })).toContain('/hrms/payroll')
+    expect(paths('driver')).not.toContain('/hrms/payroll')
+    expect(paths('office')).not.toContain('/hrms/payroll')
+    expect(paths('admin')).toContain('/hrms/payroll')
+    for (const role of ['driver', 'office', 'warehouse_staff', 'finance', 'admin']) {
+      expect(paths(role)).toContain('/hrms/my-pay')
+    }
   })
 
-  it('gives anyone else only their own pay, read only', async () => {
+  it('asks only for “me” on My Payslips, and offers no changes', async () => {
     const user = userEvent.setup()
     const list = vi.spyOn(api.hr, 'payroll')
     const record = vi.spyOn(api.hr, 'salaryRecord')
@@ -113,35 +117,42 @@ describe('who sees Payroll', () => {
       employeePayrollResponseSchema.parse({
         period: PERIOD,
         settings: {},
-        row: { ...ROW, can_confirm: true, can_undo: true },
+        row: {
+          ...ROW,
+          pay: null,
+          note: 'Pay is worked out after the month ends.',
+          can_confirm: true,
+          can_undo: true,
+        },
         days: [],
       }),
     )
-    vi.spyOn(api.hr, 'payslip').mockResolvedValue(
+    const slip = vi.spyOn(api.hr, 'payslip').mockResolvedValue(
       payslipResponseSchema.parse({
-        payslip: { month: '2026-11', stage: 'ready', status: 'pending', pay: {} },
+        payslip: {
+          month: '2026-11',
+          stage: 'processing',
+          problem: 'Your pay is being worked out.',
+          salary_text: '£24,000.00 a year',
+        },
       }),
     )
-    const store = signedIn('driver', {})
-    const id = String(store.getState().auth.session?.user.id)
-    // Someone else's address: back to their own.
-    open(store, '/hrms/payroll/someone-else')
+    renderWithProviders(<MyPayPage />, {
+      route: '/hrms/my-pay?month=2026-11',
+      store: signedIn('driver', {}),
+    })
 
-    await user.click(await screen.findByRole('tab', { name: 'Payslip' }))
-    expect(await screen.findByRole('button', { name: 'Preview PDF' })).toBeInTheDocument()
-    expect(own.mock.calls.every((call) => call[0] === id)).toBe(true)
-    for (const name of [
-      'Confirm',
-      'Set to Not confirmed',
-      'Mark as paid',
-      'Edit amounts',
-      'Set salary',
-      'Give increment',
-      'Back to payroll',
-    ]) {
+    expect(
+      await screen.findByText('Pay is worked out after the month ends.'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Payslip' }))
+    expect(await screen.findByText('Your pay is being worked out.')).toBeInTheDocument()
+    expect(own.mock.calls.every((call) => call[0] === 'me')).toBe(true)
+    expect(slip).toHaveBeenCalledWith('me', '2026-11')
+    expect(screen.queryByRole('button', { name: /PDF/ })).not.toBeInTheDocument()
+    for (const name of ['Confirm', 'Mark as paid', 'Edit amounts', 'Download CSV']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
-    expect(screen.queryByRole('tab', { name: 'Salary History' })).not.toBeInTheDocument()
     expect(list).not.toHaveBeenCalled()
     expect(record).not.toHaveBeenCalled()
   })
@@ -953,6 +964,42 @@ describe('confirming pay', () => {
     ).not.toBeInTheDocument()
     const page = within(screen.getByRole('article'))
     expect(page.getByRole('button', { name: 'Download CSV' })).toBeInTheDocument()
+  })
+})
+
+describe('HR on their own payroll record', () => {
+  it('cannot set or raise their own salary, but can for someone else', async () => {
+    vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
+    vi.spyOn(api.hr, 'salaryRecord').mockResolvedValue(readSalaryRecord({}))
+    const store = signedIn('hr', HR)
+    const id = String(store.getState().auth.session?.user.id)
+    const page = vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
+      employeePayrollResponseSchema.parse({
+        period: PERIOD,
+        settings: {},
+        row: { ...ROW, employee: { ...ROW.employee, user_id: id } },
+        days: [],
+      }),
+    )
+    const own = open(store, `/hrms/payroll/${id}?period=month&month=2026-11`)
+    expect(await screen.findByText('Salary Information')).toBeInTheDocument()
+    await screen.findByRole('button', { name: 'Download CSV' })
+    await waitFor(() => expect(page).toHaveBeenCalled())
+    expect(
+      screen.queryByRole('button', { name: /Set salary|Give increment/ }),
+    ).not.toBeInTheDocument()
+    own.unmount()
+
+    page.mockResolvedValue(
+      employeePayrollResponseSchema.parse({
+        period: PERIOD,
+        settings: {},
+        row: ROW,
+        days: [],
+      }),
+    )
+    open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-11')
+    expect(await screen.findByRole('button', { name: 'Set salary' })).toBeInTheDocument()
   })
 })
 
