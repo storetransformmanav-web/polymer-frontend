@@ -31,21 +31,18 @@ import { useCsvExport } from '../../../hooks/useCsvExport.ts'
 import { api } from '../../../lib/api/endpoints.ts'
 import { PAYROLL_PERIODS, type PayrollPeriodKind } from '../../../lib/api/payroll.ts'
 import { formatCurrency } from '../../../lib/format.ts'
-import { ConfirmPayDialog, type ConfirmRequest } from '../components/ConfirmPayDialog.tsx'
 import { DownloadPayDialog } from '../components/DownloadPayDialog.tsx'
 import { PayrollDaysTable } from '../components/PayrollDaysTable.tsx'
 import { PayrollPeriodPicker } from '../components/PayrollPeriodPicker.tsx'
-import { PayDialog, SalaryDialog } from '../components/PayslipDialogs.tsx'
+import { SalaryDialog } from '../components/PayslipDialogs.tsx'
 import { SalaryIncrementDialog } from '../components/SalaryIncrementDialog.tsx'
 import { SALARY_PER } from '../utils/salary.ts'
 import { PayslipPanel } from '../components/PayslipPanel.tsx'
 import { PayslipYearPanel } from '../components/PayslipYearPanel.tsx'
-import { ReasonButton } from '../components/ReasonButton.tsx'
 import { NextSalary, SalaryHistory } from '../components/SalaryHistory.tsx'
 import { useEmployeePayroll } from '../hooks/useEmployeePayroll.ts'
-import { ukMonth, usePaidMarks, useSalaryRecord } from '../hooks/usePayroll.ts'
-import { CONFIRMATION_TONE, rowConfirmation } from '../utils/confirmation.ts'
-import { paymentTone, rowPayment } from '../utils/payslipView.ts'
+import { ukMonth, useSalaryRecord } from '../hooks/usePayroll.ts'
+import { rowConfirmation } from '../utils/confirmation.ts'
 import {
   hoursText,
   stampText,
@@ -149,9 +146,7 @@ export function PayrollEmployeePage({
   const [incrementOpen, setIncrementOpen] = useState(false)
   // `payroll.manage: false` (Finance): the daily details and the download only.
   const { canManage } = useAccess('payroll')
-  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null)
   const [downloadOpen, setDownloadOpen] = useState(false)
-  const [payOpen, setPayOpen] = useState(false)
   // Pay is confirmed and paid by month. Only once the month asked for is the one on screen: not
   // in Week view, and not while the previous period is still shown as the next one loads.
   const monthOnScreen =
@@ -260,32 +255,11 @@ export function PayrollEmployeePage({
   const money = (value: number | null | undefined) =>
     row ? formatCurrency(value ?? 0, currency) : dash
   const emp = row?.employee
-  const confirmation = row ? rowConfirmation(row) : null
-  const payment = row ? rowPayment(row) : null
-  const code = emp?.employee_code ?? ''
-  const paidMarks = usePaidMarks()
-  // The row's own payment status wins; without one, a month paid from this screen counts as paid,
-  // so Mark as paid is not offered a second time.
-  const paid = payment?.status
-    ? payment.status === 'paid'
-    : paidMarks.isMarked(payslipMonth, code)
-  // The month on screen is still running (the backend's own flag): its pay can't be confirmed
-  // or paid yet, as on the list, which leaves those columns out for it.
-  const monthRunning = period?.is_current === true
-  // Pay is marked as paid only once it is confirmed, and only once: after that the button stays,
-  // switched off, and says why on hover.
-  const showMarkPaid = confirmation?.tone === 'confirmed' && !monthRunning
-  const paidReason = paid
-    ? `Already marked as paid for ${period?.label || 'this month'}. To change it, reopen the month on the Payslip tab.`
-    : null
-  const askConfirm = (status: ConfirmRequest['status']) => {
-    setNotice(null)
-    setConfirmRequest({
-      status,
-      employees: [{ code, name: emp?.full_name || code }],
-    })
-  }
   const schedule = emp?.schedule
+  // Only for the header's "Confirmed by" chip; the Payslip tab is where pay is confirmed and paid.
+  const confirmation = row ? rowConfirmation(row) : null
+  // The month on screen is still running (the backend's own flag): it can't be confirmed or paid.
+  const monthRunning = period?.is_current === true
 
   if (payroll.error) {
     return (
@@ -579,75 +553,6 @@ export function PayrollEmployeePage({
                 )}
               </div>
             </div>
-            {row && (
-              <div className="border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
-                <span className="text-text-muted text-[0.82rem]">Pay confirmation</span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold ${CONFIRMATION_TONE[confirmation?.tone ?? 'open']}`}
-                >
-                  {confirmation?.label ?? '—'}
-                </span>
-                {payment?.label && (
-                  <>
-                    <span className="text-text-muted ml-2 text-[0.82rem]">Payment</span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold ${paymentTone(payment.status)}`}
-                    >
-                      {payment.label}
-                    </span>
-                  </>
-                )}
-                {canManage && code && kind === 'week' && (
-                  <span className="text-text-muted ml-auto text-[0.78rem]">
-                    Pay is confirmed by month. Switch to Month to confirm it.
-                  </span>
-                )}
-                {canManage && code && payslipMonth && monthRunning && (
-                  <span className="text-text-muted ml-auto text-[0.78rem]">
-                    Pay can be confirmed once {period?.label || 'this month'} is over.
-                  </span>
-                )}
-                {canManage && code && payslipMonth && !monthRunning && (
-                  <div className="ml-auto flex flex-wrap gap-2">
-                    {row.can_undo === true && (
-                      <button
-                        type="button"
-                        aria-haspopup="dialog"
-                        onClick={() => askConfirm('not_confirmed')}
-                        className={NAV_BUTTON}
-                      >
-                        Set to Not confirmed
-                      </button>
-                    )}
-                    {showMarkPaid && (
-                      <ReasonButton
-                        reason={paidReason}
-                        opensDialog
-                        onClick={() => {
-                          setNotice(null)
-                          setPayOpen(true)
-                        }}
-                        className={`${NAV_BUTTON} bg-accent text-accent-contrast border-transparent`}
-                      >
-                        <PoundIcon width={16} height={16} />
-                        Mark as paid
-                      </ReasonButton>
-                    )}
-                    {row.can_confirm === true && (
-                      <button
-                        type="button"
-                        aria-haspopup="dialog"
-                        onClick={() => askConfirm('confirmed')}
-                        className={`${NAV_BUTTON} bg-accent text-accent-contrast border-transparent`}
-                      >
-                        <CheckCircleIcon width={16} height={16} />
-                        Confirm
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
             {payroll.refreshError && (
               // A failed re-read keeps the figures already shown, and says they may be out of date.
               <div className="shrink-0 px-4 pt-3">
@@ -733,31 +638,6 @@ export function PayrollEmployeePage({
           </section>
         </div>
       </div>
-      {confirmRequest && period && payslipMonth && (
-        <ConfirmPayDialog
-          request={confirmRequest}
-          dateFrom={`${payslipMonth}-01`}
-          periodLabel={period.label}
-          onClose={() => setConfirmRequest(null)}
-          onDone={(message) => {
-            setConfirmRequest(null)
-            setNotice(message || 'Saved.')
-          }}
-        />
-      )}
-      {payOpen && period && payslipMonth && code && (
-        <PayDialog
-          month={payslipMonth}
-          monthLabel={period.label}
-          employees={[code]}
-          who={emp?.full_name || code}
-          onClose={() => setPayOpen(false)}
-          onDone={(message) => {
-            setPayOpen(false)
-            setNotice(message)
-          }}
-        />
-      )}
       {downloadOpen && (
         <DownloadPayDialog
           who={emp?.full_name || 'this employee'}

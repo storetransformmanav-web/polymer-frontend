@@ -550,6 +550,7 @@ export function SalaryDialog({
           </label>
           <input
             id="salary-amount"
+            autoComplete="off"
             inputMode="decimal"
             maxLength={15}
             value={salary}
@@ -590,6 +591,7 @@ export function SalaryDialog({
           </label>
           <input
             id="salary-reason"
+            autoComplete="off"
             maxLength={300}
             value={reason}
             placeholder="For example: Yearly raise"
@@ -603,6 +605,7 @@ export function SalaryDialog({
           </label>
           <input
             id="salary-tax"
+            autoComplete="off"
             maxLength={UK_LIMITS.tax_code}
             value={taxCode}
             placeholder="Leave empty to keep it"
@@ -623,6 +626,7 @@ export function SalaryDialog({
           </label>
           <input
             id="salary-ni"
+            autoComplete="off"
             maxLength={UK_LIMITS.ni_category}
             value={niCategory}
             placeholder="Leave empty to keep it"

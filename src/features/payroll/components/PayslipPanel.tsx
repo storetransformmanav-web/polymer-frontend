@@ -87,7 +87,9 @@ export function PayslipPanel({
 }) {
   const ref = row.employee.employee_code || row.employee.user_id
   const slip = usePayslip(ref, month)
-  const [dialog, setDialog] = useState<'edit' | 'pay' | 'reopen' | 'confirm' | null>(null)
+  const [dialog, setDialog] = useState<
+    'edit' | 'pay' | 'reopen' | 'confirm' | 'unconfirm' | null
+  >(null)
   const [preview, setPreview] = useState<string | null>(null)
   // The preview's address is freed when it closes, and when the page goes.
   useEffect(() => {
@@ -224,15 +226,27 @@ export function PayslipPanel({
               </button>
             </>
           )}
-          {stage === 'to_confirm' && row.can_confirm !== false && !monthRunning && (
+          {(row.can_confirm === true ||
+            (stage === 'to_confirm' && row.can_confirm !== false)) &&
+            !monthRunning && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setDialog('confirm')}
+                className={SOLID}
+              >
+                <CheckCircleIcon width={15} height={15} />
+                Confirm
+              </button>
+            )}
+          {row.can_undo === true && !monthRunning && (
             <button
               type="button"
               aria-haspopup="dialog"
-              onClick={() => setDialog('confirm')}
-              className={SOLID}
+              onClick={() => setDialog('unconfirm')}
+              className={BUTTON}
             >
-              <CheckCircleIcon width={15} height={15} />
-              Confirm
+              Set to Not confirmed
             </button>
           )}
           {canEdit && (
@@ -259,6 +273,11 @@ export function PayslipPanel({
         </div>
       </div>
 
+      {monthRunning && (
+        <p className="text-text-muted m-0 text-[0.78rem]">
+          Pay can be confirmed once {label} is over.
+        </p>
+      )}
       {fileError && <FormMessage tone="error">{fileError}</FormMessage>}
       <PayslipNotes notes={[payslip.problem, ...payslip.warnings]} />
       {!paid && canPdf && (
@@ -335,9 +354,12 @@ export function PayslipPanel({
           }}
         />
       )}
-      {dialog === 'confirm' && (
+      {(dialog === 'confirm' || dialog === 'unconfirm') && (
         <ConfirmPayDialog
-          request={{ status: 'confirmed', employees: [{ code: ref, name: who }] }}
+          request={{
+            status: dialog === 'confirm' ? 'confirmed' : 'not_confirmed',
+            employees: [{ code: ref, name: who }],
+          }}
           dateFrom={`${month}-01`}
           periodLabel={label}
           onClose={() => setDialog(null)}

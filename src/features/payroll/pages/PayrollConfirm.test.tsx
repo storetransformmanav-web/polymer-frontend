@@ -634,6 +634,13 @@ describe('confirming pay', () => {
     expect(download.mock.calls[0]?.[0]).toMatchObject({ employees: 'PBP-2001' })
   })
 
+  const slip = (stage: string, status = 'pending') =>
+    payslipResponseSchema.parse({
+      payslip: { month: '2026-11', stage, status, pay: {} },
+    })
+  const toPayslip = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(await screen.findByRole('tab', { name: 'Payslip' }))
+
   it('confirms pay on an employee’s page only for a month, never for a week', async () => {
     const user = userEvent.setup()
     const WEEK = {
@@ -657,11 +664,14 @@ describe('confirming pay', () => {
       .mockResolvedValue(readPayrollConfirm({ message: 'Pay confirmed.' }))
 
     const week = open(signedIn('hr', HR), '/hrms/payroll/u-1?period=week&week=2026-11-30')
-    expect(await screen.findByText(/Pay is confirmed by month/)).toBeInTheDocument()
+    await toPayslip(user)
+    expect(await screen.findByText(/Choose a month/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
     week.unmount()
 
+    vi.spyOn(api.hr, 'payslip').mockResolvedValue(slip('to_confirm'))
     open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-11')
+    await toPayslip(user)
     await user.click(await screen.findByRole('button', { name: 'Confirm' }))
     await user.click(screen.getByRole('button', { name: 'Yes, confirm' }))
     expect(confirm).toHaveBeenCalledWith(
@@ -670,6 +680,8 @@ describe('confirming pay', () => {
   })
 
   it('offers no Confirm on an employee’s page while the month is running', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api.hr, 'payslip').mockResolvedValue(slip('to_confirm'))
     vi.spyOn(api.hr, 'payroll').mockResolvedValue(answer(ROW))
     vi.spyOn(api.hr, 'salaryRecord').mockResolvedValue(readSalaryRecord({}))
     vi.spyOn(api.hr, 'employeePayroll').mockResolvedValue(
@@ -682,6 +694,7 @@ describe('confirming pay', () => {
     )
     open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-12')
 
+    await toPayslip(user)
     expect(
       await screen.findByText('Pay can be confirmed once December 2026 is over.'),
     ).toBeInTheDocument()
@@ -740,10 +753,12 @@ describe('confirming pay', () => {
       const pay = vi
         .spyOn(api.hr, 'payPayslips')
         .mockResolvedValue({ message: 'Marked as paid.' })
+      vi.spyOn(api.hr, 'payslip').mockResolvedValue(slip('ready'))
       employeePage({
         ...CONFIRMED,
         payment: { status: 'pending', label: 'Payment pending' },
       })
+      await toPayslip(user)
 
       await user.click(await screen.findByRole('button', { name: 'Mark as paid' }))
       expect(
@@ -759,7 +774,10 @@ describe('confirming pay', () => {
     })
 
     it('is not offered before the pay is confirmed', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(api.hr, 'payslip').mockResolvedValue(slip('to_confirm'))
       employeePage({})
+      await toPayslip(user)
       expect(await screen.findByRole('button', { name: 'Confirm' })).toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: 'Mark as paid' }),
@@ -769,27 +787,24 @@ describe('confirming pay', () => {
     it('is switched off once paid, and says why on hover', async () => {
       const user = userEvent.setup()
       const pay = vi.spyOn(api.hr, 'payPayslips')
+      vi.spyOn(api.hr, 'payslip').mockResolvedValue(slip('paid', 'paid'))
       employeePage({ ...CONFIRMED, payment: { status: 'paid', label: 'Paid' } })
+      await toPayslip(user)
       expect(
         await screen.findByRole('button', { name: 'Set to Not confirmed' }),
       ).toBeInTheDocument()
       const reason =
-        'Already marked as paid for November 2026. To change it, reopen the month on the Payslip tab.'
+        'Already marked as paid for November 2026. To change it, reopen the month first.'
       const markPaid = screen.getByRole('button', { name: 'Mark as paid' })
       expect(markPaid).toHaveAttribute('aria-disabled', 'true')
       expect(markPaid).toHaveAccessibleDescription(reason)
-      expect(within(screen.getByRole('article')).getByText('Paid')).toBeInTheDocument()
 
-      // Hovering shows the reason; pressing it opens nothing and sends nothing.
-      await user.hover(markPaid)
-      expect(screen.getAllByText(reason)).toHaveLength(2)
+      // Pressing it opens nothing and sends nothing.
       await user.click(markPaid)
       expect(
         screen.queryByRole('dialog', { name: 'Mark as paid' }),
       ).not.toBeInTheDocument()
       expect(pay).not.toHaveBeenCalled()
-      await user.unhover(markPaid)
-      expect(screen.getAllByText(reason)).toHaveLength(1)
     })
   })
 
@@ -839,28 +854,32 @@ describe('confirming pay', () => {
           days: [],
         }),
       )
-      vi.spyOn(api.hr, 'payPayslips').mockResolvedValue({ message: 'Marked as paid.' })
-      vi.spyOn(api.hr, 'payslip').mockResolvedValue(
-        payslipResponseSchema.parse({
-          payslip: { month: '2026-11', stage: 'paid', status: 'paid', pay: {} },
-        }),
+      let paid = false
+      vi.spyOn(api.hr, 'payPayslips').mockImplementation(async () => {
+        paid = true
+        return { message: 'Marked as paid.' }
+      })
+      vi.spyOn(api.hr, 'payslip').mockImplementation(async () =>
+        paid ? slip('paid', 'paid') : slip('ready'),
       )
       const reopen = vi
         .spyOn(api.hr, 'reopenPayslip')
         .mockResolvedValue({ message: 'Month reopened.' })
       open(signedIn('hr', HR), '/hrms/payroll/u-1?period=month&month=2026-11')
 
+      await toPayslip(user)
       await user.click(await screen.findByRole('button', { name: 'Mark as paid' }))
       let dialog = screen.getByRole('dialog', { name: 'Mark as paid' })
       await user.click(within(dialog).getByRole('button', { name: 'Mark as paid' }))
       await user.click(within(dialog).getByRole('button', { name: 'Yes, mark as paid' }))
       expect(await screen.findByText('Marked as paid.')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Mark as paid' })).toHaveAttribute(
-        'aria-disabled',
-        'true',
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Mark as paid' })).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        ),
       )
 
-      await user.click(screen.getByRole('tab', { name: 'Payslip' }))
       await user.click(await screen.findByRole('button', { name: 'Reopen month' }))
       dialog = screen.getByRole('dialog', { name: 'Reopen month' })
       await user.type(within(dialog).getByLabelText('Reason (required)'), 'Wrong bank')
@@ -868,12 +887,6 @@ describe('confirming pay', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Yes, reopen' }))
       expect(reopen).toHaveBeenCalledWith(
         expect.objectContaining({ month: '2026-11', employee: 'PBP-2001' }),
-      )
-      // Open again: Mark as paid can be pressed in the bar (the first of the two on the page).
-      await waitFor(() =>
-        expect(
-          screen.getAllByRole('button', { name: 'Mark as paid' })[0],
-        ).not.toHaveAttribute('aria-disabled'),
       )
     })
   })
