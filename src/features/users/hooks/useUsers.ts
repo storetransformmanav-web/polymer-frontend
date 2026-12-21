@@ -1,13 +1,20 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
-import { api, type UserListParams, type UserStatus } from '../../../lib/api/endpoints.ts'
+import {
+  api,
+  type UserListParams,
+  type UserStatus,
+  type UserType,
+} from '../../../lib/api/endpoints.ts'
 
 export interface UserFilters {
   search: string
   /** A role name from the roles list ('' = every role). */
   role: string
   status: UserStatus | ''
+  /** The tab above the table. */
+  userType: UserType
   page: number
   pageSize: number
 }
@@ -16,6 +23,7 @@ export const DEFAULT_USER_FILTERS: UserFilters = {
   search: '',
   role: '',
   status: '',
+  userType: 'live',
   page: 1,
   pageSize: 25,
 }
@@ -28,6 +36,7 @@ export function toUserParams(filters: UserFilters): UserListParams {
   if (search) params.search = search
   if (filters.role) params.role = filters.role
   if (filters.status) params.status = filters.status
+  params.user_type = filters.userType
 
   return params
 }
@@ -90,9 +99,13 @@ export function useUsers(scopedRoles?: string[] | null) {
         ...changes,
         page: 'page' in changes ? (changes.page ?? 1) : 1,
       })),
-    /** "Clear all": drops every narrowing filter, keeps the page size. */
+    /** "Clear all": drops every narrowing filter, keeps the page size and the tab. */
     resetFilters: () =>
-      setFilters((current) => ({ ...DEFAULT_USER_FILTERS, pageSize: current.pageSize })),
+      setFilters((current) => ({
+        ...DEFAULT_USER_FILTERS,
+        pageSize: current.pageSize,
+        userType: current.userType,
+      })),
     retry: () => void query.refetch(),
   }
 }

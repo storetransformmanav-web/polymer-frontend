@@ -42,28 +42,28 @@ export function UsersKpis({
     {
       label: 'Users',
       value: count(totals?.users ?? total),
-      hint: 'Everyone matching the list',
+      info: 'Everyone matching the list',
       icon: UsersIcon,
     },
     {
       label: 'Administrators',
       value: count(totals?.administrators ?? fromRoles((role) => isAdminRole(role.name))),
-      hint: 'Can see every store',
+      info: 'Can see every store',
       icon: UserCogIcon,
     },
     {
       label: 'Active',
       value: count(totals?.active),
-      hint: 'Can sign in',
+      info: 'Can sign in',
       icon: CheckCircleIcon,
       tone: 'good',
     },
     {
       label: 'Inactive',
       value: count(totals?.inactive),
-      hint: 'Cannot sign in',
+      info: 'Cannot sign in',
       icon: XCircleIcon,
     },
   ]
-  return <KpiCards items={kpis} />
+  return <KpiCards compact items={kpis} />
 }

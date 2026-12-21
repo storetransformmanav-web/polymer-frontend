@@ -158,6 +158,16 @@ function SwitchButton({
   )
 }
 
+/** The account's type, as the backend words it. */
+function TypeTag({ user }: { user: UserItem }) {
+  if (!user.user_type_label) return null
+  return (
+    <span className="bg-surface border-border text-text-muted shrink-0 rounded-md border px-1.5 py-px text-[0.65rem] font-semibold whitespace-nowrap">
+      {user.user_type_label}
+    </span>
+  )
+}
+
 function StatusBadge({ active }: { active: boolean }) {
   return (
     <Badge tone={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Inactive'}</Badge>
@@ -329,6 +339,7 @@ export function UsersList({
                       <Badge tone={roleTone(user.role)}>{roleLabel(user)}</Badge>
                       <StatusBadge active={user.is_active} />
                       <SignIn user={user} />
+                      <TypeTag user={user} />
                     </span>
                     {offerSwitch && (user.can_switch || user.switch_note) && (
                       <span className="mt-1">
@@ -407,14 +418,17 @@ export function UsersList({
                       <span className="flex items-center gap-3">
                         <Avatar name={name} />
                         <span className="flex min-w-0 flex-col">
-                          <button
-                            type="button"
-                            title={name}
-                            onClick={() => onOpen(user)}
-                            className={`${NAME_LINK} max-w-56`}
-                          >
-                            <Highlight text={name} />
-                          </button>
+                          <span className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              title={name}
+                              onClick={() => onOpen(user)}
+                              className={`${NAME_LINK} max-w-56`}
+                            >
+                              <Highlight text={name} />
+                            </button>
+                            <TypeTag user={user} />
+                          </span>
                           <span
                             className="text-text-muted max-w-56 truncate text-[0.78rem]"
                             title={user.email}

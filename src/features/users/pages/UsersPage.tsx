@@ -13,6 +13,7 @@ import type { UserCreateBody, UserItem } from '../../../lib/api/endpoints.ts'
 import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.tsx'
 import { StaffImport } from '../components/StaffImport.tsx'
 import { SwitchUserDialog } from '../components/SwitchUserDialog.tsx'
+import { UserTypeTabs } from '../components/UserTypeTabs.tsx'
 import { UserCreateView } from '../components/UserCreateView.tsx'
 import { UserDetailsView } from '../components/UserDetailsView.tsx'
 import {
@@ -301,6 +302,12 @@ export function UsersPage() {
                 ? 'animate-pulse opacity-100'
                 : 'opacity-0'
             }`}
+          />
+
+          <UserTypeTabs
+            totals={data?.totals}
+            selected={filters.userType}
+            onSelect={(userType) => users.setFilters({ userType })}
           />
 
           <HighlightQuery query={filters.search}>

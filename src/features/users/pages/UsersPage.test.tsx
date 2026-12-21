@@ -171,7 +171,7 @@ describe('UsersPage', () => {
       renderWithProviders(<UsersPage />)
 
       expect(await screen.findByText('First2 Last2')).toBeInTheDocument()
-      expect(list).toHaveBeenCalledWith({ page: 1, page_size: 25 })
+      expect(list).toHaveBeenCalledWith({ page: 1, page_size: 25, user_type: 'live' })
       expect(screen.getByText(/Showing/)).toHaveTextContent(
         'Showing 1 to 25 of 60 entries',
       )
@@ -275,7 +275,7 @@ describe('UsersPage', () => {
       await user.click(screen.getByRole('button', { name: 'Page 2' }))
 
       expect(await screen.findByText('First26 Last26')).toBeInTheDocument()
-      expect(list).toHaveBeenCalledWith({ page: 2, page_size: 25 })
+      expect(list).toHaveBeenCalledWith({ page: 2, page_size: 25, user_type: 'live' })
       expect(screen.getByText(/Showing/)).toHaveTextContent(
         'Showing 26 to 50 of 60 entries',
       )
@@ -296,7 +296,9 @@ describe('UsersPage', () => {
 
       await user.selectOptions(screen.getByLabelText('Entries per page'), '10')
 
-      await waitFor(() => expect(list).toHaveBeenCalledWith({ page: 1, page_size: 10 }))
+      await waitFor(() =>
+        expect(list).toHaveBeenCalledWith({ page: 1, page_size: 10, user_type: 'live' }),
+      )
     })
 
     it('searches after a short pause, returns to page 1, and recovers from an empty result', async () => {
@@ -454,9 +456,8 @@ describe('UsersPage', () => {
       expect(position('Users')).toBeLessThan(position('Administrators'))
       expect(position('Administrators')).toBeLessThan(position('Active'))
       expect(position('Active')).toBeLessThan(position('Inactive'))
-      expect(
-        within(card('Administrators')).getByText('Can see every store'),
-      ).toBeVisible()
+      // What it counts is behind the (i), as on the Orders cards.
+      expect(screen.queryByText('Can see every store')).not.toBeInTheDocument()
       // Other staff and Roles are no longer cards.
       expect(screen.queryByText('Other staff', { selector: 'span' })).toBeNull()
       expect(screen.queryByText('Roles', { selector: 'span' })).toBeNull()

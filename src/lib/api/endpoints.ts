@@ -653,6 +653,8 @@ const shopListResponseSchema = z.object({
 // CRM staff accounts. They sign in with an emailed code or Google — no password.
 
 export const USER_STATUSES = ['active', 'inactive'] as const
+/** Polymer (`live`) or test accounts; set on the database only. */
+export type UserType = 'live' | 'test'
 
 const userItemSchema = z.object({
   // Sent on every row of the list too, for an admin only.
@@ -660,6 +662,8 @@ const userItemSchema = z.object({
   can_switch: z.boolean().nullish().catch(undefined),
   /** Why not, in the backend's words ("Administrators can't be switched to."). */
   switch_note: z.string().nullish().catch(undefined),
+  /** "Polymer user" / "Test user", in the backend's words. */
+  user_type_label: z.string().nullish().catch(undefined),
   id: z.string(),
   first_name: z.string().default(''),
   last_name: z.string().default(''),
@@ -701,6 +705,9 @@ const userListResponseSchema = z.object({
       administrators: z.number().nullish(),
       other_staff: z.number().nullish(),
       roles: z.number().nullish(),
+      /** Null until the database knows user types. */
+      live_users: z.number().nullish(),
+      test_users: z.number().nullish(),
     })
     .nullish(),
   page: z.number(),
@@ -1019,6 +1026,8 @@ export interface UserListParams {
   /** A role name from `GET /roles`. */
   role?: string
   status?: UserStatus
+  /** Left out for everyone. */
+  user_type?: UserType
   page?: number
   /** 1–100. */
   page_size?: number
