@@ -15,6 +15,8 @@ export interface UserFilters {
   status: UserStatus | ''
   /** The tab above the table. */
   userType: UserType
+  /** Only the users still waiting for their welcome email ("View them"). */
+  welcomePending: boolean
   page: number
   pageSize: number
 }
@@ -24,6 +26,7 @@ export const DEFAULT_USER_FILTERS: UserFilters = {
   role: '',
   status: '',
   userType: 'live',
+  welcomePending: false,
   page: 1,
   pageSize: 25,
 }
@@ -37,6 +40,7 @@ export function toUserParams(filters: UserFilters): UserListParams {
   if (filters.role) params.role = filters.role
   if (filters.status) params.status = filters.status
   params.user_type = filters.userType
+  if (filters.welcomePending) params.welcome = 'pending'
 
   return params
 }
@@ -54,7 +58,12 @@ export function statusCountFilters(
 
 /** True when any narrowing filter (not paging) is applied. */
 export function hasActiveUserFilters(filters: UserFilters): boolean {
-  return filters.search.trim() !== '' || filters.role !== '' || filters.status !== ''
+  return (
+    filters.search.trim() !== '' ||
+    filters.role !== '' ||
+    filters.status !== '' ||
+    filters.welcomePending
+  )
 }
 
 /**

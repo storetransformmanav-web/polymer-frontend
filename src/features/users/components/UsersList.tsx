@@ -82,6 +82,8 @@ interface UsersListProps {
   onAsk: (user: UserItem, request: Parameters<AskUserUpdate>[0]) => void
   onRetry: () => void
   onClearFilters: () => void
+  /** "View them" is on: each row shows its "Welcome email not sent" tag. */
+  showWelcome?: boolean
 }
 
 function Avatar({ name }: { name: string }) {
@@ -158,12 +160,12 @@ function SwitchButton({
   )
 }
 
-/** The account's type, as the backend words it. */
-function TypeTag({ user }: { user: UserItem }) {
-  if (!user.user_type_label) return null
+/** "Welcome email not sent" on a user still waiting for it (`welcome_pending`). */
+function WelcomeTag({ user }: { user: UserItem }) {
+  if (user.welcome_pending !== true) return null
   return (
-    <span className="bg-surface border-border text-text-muted shrink-0 rounded-md border px-1.5 py-px text-[0.65rem] font-semibold whitespace-nowrap">
-      {user.user_type_label}
+    <span className="bg-warning-bg text-warning shrink-0 rounded-md px-1.5 py-px text-[0.65rem] font-semibold whitespace-nowrap">
+      Welcome email not sent
     </span>
   )
 }
@@ -241,6 +243,7 @@ export function UsersList({
   onAsk,
   onRetry,
   onClearFilters,
+  showWelcome = false,
 }: UsersListProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)')
   const { mayOfferSwitch } = useSwitchUser()
@@ -339,7 +342,7 @@ export function UsersList({
                       <Badge tone={roleTone(user.role)}>{roleLabel(user)}</Badge>
                       <StatusBadge active={user.is_active} />
                       <SignIn user={user} />
-                      <TypeTag user={user} />
+                      {showWelcome && <WelcomeTag user={user} />}
                     </span>
                     {offerSwitch && (user.can_switch || user.switch_note) && (
                       <span className="mt-1">
@@ -427,7 +430,8 @@ export function UsersList({
                             >
                               <Highlight text={name} />
                             </button>
-                            <TypeTag user={user} />
+                            {/* Right after the name, only while "View them" is on. */}
+                            {showWelcome && <WelcomeTag user={user} />}
                           </span>
                           <span
                             className="text-text-muted max-w-56 truncate text-[0.78rem]"

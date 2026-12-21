@@ -234,6 +234,8 @@ export const ENDPOINTS = {
     remove: (id: string) => `/users/${encodeURIComponent(id)}`,
     /** `PUT` — switch the email reminders of one or more users on or off (body `{ user_ids, enabled }`). */
     reminders: '/users/reminders',
+    /** `POST` — sends the welcome email: body `{}` (everyone waiting) or `{ user_ids }`. */
+    welcomeEmails: '/users/welcome-emails',
   },
   roles: {
     list: '/roles',
@@ -692,6 +694,9 @@ const userItemSchema = z.object({
   /** The staff number, e.g. "PBP-1003" — on the user itself or inside its `employee` block. */
   employee_code: z.string().nullish().catch(undefined),
   employee: z.object({ employee_code: z.string().nullish() }).nullish().catch(undefined),
+  /** The welcome email has not been sent to this user yet. */
+  welcome_pending: z.boolean().nullish().catch(undefined),
+  welcome_email_sent_at: z.string().nullish().catch(undefined),
 })
 
 const userListResponseSchema = z.object({
@@ -708,6 +713,8 @@ const userListResponseSchema = z.object({
       /** Null until the database knows user types. */
       live_users: z.number().nullish(),
       test_users: z.number().nullish(),
+      /** How many users haven't received their welcome email yet. */
+      welcome_pending: z.number().nullish().catch(undefined),
     })
     .nullish(),
   page: z.number(),
@@ -833,6 +840,39 @@ const userUpdateAnswerSchema = z.object({ message: z.string().nullish() })
 
 /** What `PUT /users/reminders` answers (the spec gives none; only a message is used, if any). */
 const userRemindersAnswerSchema = z.object({ message: z.string().nullish() })
+
+const countOf = z
+  .number()
+  .nullish()
+  .catch(null)
+  .transform((value) => value ?? 0)
+const textOf = z
+  .string()
+  .nullish()
+  .catch(null)
+  .transform((value) => value ?? '')
+
+/** What `POST /users/welcome-emails` answers (read leniently, at the top or under `result`). */
+const welcomeEmailsAnswerSchema = z.object({
+  message: textOf,
+  sent: countOf,
+  failed: countOf,
+  skipped: countOf,
+  remaining: countOf,
+  people: z
+    .array(
+      z.object({
+        name: textOf,
+        email: textOf,
+        result: textOf,
+        reason: textOf,
+      }),
+    )
+    .nullish()
+    .catch(null)
+    .transform((list) => list ?? []),
+})
+export type WelcomeEmailsAnswer = z.infer<typeof welcomeEmailsAnswerSchema>
 
 /** What deleting a user answers (the spec says nothing; only a message is used, if there is one). */
 const userDeleteAnswerSchema = z.object({ message: z.string().nullish() })
@@ -1028,6 +1068,8 @@ export interface UserListParams {
   status?: UserStatus
   /** Left out for everyone. */
   user_type?: UserType
+  /** `pending`: only the users still waiting for their welcome email. */
+  welcome?: 'pending'
   page?: number
   /** 1–100. */
   page_size?: number
@@ -6837,6 +6879,25 @@ export const api = {
      * Switches the email reminders of the given users on or off (`PUT /users/reminders`,
      * body `{ user_ids, enabled }`). Never retried automatically.
      */
+    /**
+     * Sends the welcome email (`POST /users/welcome-emails`): to everyone still waiting when no ids
+     * are given (body `{}`), else to those users. Never retried — a repeat could send twice.
+     */
+    async sendWelcomeEmails(userIds?: string[]): Promise<WelcomeEmailsAnswer> {
+      const data = await apiClient.post(
+        ENDPOINTS.users.welcomeEmails,
+        userIds && userIds.length > 0 ? { user_ids: userIds } : {},
+      )
+      const body =
+        data && typeof data === 'object' && 'result' in data && data.result
+          ? {
+              message: (data as { message?: unknown }).message,
+              ...(data.result as object),
+            }
+          : data
+      return welcomeEmailsAnswerSchema.parse(body ?? {})
+    },
+
     async setReminders(
       userIds: string[],
       enabled: boolean,

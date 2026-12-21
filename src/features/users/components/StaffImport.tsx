@@ -319,7 +319,7 @@ export function StaffImport({ visible = true }: StaffImportProps) {
               {stores.error && <FormMessage tone="error">{stores.error}</FormMessage>}
 
               <CheckField
-                label="Send the welcome email to new employees."
+                label="Send welcome emails to new employees"
                 hint="Sent when the import is saved, not when the file is checked."
                 checked={sendWelcome}
                 onChange={setSendWelcome}

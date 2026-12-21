@@ -24,6 +24,7 @@ import { UserDeleteDialog, type UserToDelete } from '../components/UserDeleteDia
 import { UsersKpis } from '../components/UsersKpis.tsx'
 import { UsersList } from '../components/UsersList.tsx'
 import { UsersToolbar } from '../components/UsersToolbar.tsx'
+import { WelcomeEmailsNotice } from '../components/WelcomeEmailsNotice.tsx'
 import { useCreateUser } from '../hooks/useCreateUser.ts'
 import { useRoles } from '../hooks/useRoles.ts'
 import { useUserDetails } from '../hooks/useUserDetails.ts'
@@ -308,10 +309,19 @@ export function UsersPage() {
             totals={data?.totals}
             selected={filters.userType}
             onSelect={(userType) => users.setFilters({ userType })}
+            extra={
+              <WelcomeEmailsNotice
+                pending={data?.totals?.welcome_pending ?? 0}
+                viewing={filters.welcomePending}
+                canSend={canManage}
+                onView={(welcomePending) => users.setFilters({ welcomePending })}
+              />
+            }
           />
 
           <HighlightQuery query={filters.search}>
             <UsersList
+              showWelcome={filters.welcomePending}
               items={shownItems}
               isPending={users.isPending}
               error={users.error}
