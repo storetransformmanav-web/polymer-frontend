@@ -207,6 +207,7 @@ import {
   type ProductNoteList,
   type ProductNoteParams,
 } from './productNotes.ts'
+import { readProductRevise, type ProductReviseResult } from './productRevise.ts'
 
 export const ENDPOINTS = {
   emailTemplates: {
@@ -600,6 +601,8 @@ export const ENDPOINTS = {
     salesOrders: (id: string) => `/products/${encodeURIComponent(id)}/sales/orders`,
     /** `GET` everything recorded for one product, newest first: what changed, before / after, who, and where. */
     activity: (id: string) => `/products/${encodeURIComponent(id)}/activity`,
+    /** `POST` `{ activity_ids: [1–100 line ids] }`: puts those CRM changes back (a revise). */
+    reviseActivity: (id: string) => `/products/${encodeURIComponent(id)}/activity/revise`,
     /** `GET` Sage stock per variant, details, purchasing and what is missing (the Stock & deliveries tab). */
     operations: (id: string) => `/products/${encodeURIComponent(id)}/operations`,
     /** `GET` / `POST` the product's deliveries (stock on order). */
@@ -3706,6 +3709,12 @@ const productActivityItemSchema = z.object({
   changed_by: z.string().nullish(),
   push_status: z.string().nullish(),
   created_at: z.string().nullish(),
+  /** True when the Revise button may be shown for this line. */
+  can_revise: z.boolean().nullish(),
+  /** Why there is no Revise button (or "Already put back on …"); shown as the backend wrote it. */
+  revise_note: z.string().nullish(),
+  /** Lines saved together share this; it feeds "Revise all" and follows `GET /products/{id}/sync`. */
+  push_id: z.union([z.string(), z.number()]).nullish(),
 })
 
 const productActivityResponseSchema = z.object({
@@ -6292,6 +6301,24 @@ export const api = {
     ): Promise<ProductActivityResponse> {
       const data = await apiClient.get(ENDPOINTS.products.activity(id), { params })
       return productActivityResponseSchema.parse(data)
+    },
+
+    /**
+     * Revises (puts back) up to 100 recorded CRM changes. The answer has `revised[]`, `skipped[]` (each with
+     * a reason), `push_id` and a `message`; 409 = nothing could be revised, 404 = a line is not on this
+     * product, 403 = the role can't change products. Never retried.
+     */
+    async reviseActivity(
+      id: string,
+      activityIds: (string | number)[],
+      shop?: string,
+    ): Promise<ProductReviseResult> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.products.reviseActivity(id),
+        { activity_ids: activityIds },
+        { params: shop ? { shop } : undefined },
+      )
+      return readProductRevise(data)
     },
 
     /** Sage stock, details and purchasing per variant (`GET /products/{id}/operations`). */

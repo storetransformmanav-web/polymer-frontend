@@ -524,6 +524,15 @@ export function RefreshIcon(props: IconProps) {
   )
 }
 
+export function UndoIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M7.5 4 3.5 8l4 4" />
+      <path d="M3.5 8H12a4.5 4.5 0 0 1 0 9H8" />
+    </svg>
+  )
+}
+
 export function PencilIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

@@ -18,10 +18,14 @@ import {
   SearchIcon,
   StoreIcon,
   TagIcon,
+  UndoIcon,
   UploadIcon,
   UsersIcon,
+  SpinnerIcon,
   type IconProps,
 } from '../../../components/ui/icons.tsx'
+import { Dialog } from '../../../components/ui/Dialog.tsx'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField.tsx'
 import {
@@ -32,6 +36,7 @@ import {
 import { formatDate } from '../../../lib/format.ts'
 import { formatStoreClockAmPm } from '../../../lib/storeTime.ts'
 import { useProductActivity } from '../hooks/useProductActivity.ts'
+import { MAX_REVISE_LINES, useReviseActivity } from '../hooks/useReviseActivity.ts'
 import { productActivityValueText } from '../utils/productActivity.ts'
 
 const SKELETON_ROWS = 6
@@ -169,8 +174,21 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * where it was made, who made it and a chevron that opens the rest — the kind of change, the store, the
  * variant, whether it was sent to the store and the whole values. Everything is the backend's text.
  */
-function ActivityRow({ item }: { item: ProductActivityItem }) {
+function ActivityRow({
+  item,
+  canManage,
+  reviseGroup,
+  onRevise,
+}: {
+  item: ProductActivityItem
+  canManage: boolean
+  /** Every revisable CRM line saved together with this one (this row shows "Revise all" when 2 or more). */
+  reviseGroup: ProductActivityItem[]
+  onRevise: (items: ProductActivityItem[]) => void
+}) {
   const [open, setOpen] = useState(false)
+  const isCrm = (item.source ?? '').toLowerCase() === 'crm'
+  const note = item.revise_note?.trim() ?? ''
   const Icon =
     (item.field === 'online_store'
       ? StoreIcon
@@ -263,6 +281,31 @@ function ActivityRow({ item }: { item: ProductActivityItem }) {
             </span>
           </span>
 
+          {isCrm && canManage && (item.can_revise === true || note !== '') && (
+            <span className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                disabled={item.can_revise !== true}
+                title={item.can_revise === true ? undefined : note}
+                aria-label={`Revise ${title}`}
+                onClick={() => onRevise([item])}
+                className="border-border bg-bg text-text hover:border-accent disabled:hover:border-border inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[0.74rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <UndoIcon width={13} height={13} aria-hidden="true" />
+                Revise
+              </button>
+              {reviseGroup.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => onRevise(reviseGroup)}
+                  className="border-accent bg-accent inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[0.74rem] font-semibold text-white transition-opacity hover:opacity-90"
+                >
+                  Revise all ({reviseGroup.length})
+                </button>
+              )}
+            </span>
+          )}
+
           <button
             type="button"
             aria-expanded={open}
@@ -320,6 +363,90 @@ function Message({ children }: { children: ReactNode }) {
 const MESSAGE_BUTTON =
   'border-border bg-bg text-text hover:border-accent cursor-pointer rounded-lg border px-4 py-2 text-[0.82rem] font-semibold transition-colors'
 
+const SHOWN_CHANGES = 6
+
+/** The question before a revise: what will be put back, `old → new` read backwards. */
+function ReviseDialog({
+  items,
+  isRevising,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  items: ProductActivityItem[]
+  isRevising: boolean
+  error: string | null
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <Dialog
+      role="alertdialog"
+      title={
+        items.length === 1 ? 'Revise this change?' : `Revise ${items.length} changes?`
+      }
+      onClose={onCancel}
+      closeDisabled={isRevising}
+      footer={
+        <>
+          <button
+            type="button"
+            data-autofocus
+            disabled={isRevising}
+            onClick={onCancel}
+            className="border-border bg-bg text-text hover:border-accent inline-flex h-10 cursor-pointer items-center rounded-lg border px-4 text-[0.85rem] font-semibold disabled:pointer-events-none disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={isRevising}
+            onClick={onConfirm}
+            className="border-accent bg-accent inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-4 text-[0.85rem] font-semibold text-white hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+          >
+            {isRevising && (
+              <SpinnerIcon width={14} height={14} className="animate-spin" />
+            )}
+            Yes, revise
+          </button>
+        </>
+      }
+    >
+      <p>
+        {items.length === 1 ? 'This change is' : 'These changes are'} taken off and the
+        earlier {items.length === 1 ? 'value is' : 'values are'} put back. The revise is
+        also sent to Shopify.
+      </p>
+      <ul className="m-0 mt-3 flex list-none flex-col gap-1.5 p-0">
+        {items.slice(0, SHOWN_CHANGES).map((item) => (
+          <li
+            key={item.id}
+            className="border-border bg-surface flex flex-wrap items-center gap-x-2 gap-y-1 border px-3 py-2 text-[0.8rem]"
+          >
+            <strong className="font-semibold">
+              {item.field_label || humanize(item.field)}
+              {item.variant ? ` (${String(item.variant)})` : ''}
+            </strong>
+            <span className="text-text-muted line-through">
+              {productActivityValueText(item.new_value)}
+            </span>
+            <span aria-hidden="true">→</span>
+            <span className="font-semibold">
+              {productActivityValueText(item.old_value)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {items.length > SHOWN_CHANGES && (
+        <p className="text-text-muted mt-1.5 text-[0.78rem]">
+          + {items.length - SHOWN_CHANGES} more
+        </p>
+      )}
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </Dialog>
+  )
+}
+
 /**
  * A product's **Activity** tab (after the shared reference design): a bar with the **Change Group** and
  * **Source** filters and Reset, and under it a timeline of everything recorded for the product, newest
@@ -330,14 +457,55 @@ const MESSAGE_BUTTON =
 export function ProductActivityPanel({
   productId,
   shop,
+  canManage = false,
 }: {
   /** The product's CRM id (UUID). */
   productId: string
   /** The product's store key. */
   shop?: string
+  /** Whether the person may change products (Revise); the backend still decides. */
+  canManage?: boolean
 }) {
   const activity = useProductActivity(productId, shop, true)
   const { filters, data, items } = activity
+  const reviser = useReviseActivity(productId, shop)
+  const [revising, setRevising] = useState<ProductActivityItem[] | null>(null)
+  const [notice, setNotice] = useState<{ text: string; skipped: string[] } | null>(null)
+
+  // Lines saved together share a push_id: the first revisable CRM line of each such group carries "Revise all".
+  const groups = new Map<string, ProductActivityItem[]>()
+  for (const item of items) {
+    if (
+      (item.source ?? '').toLowerCase() === 'crm' &&
+      item.can_revise === true &&
+      item.push_id != null &&
+      String(item.push_id) !== ''
+    ) {
+      const key = String(item.push_id)
+      groups.set(key, [...(groups.get(key) ?? []), item].slice(0, MAX_REVISE_LINES))
+    }
+  }
+  const groupFor = (item: ProductActivityItem): ProductActivityItem[] => {
+    if (item.push_id == null) return []
+    const group = groups.get(String(item.push_id)) ?? []
+    return group[0]?.id === item.id ? group : []
+  }
+
+  const confirmRevise = async () => {
+    if (!revising) return
+    try {
+      const result = await reviser.revise(revising.map((item) => item.id))
+      setRevising(null)
+      setNotice({
+        text: result.message || 'Revised.',
+        skipped: result.skipped.map((entry) =>
+          [entry.id && `#${entry.id}`, entry.reason].filter(Boolean).join(': '),
+        ),
+      })
+    } catch {
+      // The question stays open and shows the backend's message.
+    }
+  }
 
   let body: ReactNode
   if (activity.error) {
@@ -397,7 +565,19 @@ export function ProductActivityPanel({
                 className="border-border bg-surface mb-2.5 ml-6 h-14 animate-pulse rounded-xl border"
               />
             ))
-          : items.map((item) => <ActivityRow key={item.id} item={item} />)}
+          : items.map((item) => (
+              <ActivityRow
+                key={item.id}
+                item={item}
+                canManage={canManage}
+                reviseGroup={groupFor(item)}
+                onRevise={(chosen) => {
+                  setNotice(null)
+                  reviser.reset()
+                  setRevising(chosen)
+                }}
+              />
+            ))}
       </ol>
     )
   }
@@ -447,7 +627,38 @@ export function ProductActivityPanel({
             </div>
           </div>
         </div>
+        {notice && (
+          <div
+            role="status"
+            className="bg-accent-tint text-accent border-border flex flex-wrap items-start gap-x-3 border-b px-4 py-2 text-[0.82rem] font-semibold"
+          >
+            <span className="flex-1">
+              {notice.text}
+              {notice.skipped.length > 0 && (
+                <span className="text-text-muted mt-1 block font-normal">
+                  Skipped: {notice.skipped.join(' · ')}
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-text-muted hover:text-text cursor-pointer border-none bg-transparent text-[0.78rem] font-semibold"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {body}
+        {revising && (
+          <ReviseDialog
+            items={revising}
+            isRevising={reviser.isRevising}
+            error={reviser.error}
+            onCancel={() => setRevising(null)}
+            onConfirm={() => void confirmRevise()}
+          />
+        )}
         {data && data.total > 0 && (
           <PaginationFooter
             page={data.page}

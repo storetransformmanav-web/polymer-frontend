@@ -442,6 +442,7 @@ export function ProductDetailsView({
             key={product.id}
             productId={product.id}
             shop={shop ?? undefined}
+            canManage={canManage}
           />
         )}
       </div>
