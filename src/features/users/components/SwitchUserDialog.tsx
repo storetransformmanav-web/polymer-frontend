@@ -11,7 +11,7 @@ const BUTTON =
   'inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-[0.85rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
 
 /**
- * "Switch to …?" with an optional reason, for the user's page and a row of the users list. Only
+ * "Switch to …?" with a required reason, for the user's page and a row of the users list. Only
  * "Yes, switch" sends anything; a refusal shows the backend's message and the window stays open.
  */
 export function SwitchUserDialog({
@@ -25,6 +25,7 @@ export function SwitchUserDialog({
   const [reason, setReason] = useState('')
   const reasonId = useId()
   const name = userName(user)
+  const noReason = reason.trim() === ''
 
   return (
     <Dialog
@@ -52,7 +53,8 @@ export function SwitchUserDialog({
           </button>
           <button
             type="button"
-            disabled={isSwitching}
+            disabled={isSwitching || noReason}
+            title={noReason ? 'Enter a reason first.' : undefined}
             onClick={() => void switchTo(user.id, reason.trim())}
             className={`${BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
           >
@@ -70,13 +72,15 @@ export function SwitchUserDialog({
       <p className="m-0">Use “Switch back” in the sidebar to return.</p>
       <div className="flex flex-col gap-1">
         <label htmlFor={reasonId} className="text-text text-[0.8rem] font-semibold">
-          Reason (optional)
+          Reason
         </label>
         <textarea
           id={reasonId}
           rows={3}
           maxLength={REASON_MAX}
           value={reason}
+          required
+          aria-required="true"
           disabled={isSwitching}
           onChange={(event) => setReason(event.target.value)}
           className="border-border bg-bg text-text focus:border-accent focus:outline-accent-tint w-full resize-none rounded-lg border px-2.5 py-2 text-[0.84rem] outline-none focus:outline-2"
