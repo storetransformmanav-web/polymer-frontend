@@ -160,7 +160,7 @@ export function MetafieldsSection({ product, draft, errors, onChange }: SectionP
                     id={`${prefix}-namespace`}
                     label="Namespace"
                     error={at('namespace')}
-                    hint="The group the detail belongs to, e.g. custom."
+                    hint="The group the detail belongs to, e.g. custom. 3 to 255 letters, numbers, - or _."
                     counter={{
                       value: field.namespace.trim().length,
                       max: LIMITS.metafieldNamespace,
@@ -182,7 +182,7 @@ export function MetafieldsSection({ product, draft, errors, onChange }: SectionP
                     id={`${prefix}-key`}
                     label="Key"
                     error={at('metaKey')}
-                    hint="The detail's name, e.g. unit_of_sale."
+                    hint="The detail's name, e.g. unit_of_sale. 2 to 64 letters, numbers, - or _."
                     counter={{
                       value: field.metaKey.trim().length,
                       max: LIMITS.metafieldKey,

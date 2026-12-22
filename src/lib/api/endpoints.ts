@@ -189,6 +189,25 @@ import {
  * Add a new endpoint here: path in `ENDPOINTS`, schema below, function in
  * `api`.
  */
+import {
+  readDeliveryList,
+  readDeliveryWrite,
+  readProductOperations,
+  type DeliveryCreateBody,
+  type DeliveryUpdateBody,
+  type ProductDeliveryList,
+  type ProductDeliveryParams,
+  type ProductOperations,
+} from './productOperations.ts'
+import {
+  readNoteList,
+  readNoteWrite,
+  type NoteCreateBody,
+  type NoteUpdateBody,
+  type ProductNoteList,
+  type ProductNoteParams,
+} from './productNotes.ts'
+
 export const ENDPOINTS = {
   emailTemplates: {
     /** `GET` every email, grouped into those sent to staff and to admin & HR. */
@@ -581,6 +600,18 @@ export const ENDPOINTS = {
     salesOrders: (id: string) => `/products/${encodeURIComponent(id)}/sales/orders`,
     /** `GET` everything recorded for one product, newest first: what changed, before / after, who, and where. */
     activity: (id: string) => `/products/${encodeURIComponent(id)}/activity`,
+    /** `GET` Sage stock per variant, details, purchasing and what is missing (the Stock & deliveries tab). */
+    operations: (id: string) => `/products/${encodeURIComponent(id)}/operations`,
+    /** `GET` / `POST` the product's deliveries (stock on order). */
+    deliveries: (id: string) => `/products/${encodeURIComponent(id)}/deliveries`,
+    /** `PATCH` one delivery: what has arrived. A record only — stock is not changed. */
+    delivery: (id: string, deliveryId: string) =>
+      `/products/${encodeURIComponent(id)}/deliveries/${encodeURIComponent(deliveryId)}`,
+    /** `GET` / `POST` the product's internal notes, pinned first then newest. */
+    notes: (id: string) => `/products/${encodeURIComponent(id)}/notes`,
+    /** `PATCH` or `DELETE` one note: change / pin it, or remove it. Its writer or an administrator only. */
+    note: (id: string, noteId: string) =>
+      `/products/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`,
   },
 } as const
 
@@ -6261,6 +6292,72 @@ export const api = {
     ): Promise<ProductActivityResponse> {
       const data = await apiClient.get(ENDPOINTS.products.activity(id), { params })
       return productActivityResponseSchema.parse(data)
+    },
+
+    /** Sage stock, details and purchasing per variant (`GET /products/{id}/operations`). */
+    async operations(id: string, shop?: string): Promise<ProductOperations> {
+      const data = await apiClient.get(ENDPOINTS.products.operations(id), {
+        params: shop ? { shop } : undefined,
+      })
+      return readProductOperations(data)
+    },
+
+    /** The product's deliveries, expected first (`GET /products/{id}/deliveries`). */
+    async deliveries(
+      id: string,
+      params: ProductDeliveryParams,
+    ): Promise<ProductDeliveryList> {
+      const data = await apiClient.get(ENDPOINTS.products.deliveries(id), { params })
+      return readDeliveryList(data)
+    },
+
+    /** Records a delivery on order (`POST`). Never retried — a repeat would add it twice. */
+    async addDelivery(id: string, body: DeliveryCreateBody) {
+      const data = await apiClient.post<unknown>(ENDPOINTS.products.deliveries(id), body)
+      return readDeliveryWrite(data)
+    },
+
+    /** Records what has arrived (`PATCH`). Never retried. Stock in Sage and Shopify is not changed. */
+    async updateDelivery(id: string, deliveryId: string, body: DeliveryUpdateBody) {
+      const data = await apiClient.patch<unknown>(
+        ENDPOINTS.products.delivery(id, deliveryId),
+        body,
+      )
+      return readDeliveryWrite(data)
+    },
+
+    /** The product's internal notes, pinned first then newest (`GET /products/{id}/notes`). */
+    async notes(id: string, params: ProductNoteParams): Promise<ProductNoteList> {
+      const data = await apiClient.get(ENDPOINTS.products.notes(id), { params })
+      return readNoteList(data)
+    },
+
+    /** Adds a note (`POST`). Never retried — a repeat would add it twice. */
+    async addNote(id: string, body: NoteCreateBody, shop?: string) {
+      const data = await apiClient.post<unknown>(ENDPOINTS.products.notes(id), body, {
+        params: shop ? { shop } : undefined,
+      })
+      return readNoteWrite(data)
+    },
+
+    /** Deletes a note (`DELETE`). Never retried. The text stays in the product's activity. */
+    async deleteNote(id: string, noteId: string, shop?: string) {
+      const data = await apiClient.delete<unknown>(ENDPOINTS.products.note(id, noteId), {
+        params: shop ? { shop } : undefined,
+      })
+      return readNoteWrite(data)
+    },
+
+    /** Changes a note's text and / or pins it (`PATCH`). Never retried. */
+    async updateNote(id: string, noteId: string, body: NoteUpdateBody, shop?: string) {
+      const data = await apiClient.patch<unknown>(
+        ENDPOINTS.products.note(id, noteId),
+        body,
+        {
+          params: shop ? { shop } : undefined,
+        },
+      )
+      return readNoteWrite(data)
     },
   },
 

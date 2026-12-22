@@ -48,6 +48,9 @@ import { ProductImage } from './ProductImage.tsx'
 import { LockAccessPanel } from './LockAccessPanel.tsx'
 import { ProductActivityPanel } from './ProductActivityPanel.tsx'
 import { ProductSalesPanel } from './ProductSalesPanel.tsx'
+import { ProductNotesPanel } from './ProductNotesPanel.tsx'
+import { ProductOperationsPanel } from './ProductOperationsPanel.tsx'
+import { useAccess } from '../../../hooks/useAccess.ts'
 import { DetailSkeleton as PanelSkeleton } from '../../../components/ui/DetailSection.tsx'
 
 const TAB_IDS = [
@@ -58,6 +61,8 @@ const TAB_IDS = [
   'seo',
   'metafields',
   'lock',
+  'operations',
+  'notes',
   'sales',
   'activity',
 ] as const
@@ -98,6 +103,7 @@ export function ProductDetailsView({
   onTabChange,
 }: ProductDetailsViewProps) {
   const details = useProductDetails(id)
+  const { canManage } = useAccess('products')
   const { product, preview } = details
   // Pictures just chosen from the computer wait here for the store's copies (see useLocalMedia).
   useLocalMediaSync(product)
@@ -169,6 +175,10 @@ export function ProductDetailsView({
     { id: 'metafields', label: 'Metafields', count: metafieldCount || undefined },
     // Who can open the product when it is locked (the same data as Lock Management).
     { id: 'lock', label: 'Lock Access' },
+    // Sage stock per variant and the deliveries on order.
+    { id: 'operations', label: 'Stock & deliveries' },
+    // Internal notes for staff, pinned first then newest.
+    { id: 'notes', label: 'Notes' },
     // What it sold in a period: totals, trend, variants and top customers.
     { id: 'sales', label: 'Sales History' },
     // Everything recorded for the product: what changed, before / after, who and where.
@@ -353,12 +363,14 @@ export function ProductDetailsView({
                     : 'text-text-muted hover:text-text border-transparent'
                 }`}
               >
-                {item.id === 'metafields' ? (
+                {item.id === 'metafields' || item.id === 'operations' ? (
                   <span className="flex flex-col items-start leading-tight">
                     {item.label}
-                    {/* <span className="text-danger text-[0.65rem] font-normal">
-                      Under Progress
-                    </span> */}
+                    {item.id === 'operations' && (
+                      <span className="text-danger text-[0.65rem] font-normal">
+                        In progress
+                      </span>
+                    )}
                   </span>
                 ) : (
                   item.label
@@ -402,6 +414,22 @@ export function ProductDetailsView({
           <MetafieldsPanel product={product} onSaved={onSaved} />
         )}
         {product && tab === 'lock' && <LockAccessPanel product={product} />}
+        {product && tab === 'operations' && (
+          <ProductOperationsPanel
+            key={product.id}
+            productId={product.id}
+            shop={shop ?? undefined}
+            canManage={canManage}
+          />
+        )}
+        {product && tab === 'notes' && (
+          <ProductNotesPanel
+            key={product.id}
+            productId={product.id}
+            shop={shop ?? undefined}
+            canManage={canManage}
+          />
+        )}
         {product && tab === 'sales' && (
           <ProductSalesPanel
             key={product.id}

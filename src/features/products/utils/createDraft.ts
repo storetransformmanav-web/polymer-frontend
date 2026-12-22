@@ -1,4 +1,5 @@
 import { validateMetafieldValue } from './metafieldValues.ts'
+import { keyProblem, namespaceProblem } from './metafieldNames.ts'
 import { sanitizeHtml } from '../../../lib/sanitizeHtml.ts'
 import type {
   InventoryPolicy,
@@ -490,18 +491,8 @@ export function validateCreateDraft(draft: CreateDraft): DraftErrors {
   draft.metafields.forEach((field, index) => {
     const at = (name: string) => `metafields.${index}.${name}`
     if (field.metaKey.trim() === '' && field.value.trim() === '') return
-    put(
-      at('namespace'),
-      field.namespace.trim()
-        ? tooLong('The namespace', field.namespace, CREATE_LIMITS.metafieldNamespace)
-        : 'Enter a namespace',
-    )
-    put(
-      at('metaKey'),
-      field.metaKey.trim()
-        ? tooLong('The key', field.metaKey, CREATE_LIMITS.metafieldKey)
-        : 'Enter a key',
-    )
+    put(at('namespace'), namespaceProblem(field.namespace))
+    put(at('metaKey'), keyProblem(field.metaKey))
     put(
       at('type'),
       field.type.trim()

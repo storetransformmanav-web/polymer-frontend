@@ -1,4 +1,5 @@
 import { validateMetafieldValue } from './metafieldValues.ts'
+import { keyProblem, namespaceProblem } from './metafieldNames.ts'
 import { sanitizeHtml } from '../../../lib/sanitizeHtml.ts'
 import {
   INVENTORY_POLICIES,
@@ -1198,16 +1199,11 @@ export function validateDraft(product: ProductDetail, draft: ProductDraft): Draf
 
     if (field.isNew) {
       const name = `${field.variantId ?? ''}:${field.namespace.trim()}.${field.metaKey.trim()}`
-      put(
-        at('namespace'),
-        field.namespace.trim()
-          ? tooLong('The namespace', field.namespace, LIMITS.metafieldNamespace)
-          : 'Enter a namespace',
-      )
+      put(at('namespace'), namespaceProblem(field.namespace))
       put(
         at('metaKey'),
         field.metaKey.trim()
-          ? (tooLong('The key', field.metaKey, LIMITS.metafieldKey) ??
+          ? (keyProblem(field.metaKey) ??
               (isManagedElsewhere(field.namespace.trim(), field.metaKey.trim())
                 ? 'This detail is edited in the Description or SEO card'
                 : taken.has(name) ||

@@ -533,6 +533,15 @@ export function PencilIcon(props: IconProps) {
   )
 }
 
+/** A drawing pin; pass `fill="currentColor"` for the pinned (filled) look. */
+export function PinIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M10 14v4.5M7.2 3h5.6l-.8 5.4L14.8 11v2.2H5.2V11L8 8.4 7.2 3Z" />
+    </svg>
+  )
+}
+
 export function ColumnsIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>
