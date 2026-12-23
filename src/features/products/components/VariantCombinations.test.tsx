@@ -96,7 +96,6 @@ const PRODUCT = {
 
 /** The picture card, the unit-price card and the chosen variant's details. */
 const picture = () => within(screen.getByRole('figure'))
-const price = () => within(screen.getByRole('region', { name: 'Unit price' }))
 const details = (name: string) =>
   within(screen.getByRole('region', { name: `Details of ${name}` }))
 /** Chooses a variant from the dropdown ("Medium / Red"). */
@@ -134,15 +133,14 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks())
 
 describe('the Variants tab', () => {
-  it('has no table: a picture, a unit price and a details card for the chosen variant', () => {
+  it('has no table: a picture and a details card for the chosen variant', () => {
     renderWithProviders(<VariantsPanel product={PRODUCT} />)
 
     expect(screen.queryByRole('table')).toBeNull()
     expect(
       screen.getByRole('figure', { name: 'Picture of Small / Red' }),
     ).toBeInTheDocument()
-    expect(price().getByText('£50.00')).toBeInTheDocument()
-    expect(price().getByText('25 in stock')).toBeInTheDocument()
+    expect(details('Small / Red').getByText('£50.00')).toBeInTheDocument()
     // Text buttons open the editor; the Edit button carries a small pencil.
     expect(screen.getByRole('button', { name: 'Edit variants' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add variant' })).toBeInTheDocument()
@@ -156,16 +154,14 @@ describe('the Variants tab', () => {
     expect(
       screen.getByRole('figure', { name: 'Picture of Medium / Red' }),
     ).toBeInTheDocument()
-    expect(price().getByText('£62.00')).toBeInTheDocument()
-    expect(price().getByText('Out of stock')).toBeInTheDocument()
+    expect(details('Medium / Red').getByText('£62.00')).toBeInTheDocument()
     const fields = details('Medium / Red')
     expect(fields.getByRole('button', { name: 'SKU-3' })).toBeInTheDocument()
     expect(fields.getByText('250 g')).toBeInTheDocument()
     expect(fields.getByText('Stops selling')).toBeInTheDocument()
 
     await choose(user, 'Small / Black')
-    expect(price().getByText('£200.00')).toBeInTheDocument()
-    expect(price().getByText('10 in stock')).toBeInTheDocument()
+    expect(details('Small / Black').getByText('£200.00')).toBeInTheDocument()
   })
 
   it('changes a value by double-clicking it, after "Are you sure?"', async () => {

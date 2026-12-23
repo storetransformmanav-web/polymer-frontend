@@ -19,21 +19,18 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import { safeUrl } from '../../../lib/safeUrl.ts'
-import { formatPrice } from '../../../lib/format.ts'
 import type { ProductDetail, ProductVariant } from '../../../lib/api/endpoints.ts'
 import type { SavedHandler } from '../hooks/useSectionEdit.ts'
 import { countryName } from '../../../lib/countries.ts'
 import { variantImageId } from '../utils/editDraft.ts'
 import { toSlides, type LightboxSlide } from '../utils/slides.ts'
-import { variantStock } from '../utils/stock.ts'
 import { VariantEditPage } from './edit/VariantEditPage.tsx'
-import { StockCell, VariantFieldCell } from './InlineEdits.tsx'
+import { VariantFieldCell } from './InlineEdits.tsx'
 import { ProductImage } from './ProductImage.tsx'
 import { ProductLightbox } from './ProductLightbox.tsx'
 import { VariantImageDialog } from './VariantImageDialog.tsx'
 import { VariantKpis, VariantStockSection } from './VariantStockSection.tsx'
 
-const num = (value: number) => value.toLocaleString('en-GB')
 /** Add variant, Edit variants and Edit options in the Variants card: one size, side by side. */
 const CARD_BUTTON =
   'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.8rem] font-semibold transition-colors'
@@ -131,11 +128,6 @@ export function VariantCombinations({
     product.variants.find((candidate) => candidate.id === selectedId) ??
     product.variants[0]
   const title = variant.title ?? 'Variant'
-  const currency = variant.currency ?? product.currency
-  const stock = variantStock(variant)
-  const out = (stock ?? 0) <= 0
-  const onlyLevel =
-    variant.inventory_levels.length === 1 ? variant.inventory_levels[0] : null
   const src = safeUrl(variant.image_url)
 
   // The lightbox: the product's pictures, opened on the variant's own; a picture that is not
@@ -188,34 +180,6 @@ export function VariantCombinations({
               </button>
             </div>
           </figure>
-
-          <section
-            aria-label="Unit price"
-            className="border-border-strong bg-accent-tint/30 flex flex-col gap-1 rounded-xl border px-4 py-3"
-          >
-            <p className="text-text-muted text-[0.68rem] font-bold tracking-wide uppercase">
-              Unit price
-            </p>
-            <p className="flex flex-wrap items-baseline gap-x-2.5 text-[1.7rem] leading-tight font-bold">
-              {formatPrice(variant.price, currency)}
-              {variant.compare_at_price &&
-                Number(variant.compare_at_price) > Number(variant.price) && (
-                  <span className="text-text-muted text-[0.95rem] font-medium line-through">
-                    {formatPrice(variant.compare_at_price, currency)}
-                  </span>
-                )}
-            </p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-1.5">
-              {out ? (
-                <Badge tone="danger">Out of stock</Badge>
-              ) : (
-                <Badge tone="success">{`${num(stock ?? 0)} in stock`}</Badge>
-              )}
-              {variant.available_for_sale === false && (
-                <Badge tone="neutral">Unavailable</Badge>
-              )}
-            </p>
-          </section>
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
@@ -278,6 +242,9 @@ export function VariantCombinations({
           <section aria-label={`Details of ${title}`} className={CARD}>
             <div className="border-border-strong bg-accent-tint/40 flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3">
               <h3 className="m-0 text-[1rem] font-semibold">{title}</h3>
+              {variant.available_for_sale === false && (
+                <Badge tone="neutral">Unavailable</Badge>
+              )}
               {variant.selected_options && variant.selected_options.length > 0 && (
                 <span
                   aria-label="Options"
@@ -363,30 +330,6 @@ export function VariantCombinations({
                 <Field label="Charge tax">{yesNo(variant.taxable)}</Field>
               </Cell>
 
-              <Cell icon={BoxesIcon}>
-                <Field label="Available">
-                  {onlyLevel ? (
-                    <StockCell
-                      product={product}
-                      variant={variant}
-                      level={onlyLevel}
-                      align="left"
-                      onSaved={onSaved}
-                    />
-                  ) : (
-                    <span
-                      title={
-                        variant.inventory_levels.length > 1
-                          ? 'Several locations: change them on the Inventory tab'
-                          : undefined
-                      }
-                      className={out ? 'text-danger' : ''}
-                    >
-                      {stock === null ? '' : num(stock)}
-                    </span>
-                  )}
-                </Field>
-              </Cell>
               <Cell icon={BoxesIcon}>
                 <Field label="When out of stock">
                   {variant.inventory_policy?.toUpperCase() === 'CONTINUE'

@@ -1,15 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import type { BadgeTone } from '../../../components/ui/badgeTones.ts'
-import {
-  AlertTriangleIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  PlusIcon,
-  StoreIcon,
-  TruckIcon,
-} from '../../../components/ui/icons.tsx'
-import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
+import { AlertTriangleIcon, PlusIcon, TruckIcon } from '../../../components/ui/icons.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import type { ProductDelivery } from '../../../lib/api/productOperations.ts'
@@ -72,34 +64,6 @@ export function ProductOperationsPanel({
   const [notice, setNotice] = useState<string | null>(null)
   const data = operations.data
 
-  const kpis: Kpi[] = [
-    {
-      label: 'In stock',
-      value: figure(data?.totals.inStock ?? null),
-      icon: CheckCircleIcon,
-      tone: 'good',
-    },
-    {
-      label: 'Allocated',
-      value: figure(data?.totals.allocated ?? null),
-      icon: ClockIcon,
-    },
-    { label: 'Free', value: figure(data?.totals.free ?? null), icon: CheckCircleIcon },
-    { label: 'On order', value: figure(data?.totals.onOrder ?? null), icon: TruckIcon },
-    {
-      label: 'Website stock',
-      value: figure(data?.totals.website ?? null),
-      icon: StoreIcon,
-    },
-    {
-      label: 'Next delivery',
-      value: data ? dayText(data.nextDelivery) : '—',
-      icon: TruckIcon,
-    },
-  ]
-  const missingCount =
-    data?.variants.filter((variant) => variant.missing.length > 0).length ?? 0
-
   if (operations.error) {
     return (
       <Message>
@@ -137,32 +101,12 @@ export function ProductOperationsPanel({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <h3 className="m-0 text-[0.95rem] font-semibold">Stock summary</h3>
-        {data?.sageDataAsOf && (
-          <span className="border-border bg-bg text-text-muted px-2.5 py-1 text-[0.75rem]">
-            Sage data as of {dayText(data.sageDataAsOf)}
-          </span>
-        )}
-        {data && missingCount > 0 && (
-          <p className="bg-warning-bg text-warning m-0 flex items-center gap-1.5 px-2.5 py-1 text-[0.78rem]">
-            <AlertTriangleIcon width={14} height={14} className="shrink-0" />
-            <span>
-              <strong>Some information is missing</strong> on {missingCount}{' '}
-              {missingCount === 1 ? 'variant' : 'variants'}. See each variant on the
-              Variants tab.
-            </span>
-          </p>
-        )}
-        {data && data.variants.length > 0 && missingCount === 0 && (
-          <span className="border-accent/40 bg-accent-tint text-accent inline-flex items-center gap-1.5 border px-2.5 py-1 text-[0.78rem] font-bold">
-            <CheckCircleIcon width={14} height={14} />
-            All details filled in
-          </span>
-        )}
-      </div>
-
-      <KpiCards items={kpis} compact />
+      {data?.sageDataAsOf && (
+        <p className="text-text-muted m-0 text-[0.78rem]">
+          Sage data as of {dayText(data.sageDataAsOf)}. The stock figures and details of
+          each variant are on the Variants tab.
+        </p>
+      )}
 
       <section
         aria-label="Deliveries"

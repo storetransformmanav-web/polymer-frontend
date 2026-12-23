@@ -86,9 +86,7 @@ describe('ProductOperationsPanel', () => {
     vi.spyOn(api.products, 'operations').mockResolvedValue(operations)
     vi.spyOn(api.products, 'deliveries').mockResolvedValue(deliveries)
     renderWithProviders(<ProductOperationsPanel productId="p1" shop="uk" canManage />)
-    expect(
-      await screen.findByText('Some information is missing', { selector: 'strong' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/Sage data as of/)).toBeInTheDocument()
     expect(await screen.findByText('40871')).toBeInTheDocument()
     expect(screen.queryByText('Stock by variant')).toBeNull()
   })
