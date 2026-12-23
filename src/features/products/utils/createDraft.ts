@@ -68,6 +68,10 @@ export const METAFIELD_TYPES = [
   'json',
   'single_line_text_field',
   'multi_line_text_field',
+  'number_integer',
+  'number_decimal',
+  'list.number_integer',
+  'list.number_decimal',
 ] as const
 
 export interface CreateOptionDraft {

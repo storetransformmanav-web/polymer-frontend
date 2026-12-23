@@ -1278,43 +1278,57 @@ function MetafieldsView({ product }: { product: ProductDetail }) {
                 ? { kind: 'text', text: row.value ?? formatted.text }
                 : formatted
             const raw = rawMetafieldValue(row.type, row.value)
+            // A heading names who the rows below belong to (the whole product, or a variant),
+            // so the same key on several variants is never an unlabelled repeat.
+            const startsGroup =
+              index === 0 || rows[index - 1]?.appliesTo !== row.appliesTo
             return (
-              <tr
-                key={`${row.namespace}.${row.key}-${index}`}
-                className="border-border even:bg-surface border-b align-top last:border-b-0"
-              >
-                <td className={`${TD} whitespace-normal`}>
-                  <span className="font-semibold break-all">{row.key}</span>
-                </td>
-                <td className={`${TD} max-w-md min-w-56 whitespace-normal`}>
-                  {isSections && sections ? (
-                    <div className="flex flex-col gap-1.5">
-                      <p>
-                        {sections.sections.length}{' '}
-                        {sections.sections.length === 1 ? 'section' : 'sections'}:{' '}
-                        {sections.sections.map((section) => section.title).join(', ')}
-                      </p>
-                      <p className="text-text-muted text-[0.78rem] leading-snug">
-                        Shown in the Description card on the Overview tab. The rest of
-                        this detail is the description app&apos;s look (colours, fonts,
-                        spacing).
-                      </p>
-                    </div>
-                  ) : (
-                    <MetafieldValue display={display} />
-                  )}
-                  {raw && (
-                    <button
-                      type="button"
-                      aria-label={`View details of ${metafieldName(row.namespace, row.key)}`}
-                      onClick={() => setViewing(index)}
-                      className="text-accent hover:text-accent-hover mt-1.5 inline-flex cursor-pointer items-center border-none bg-transparent p-0 text-[0.78rem] font-semibold"
+              <Fragment key={`${row.namespace}.${row.key}-${index}`}>
+                {startsGroup && (
+                  <tr className="bg-table-head/50 border-border border-b">
+                    <th
+                      colSpan={2}
+                      scope="colgroup"
+                      className="text-text px-3 py-2 text-left text-[0.8rem] font-bold"
                     >
-                      View details
-                    </button>
-                  )}
-                </td>
-              </tr>
+                      {row.appliesTo}
+                    </th>
+                  </tr>
+                )}
+                <tr className="border-border even:bg-surface border-b align-top last:border-b-0">
+                  <td className={`${TD} whitespace-normal`}>
+                    <span className="font-semibold break-all">{row.key}</span>
+                  </td>
+                  <td className={`${TD} max-w-md min-w-56 whitespace-normal`}>
+                    {isSections && sections ? (
+                      <div className="flex flex-col gap-1.5">
+                        <p>
+                          {sections.sections.length}{' '}
+                          {sections.sections.length === 1 ? 'section' : 'sections'}:{' '}
+                          {sections.sections.map((section) => section.title).join(', ')}
+                        </p>
+                        <p className="text-text-muted text-[0.78rem] leading-snug">
+                          Shown in the Description card on the Overview tab. The rest of
+                          this detail is the description app&apos;s look (colours, fonts,
+                          spacing).
+                        </p>
+                      </div>
+                    ) : (
+                      <MetafieldValue display={display} />
+                    )}
+                    {raw && (
+                      <button
+                        type="button"
+                        aria-label={`View details of ${metafieldName(row.namespace, row.key)}`}
+                        onClick={() => setViewing(index)}
+                        className="text-accent hover:text-accent-hover mt-1.5 inline-flex cursor-pointer items-center border-none bg-transparent p-0 text-[0.78rem] font-semibold"
+                      >
+                        View details
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              </Fragment>
             )
           })}
         </tbody>

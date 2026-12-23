@@ -50,11 +50,33 @@ export function MetafieldsSection({ product, draft, errors, onChange }: SectionP
     })),
   ]
 
+  // Details this product already has (its own and its variants'), once each: choosing one fills in
+  // the namespace, key and kind exactly, so a new value lands on a detail the store knows (one
+  // with a definition) instead of a mistyped, unlisted one.
+  const known = new Map<string, { value: string; label: string }>()
+  for (const field of draft.metafields) {
+    if (field.isNew) continue
+    const value = `${field.namespace}.${field.metaKey}|${field.type}`
+    if (!known.has(value)) {
+      known.set(value, {
+        value,
+        label: `${metafieldName(field.namespace, field.metaKey)} · ${field.namespace}.${field.metaKey}`,
+      })
+    }
+  }
+  const knownOptions = [...known.values()]
+
   return (
     <div className="flex flex-col gap-3">
       <p className="text-text-muted text-[0.82rem] leading-snug">
         Change a value, remove a detail, or add a new one. The description sections and
         the SEO title and description are edited in their own cards.
+      </p>
+      <p className="text-text-muted text-[0.78rem] leading-snug">
+        The store&apos;s admin lists only details that have a definition. A new detail
+        with a namespace and key the store does not know is saved, but is not shown there
+        — to fill one the store already uses, choose it from the list or copy its
+        namespace, key and kind exactly.
       </p>
 
       {errors.metafields && (
@@ -129,6 +151,33 @@ export function MetafieldsSection({ product, draft, errors, onChange }: SectionP
 
               {field.isNew && (
                 <div className="mb-3 grid grid-cols-1 gap-3 min-[560px]:grid-cols-2">
+                  {knownOptions.length > 0 && (
+                    <div className="min-[560px]:col-span-2">
+                      <EditField id={`${prefix}-existing`} label="Use an existing detail">
+                        <ListSelect
+                          id={`${prefix}-existing`}
+                          label="Use an existing detail"
+                          large
+                          value={`${field.namespace}.${field.metaKey}|${field.type}`}
+                          options={[
+                            { value: '', label: 'Choose one this product already has' },
+                            ...knownOptions,
+                          ]}
+                          onChange={(choice) => {
+                            if (!choice) return
+                            const [name = '', type = ''] = choice.split('|')
+                            const dot = name.indexOf('.')
+                            update(index, {
+                              namespace: name.slice(0, dot),
+                              metaKey: name.slice(dot + 1),
+                              type,
+                              value: '',
+                            })
+                          }}
+                        />
+                      </EditField>
+                    </div>
+                  )}
                   <EditField id={`${prefix}-applies`} label="Applies to">
                     <ListSelect
                       id={`${prefix}-applies`}
