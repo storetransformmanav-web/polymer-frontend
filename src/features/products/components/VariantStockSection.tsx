@@ -2,17 +2,19 @@ import { useMemo, useState } from 'react'
 import { DETAIL_CARD as CARD } from '../../../components/ui/DetailSection.tsx'
 import {
   AlertTriangleIcon,
+  BoxesIcon,
   CheckCircleIcon,
+  ClockIcon,
+  TruckIcon,
   ChevronDownIcon,
 } from '../../../components/ui/icons.tsx'
 import { plainName } from '../../../lib/api/productOperations.ts'
 import type {
   DetailField,
   DetailFields,
-  MissingReason,
   OperationsFact,
-  OperationsVariant,
 } from '../../../lib/api/productOperations.ts'
+import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { useDetailFields, useProductOperations } from '../hooks/useProductOperations.ts'
 import { dayText, figure, SHOWN_ELSEWHERE } from '../utils/operationsFormat.ts'
 
@@ -149,71 +151,6 @@ function GroupedFacts({
   )
 }
 
-/**
- * What is still empty, grouped by the backend's own reason text ("Not in Sage: …", "Only kept in the CRM:
- * staff enter it here."). A field the backend lists without a reason goes in a last group of its own.
- */
-function MissingBlock({ variant, names }: { variant: OperationsVariant; names: Names }) {
-  const groups = new Map<string, string[]>()
-  const reasoned = new Set<string>()
-  const add = (reason: MissingReason) => {
-    reasoned.add(reason.field)
-    const list = groups.get(reason.message) ?? []
-    list.push(names.label(reason.field))
-    groups.set(reason.message, list)
-  }
-  variant.missingReasons.forEach(add)
-  const noReason = variant.missing
-    .filter((key) => !reasoned.has(key))
-    .map((key) => names.label(key))
-  const chip =
-    'border-warning/40 bg-warning-bg text-text rounded-full border px-2.5 py-0.5 text-[0.72rem] font-semibold'
-  return (
-    <div className="border-warning/40 bg-warning-bg/40 border text-[0.8rem]">
-      <p className="text-warning border-warning/30 m-0 border-b px-3 py-2.5 text-[0.85rem] font-bold">
-        Still to fill in ({variant.missing.length})
-      </p>
-      <div className="flex flex-col gap-2 p-2.5">
-        {[...groups.entries()].map(([message, fields]) => (
-          <div
-            key={message}
-            className="border-border bg-surface flex flex-col gap-2 border p-2.5"
-          >
-            <p className="m-0 flex items-start gap-2 leading-snug">
-              <span
-                aria-hidden="true"
-                className="bg-warning mt-1.5 h-2 w-2 shrink-0 rounded-full"
-              />
-              <span className="flex-1">{message}</span>
-              <span className="border-border rounded-full border px-2 text-[0.7rem] font-bold">
-                {fields.length}
-              </span>
-            </p>
-            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {fields.map((field) => (
-                <li key={field} className={chip}>
-                  {field}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-        {noReason.length > 0 && (
-          <div className="border-border bg-surface border p-2.5">
-            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {noReason.map((field) => (
-                <li key={field} className={chip}>
-                  {field}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
 /** The backend's labels and source names for the details fields (plain words made from the key until they arrive). */
 function useFieldNames(): Names {
   const detailFields = useDetailFields()
@@ -253,16 +190,6 @@ export function VariantStockSection({
     data?.variants.find(
       (candidate) => candidate.id !== '' && candidate.id === variantId,
     ) ?? (sku ? data?.variants.find((candidate) => candidate.sku === sku) : undefined)
-
-  const cells: { label: string; value: string; tone?: string }[] = variant
-    ? [
-        { label: 'In stock', value: figure(variant.inStock) },
-        { label: 'Allocated', value: figure(variant.allocated) },
-        { label: 'Free', value: figure(variant.free), tone: 'text-accent' },
-        { label: 'On order', value: figure(variant.onOrder) },
-        { label: 'Next delivery', value: dayText(variant.nextDelivery) },
-      ]
-    : []
 
   return (
     <section aria-label="Stock and details" className={CARD}>
@@ -325,29 +252,6 @@ export function VariantStockSection({
             </p>
           ) : (
             <>
-              <dl className="m-0 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
-                {cells.map((cell) => (
-                  <div
-                    key={cell.label}
-                    className="border-border-strong bg-accent-tint/30 flex flex-col gap-0.5 rounded-xl border px-3 py-2"
-                  >
-                    <dt className="text-text-muted text-[0.65rem] font-bold uppercase">
-                      {cell.label}
-                    </dt>
-                    <dd
-                      className={`m-0 text-[1.05rem] font-bold tabular-nums ${cell.tone ?? ''}`}
-                    >
-                      {cell.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {variant.reorderLevel !== null && (
-                <p className="text-text-muted m-0 text-[0.8rem]">
-                  Reorder level:{' '}
-                  <strong className="text-text">{figure(variant.reorderLevel)}</strong>
-                </p>
-              )}
               <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
                 {names.fields ? (
                   <>
@@ -377,13 +281,81 @@ export function VariantStockSection({
                   </>
                 )}
               </div>
-              {variant.missing.length > 0 && (
-                <MissingBlock variant={variant} names={names} />
-              )}
             </>
           )}
         </div>
       )}
     </section>
   )
+}
+
+/**
+ * The chosen variant's Sage stock as figure cards (In stock, Allocated, Free, On order, Next delivery and,
+ * when Sage has one, Reorder level), drawn at the top of the Variants tab. Same cached answer as the
+ * Stock & details card; a dash until it arrives or when the variant is not in Sage.
+ */
+export function VariantKpis({
+  productId,
+  shop,
+  variantId,
+  sku,
+}: {
+  productId: string
+  shop?: string
+  variantId: string
+  sku?: string | null
+}) {
+  const operations = useProductOperations(productId, shop)
+  const data = operations.data
+  const variant =
+    data?.variants.find(
+      (candidate) => candidate.id !== '' && candidate.id === variantId,
+    ) ?? (sku ? data?.variants.find((candidate) => candidate.sku === sku) : undefined)
+  const items: Kpi[] = [
+    {
+      label: 'In stock',
+      value: figure(variant?.inStock ?? null),
+      icon: CheckCircleIcon,
+      tone: 'good',
+      info: 'Units in the warehouse now, as recorded in Sage.',
+    },
+    {
+      label: 'Allocated',
+      value: figure(variant?.allocated ?? null),
+      icon: ClockIcon,
+      info: 'Units already promised to customer orders and not yet sent.',
+    },
+    {
+      label: 'Free to sell',
+      value: figure(variant?.free ?? null),
+      icon: BoxesIcon,
+      info: 'In stock minus allocated: what is still available for new orders.',
+    },
+    {
+      label: 'On order',
+      value: figure(variant?.onOrder ?? null),
+      icon: TruckIcon,
+      info: 'Units ordered from suppliers that have not arrived yet.',
+    },
+    {
+      label: 'Next delivery',
+      value: variant
+        ? variant.nextDelivery === ''
+          ? 'None due'
+          : dayText(variant.nextDelivery)
+        : '—',
+      icon: TruckIcon,
+      info: 'The earliest date a supplier delivery is expected.',
+    },
+  ]
+  if (variant && variant.reorderLevel !== null) {
+    items.push({
+      label: 'Reorder level',
+      value: figure(variant.reorderLevel),
+      icon: AlertTriangleIcon,
+      tone: (variant.free ?? Infinity) <= variant.reorderLevel ? 'warning' : 'default',
+      info: 'When free stock falls to this number, it is time to order more.',
+    })
+  }
+  return <KpiCards items={items} compact />
 }

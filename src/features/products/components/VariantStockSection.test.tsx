@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../lib/api/endpoints.ts'
 import { readProductOperations } from '../../../lib/api/productOperations.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
-import { VariantStockSection } from './VariantStockSection.tsx'
+import { VariantKpis, VariantStockSection } from './VariantStockSection.tsx'
 
 const operations = readProductOperations({
   operations: {
@@ -33,16 +33,26 @@ const operations = readProductOperations({
 
 afterEach(() => vi.restoreAllMocks())
 
+describe('VariantKpis', () => {
+  it("shows the variant's Sage stock as figure cards", async () => {
+    vi.spyOn(api.products, 'operations').mockResolvedValue(operations)
+    renderWithProviders(<VariantKpis productId="p1" shop="uk" variantId="v1" />)
+    expect(await screen.findByText('4,200')).toBeInTheDocument()
+    expect(screen.getByText('In stock')).toBeInTheDocument()
+    expect(screen.getByText('Free to sell')).toBeInTheDocument()
+    expect(screen.getByText('None due')).toBeInTheDocument()
+    expect(screen.getByText('2,900')).toBeInTheDocument()
+  })
+})
+
 describe('VariantStockSection', () => {
   it("shows the chosen variant's stock, grouped details and what is missing", async () => {
     vi.spyOn(api.products, 'operations').mockResolvedValue(operations)
     renderWithProviders(<VariantStockSection productId="p1" shop="uk" variantId="v1" />)
     expect(await screen.findByText('A-14-2')).toBeInTheDocument()
-    expect(screen.getByText('4,200')).toBeInTheDocument()
     expect(screen.getByText('300 × 200 × 100')).toBeInTheDocument()
     expect(screen.getByText('Greenpack Ltd (GRE001)')).toBeInTheDocument()
-    expect(screen.getByText('Only kept in the CRM.')).toBeInTheDocument()
-    expect(screen.getByText('Pallet quantity', { selector: 'li' })).toBeInTheDocument()
+    expect(screen.queryByText('Still to fill in', { exact: false })).toBeNull()
   })
 
   it('finds the variant by SKU and says so when Sage has none', async () => {

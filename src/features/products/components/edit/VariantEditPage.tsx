@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Badge } from '../../../../components/ui/Badge.tsx'
 import { ConfirmCancelDialog } from '../../../../components/ui/ConfirmCancelDialog.tsx'
 import { FormMessage } from '../../../../components/ui/FormMessage.tsx'
-import { ArrowLeftIcon, BoxesIcon, PencilIcon } from '../../../../components/ui/icons.tsx'
+import { ArrowLeftIcon, PencilIcon } from '../../../../components/ui/icons.tsx'
 import { OpenTabsBar } from '../../../../components/ui/OpenTabsBar.tsx'
 import { SelectField } from '../../../../components/ui/SelectField.tsx'
 import {
@@ -366,138 +366,131 @@ export function VariantEditPage({
                 checked={variant.requiresShipping}
                 onChange={(requiresShipping) => update({ requiresShipping })}
               />
-              {variant.requiresShipping ? (
-                <div className="flex flex-col gap-3">
-                  {/* Weight: one box and its unit. */}
-                  <div className="grid max-w-sm grid-cols-[minmax(0,1fr)_7rem] items-end gap-2">
-                    <EditField id={`${id}-weight`} label="Weight" error={at('weight')}>
-                      <input
-                        maxLength={MAX_TEXT}
-                        id={`${id}-weight`}
-                        inputMode="decimal"
-                        autoComplete="off"
-                        value={variant.weight}
-                        placeholder="0"
-                        aria-invalid={at('weight') ? true : undefined}
-                        onChange={(event) => update({ weight: event.target.value })}
-                        className={FIELD_INPUT}
-                      />
-                    </EditField>
+              {/* Weight, packed size and customs always show, so they can be filled in at once. */}
+              <div className="flex flex-col gap-3">
+                {/* Weight: one box and its unit. */}
+                <div className="grid max-w-sm grid-cols-[minmax(0,1fr)_7rem] items-end gap-2">
+                  <EditField id={`${id}-weight`} label="Weight" error={at('weight')}>
+                    <input
+                      maxLength={MAX_TEXT}
+                      id={`${id}-weight`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={variant.weight}
+                      placeholder="0"
+                      aria-invalid={at('weight') ? true : undefined}
+                      onChange={(event) => update({ weight: event.target.value })}
+                      className={FIELD_INPUT}
+                    />
+                  </EditField>
+                  <SelectField
+                    id={`${id}-unit`}
+                    label="Weight unit"
+                    hideLabel
+                    value={variant.weightUnit}
+                    options={UNIT_OPTIONS}
+                    onChange={(unit) => update({ weightUnit: unit as WeightUnit })}
+                  />
+                </div>
+
+                {/* Packed size: three small boxes with their letters above, then the unit. */}
+                <fieldset className="m-0 min-w-0 border-0 p-0">
+                  <legend className="text-text mb-1 p-0 text-[0.8rem] font-semibold">
+                    Packed product size
+                  </legend>
+                  <div className="grid max-w-lg grid-cols-[repeat(3,minmax(0,1fr))_5.5rem] items-end gap-2">
+                    {(
+                      [
+                        ['length', 'Length', 'L'],
+                        ['width', 'Width', 'W'],
+                        ['height', 'Height', 'H'],
+                      ] as const
+                    ).map(([field, name, letter]) => (
+                      <label key={field} className="flex min-w-0 flex-col gap-1">
+                        <span className="text-text-muted text-[0.72rem] font-semibold">
+                          {letter}
+                          <span className="sr-only">{name}</span>
+                        </span>
+                        <input
+                          maxLength={MAX_TEXT}
+                          aria-label={name}
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder="0.0"
+                          value={variant.shipping[field]}
+                          aria-invalid={at('dimensions') ? true : undefined}
+                          onChange={(event) =>
+                            update({
+                              shipping: {
+                                ...variant.shipping,
+                                [field]: event.target.value,
+                              },
+                            })
+                          }
+                          className={FIELD_INPUT}
+                        />
+                      </label>
+                    ))}
                     <SelectField
-                      id={`${id}-unit`}
-                      label="Weight unit"
+                      id={`${id}-size-unit`}
+                      label="Size unit"
                       hideLabel
-                      value={variant.weightUnit}
-                      options={UNIT_OPTIONS}
-                      onChange={(unit) => update({ weightUnit: unit as WeightUnit })}
+                      value={variant.shipping.dimensionUnit}
+                      options={SIZE_UNIT_OPTIONS}
+                      onChange={(unit) =>
+                        update({
+                          shipping: {
+                            ...variant.shipping,
+                            dimensionUnit: unit as DimensionUnit,
+                          },
+                        })
+                      }
                     />
                   </div>
+                  {at('dimensions') && (
+                    <p role="alert" className="text-danger m-0 mt-1 text-[0.8rem]">
+                      {at('dimensions')}
+                    </p>
+                  )}
+                </fieldset>
 
-                  {/* Packed size: three small boxes with their letters above, then the unit. */}
-                  <fieldset className="m-0 min-w-0 border-0 p-0">
-                    <legend className="text-text mb-1 p-0 text-[0.8rem] font-semibold">
-                      Packed product size
-                    </legend>
-                    <div className="grid max-w-lg grid-cols-[repeat(3,minmax(0,1fr))_5.5rem] items-end gap-2">
-                      {(
-                        [
-                          ['length', 'Length', 'L'],
-                          ['width', 'Width', 'W'],
-                          ['height', 'Height', 'H'],
-                        ] as const
-                      ).map(([field, name, letter]) => (
-                        <label key={field} className="flex min-w-0 flex-col gap-1">
-                          <span className="text-text-muted text-[0.72rem] font-semibold">
-                            {letter}
-                            <span className="sr-only">{name}</span>
-                          </span>
-                          <input
-                            maxLength={MAX_TEXT}
-                            aria-label={name}
-                            inputMode="decimal"
-                            autoComplete="off"
-                            placeholder="0.0"
-                            value={variant.shipping[field]}
-                            aria-invalid={at('dimensions') ? true : undefined}
-                            onChange={(event) =>
-                              update({
-                                shipping: {
-                                  ...variant.shipping,
-                                  [field]: event.target.value,
-                                },
-                              })
-                            }
-                            className={FIELD_INPUT}
-                          />
-                        </label>
-                      ))}
-                      <SelectField
-                        id={`${id}-size-unit`}
-                        label="Size unit"
-                        hideLabel
-                        value={variant.shipping.dimensionUnit}
-                        options={SIZE_UNIT_OPTIONS}
-                        onChange={(unit) =>
-                          update({
-                            shipping: {
-                              ...variant.shipping,
-                              dimensionUnit: unit as DimensionUnit,
-                            },
-                          })
-                        }
-                      />
-                    </div>
-                    {at('dimensions') && (
-                      <p role="alert" className="text-danger m-0 mt-1 text-[0.8rem]">
-                        {at('dimensions')}
+                {/* Customs: where it comes from and its HS code, side by side. */}
+                <div className={GRID}>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <SelectField
+                      id={`${id}-country`}
+                      label="Country of origin"
+                      value={variant.shipping.countryCode}
+                      options={COUNTRY_OPTIONS}
+                      onChange={(countryCode) =>
+                        update({ shipping: { ...variant.shipping, countryCode } })
+                      }
+                    />
+                    {at('countryCode') && (
+                      <p role="alert" className="text-danger m-0 text-[0.8rem]">
+                        {at('countryCode')}
                       </p>
                     )}
-                  </fieldset>
-
-                  {/* Customs: where it comes from and its HS code, side by side. */}
-                  <div className={GRID}>
-                    <div className="flex min-w-0 flex-col gap-1.5">
-                      <SelectField
-                        id={`${id}-country`}
-                        label="Country of origin"
-                        value={variant.shipping.countryCode}
-                        options={COUNTRY_OPTIONS}
-                        onChange={(countryCode) =>
-                          update({ shipping: { ...variant.shipping, countryCode } })
-                        }
-                      />
-                      {at('countryCode') && (
-                        <p role="alert" className="text-danger m-0 text-[0.8rem]">
-                          {at('countryCode')}
-                        </p>
-                      )}
-                    </div>
-                    <EditField id={`${id}-hs`} label="HS code" error={at('hsCode')}>
-                      <input
-                        maxLength={MAX_TEXT}
-                        id={`${id}-hs`}
-                        inputMode="numeric"
-                        autoComplete="off"
-                        placeholder="6–13 digits"
-                        value={variant.shipping.hsCode}
-                        aria-invalid={at('hsCode') ? true : undefined}
-                        onChange={(event) =>
-                          update({
-                            shipping: { ...variant.shipping, hsCode: event.target.value },
-                          })
-                        }
-                        className={FIELD_INPUT}
-                      />
-                    </EditField>
                   </div>
+                  <EditField id={`${id}-hs`} label="HS code" error={at('hsCode')}>
+                    <input
+                      maxLength={MAX_TEXT}
+                      id={`${id}-hs`}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder="6–13 digits"
+                      value={variant.shipping.hsCode}
+                      aria-invalid={at('hsCode') ? true : undefined}
+                      onChange={(event) =>
+                        update({
+                          shipping: { ...variant.shipping, hsCode: event.target.value },
+                        })
+                      }
+                      className={FIELD_INPUT}
+                    />
+                  </EditField>
                 </div>
-              ) : (
-                <p className="text-text-muted m-0 flex items-center gap-2 text-[0.85rem]">
-                  <BoxesIcon width={16} height={16} />
-                  This variant doesn&apos;t need shipping (for example a digital product
-                  or a service).
-                </p>
-              )}
+              </div>
             </PageCard>
 
             <PageCard

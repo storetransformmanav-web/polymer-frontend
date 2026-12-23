@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentType, type ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { CopyButton } from '../../../components/ui/CopyButton.tsx'
 import {
@@ -12,6 +12,10 @@ import {
   ImageIcon,
   PencilIcon,
   PlusIcon,
+  PoundIcon,
+  TagIcon,
+  TruckIcon,
+  type IconProps,
 } from '../../../components/ui/icons.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import { safeUrl } from '../../../lib/safeUrl.ts'
@@ -27,7 +31,7 @@ import { StockCell, VariantFieldCell } from './InlineEdits.tsx'
 import { ProductImage } from './ProductImage.tsx'
 import { ProductLightbox } from './ProductLightbox.tsx'
 import { VariantImageDialog } from './VariantImageDialog.tsx'
-import { VariantStockSection } from './VariantStockSection.tsx'
+import { VariantKpis, VariantStockSection } from './VariantStockSection.tsx'
 
 const num = (value: number) => value.toLocaleString('en-GB')
 /** Add variant, Edit variants and Edit options in the Variants card: one size, side by side. */
@@ -52,6 +56,29 @@ function sizeOf(variant: ProductVariant): string {
   if (parts.some((part) => !Number.isFinite(part) || part <= 0)) return ''
   const unit = (box.unit ?? '').toLowerCase() === 'inches' ? 'in' : 'cm'
   return `${parts.join(' × ')} ${unit}`
+}
+
+/** One small bordered group of fields in a variant's details (Identifiers, Pricing…). */
+function FieldGroup({
+  title,
+  icon: Icon,
+  children,
+}: {
+  title: string
+  icon: ComponentType<IconProps>
+  children: ReactNode
+}) {
+  return (
+    <section className="border-border overflow-hidden rounded-lg border">
+      <h4 className="border-border bg-accent-tint/30 text-text-muted m-0 flex items-center gap-2 border-b px-3.5 py-2 text-[0.7rem] font-bold tracking-wider uppercase">
+        <Icon width={14} height={14} className="text-accent shrink-0" />
+        {title}
+      </h4>
+      <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-4 p-3.5 min-[460px]:grid-cols-2">
+        {children}
+      </dl>
+    </section>
+  )
 }
 
 function yesNo(value: boolean | null | undefined): ReactNode {
@@ -123,6 +150,14 @@ export function VariantCombinations({
 
   return (
     <div className="flex flex-col gap-4">
+      {/* The chosen variant's Sage stock, as figure cards on top. */}
+      <VariantKpis
+        key={variant.id}
+        productId={product.id}
+        shop={product.shop?.key ?? undefined}
+        variantId={variant.id}
+        sku={variant.sku}
+      />
       {/* The one place to choose: the variant dropdown (with the heading and its buttons). */}
       <section aria-label="Variants" className={`${CARD} flex flex-col gap-3 p-4`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -243,114 +278,127 @@ export function VariantCombinations({
 
         <div className="flex min-w-0 flex-col gap-3">
           <section aria-label={`Details of ${title}`} className={CARD}>
-            <div className="border-border-strong flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-              <h3 className="text-[0.95rem] font-semibold">{title}</h3>
+            <div className="border-border-strong bg-accent-tint/40 flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3">
+              <h3 className="m-0 text-[1rem] font-semibold">{title}</h3>
+              {variant.selected_options && variant.selected_options.length > 0 && (
+                <span
+                  aria-label="Options"
+                  role="group"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {variant.selected_options.map((chosen) => (
+                    <span
+                      key={chosen.name}
+                      className="border-border-strong bg-bg rounded-full border px-2.5 py-0.5 text-[0.78rem]"
+                    >
+                      <span className="text-text-muted">{chosen.name}: </span>
+                      {chosen.value}
+                    </span>
+                  ))}
+                </span>
+              )}
             </div>
-            <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-5 p-4 sm:grid-cols-2 xl:grid-cols-3">
-              <Field label="Options">
-                {variant.selected_options && variant.selected_options.length > 0 ? (
-                  <span className="flex flex-wrap gap-1.5">
-                    {variant.selected_options.map((chosen) => (
-                      <span
-                        key={chosen.name}
-                        className="border-border-strong bg-surface rounded-full border px-2.5 py-0.5 text-[0.8rem]"
-                      >
-                        <span className="text-text-muted">{chosen.name}: </span>
-                        {chosen.value}
-                      </span>
-                    ))}
+            <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
+              <FieldGroup title="Identifiers" icon={TagIcon}>
+                <Field label="SKU">
+                  <span className="flex items-center gap-1">
+                    <VariantFieldCell
+                      product={product}
+                      variant={variant}
+                      field="sku"
+                      onSaved={onSaved}
+                      icon
+                    />
+                    {variant.sku && (
+                      <CopyButton value={variant.sku} label={`Copy ${variant.sku}`} />
+                    )}
                   </span>
-                ) : null}
-              </Field>
-              <Field label="SKU">
-                <span className="flex items-center gap-1">
+                </Field>
+                <Field label="Barcode">
                   <VariantFieldCell
                     product={product}
                     variant={variant}
-                    field="sku"
+                    field="barcode"
                     onSaved={onSaved}
                     icon
                   />
-                  {variant.sku && (
-                    <CopyButton value={variant.sku} label={`Copy ${variant.sku}`} />
-                  )}
-                </span>
-              </Field>
-              <Field label="Barcode">
-                <VariantFieldCell
-                  product={product}
-                  variant={variant}
-                  field="barcode"
-                  onSaved={onSaved}
-                  icon
-                />
-              </Field>
-              <Field label="Price">
-                <VariantFieldCell
-                  product={product}
-                  variant={variant}
-                  field="price"
-                  onSaved={onSaved}
-                  icon
-                />
-              </Field>
-              <Field label="Compare-at price">
-                <VariantFieldCell
-                  product={product}
-                  variant={variant}
-                  field="compare_at_price"
-                  strike
-                  onSaved={onSaved}
-                  icon
-                />
-              </Field>
-              <Field label="Cost per item">
-                <VariantFieldCell
-                  product={product}
-                  variant={variant}
-                  field="cost"
-                  onSaved={onSaved}
-                  icon
-                />
-              </Field>
-              <Field label="Available">
-                {onlyLevel ? (
-                  <StockCell
+                </Field>
+              </FieldGroup>
+
+              <FieldGroup title="Pricing" icon={PoundIcon}>
+                <Field label="Price">
+                  <VariantFieldCell
                     product={product}
                     variant={variant}
-                    level={onlyLevel}
-                    align="left"
+                    field="price"
                     onSaved={onSaved}
+                    icon
                   />
-                ) : (
-                  <span
-                    title={
-                      variant.inventory_levels.length > 1
-                        ? 'Several locations: change them on the Inventory tab'
-                        : undefined
-                    }
-                    className={out ? 'text-danger' : ''}
-                  >
-                    {stock === null ? '' : num(stock)}
-                  </span>
-                )}
-              </Field>
-              <Field label="Weight">{weightOf(variant)}</Field>
-              <Field label="Packed size">{sizeOf(variant)}</Field>
-              <Field label="Country of origin">
-                {variant.country_code_of_origin
-                  ? countryName(variant.country_code_of_origin)
-                  : ''}
-              </Field>
-              <Field label="HS code">{variant.harmonized_system_code}</Field>
-              <Field label="When out of stock">
-                {variant.inventory_policy?.toUpperCase() === 'CONTINUE'
-                  ? 'Keeps selling'
-                  : 'Stops selling'}
-              </Field>
-              <Field label="Physical product">{yesNo(variant.requires_shipping)}</Field>
-              <Field label="Charge tax">{yesNo(variant.taxable)}</Field>
-            </dl>
+                </Field>
+                <Field label="Compare-at price">
+                  <VariantFieldCell
+                    product={product}
+                    variant={variant}
+                    field="compare_at_price"
+                    strike
+                    onSaved={onSaved}
+                    icon
+                  />
+                </Field>
+                <Field label="Cost per item">
+                  <VariantFieldCell
+                    product={product}
+                    variant={variant}
+                    field="cost"
+                    onSaved={onSaved}
+                    icon
+                  />
+                </Field>
+                <Field label="Charge tax">{yesNo(variant.taxable)}</Field>
+              </FieldGroup>
+
+              <FieldGroup title="Inventory" icon={BoxesIcon}>
+                <Field label="Available">
+                  {onlyLevel ? (
+                    <StockCell
+                      product={product}
+                      variant={variant}
+                      level={onlyLevel}
+                      align="left"
+                      onSaved={onSaved}
+                    />
+                  ) : (
+                    <span
+                      title={
+                        variant.inventory_levels.length > 1
+                          ? 'Several locations: change them on the Inventory tab'
+                          : undefined
+                      }
+                      className={out ? 'text-danger' : ''}
+                    >
+                      {stock === null ? '' : num(stock)}
+                    </span>
+                  )}
+                </Field>
+                <Field label="When out of stock">
+                  {variant.inventory_policy?.toUpperCase() === 'CONTINUE'
+                    ? 'Keeps selling'
+                    : 'Stops selling'}
+                </Field>
+              </FieldGroup>
+
+              <FieldGroup title="Shipping & origin" icon={TruckIcon}>
+                <Field label="Physical product">{yesNo(variant.requires_shipping)}</Field>
+                <Field label="Weight">{weightOf(variant)}</Field>
+                <Field label="Packed size">{sizeOf(variant)}</Field>
+                <Field label="Country of origin">
+                  {variant.country_code_of_origin
+                    ? countryName(variant.country_code_of_origin)
+                    : ''}
+                </Field>
+                <Field label="HS code">{variant.harmonized_system_code}</Field>
+              </FieldGroup>
+            </div>
           </section>
           <VariantStockSection
             key={variant.id}
