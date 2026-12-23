@@ -27,6 +27,7 @@ import { StockCell, VariantFieldCell } from './InlineEdits.tsx'
 import { ProductImage } from './ProductImage.tsx'
 import { ProductLightbox } from './ProductLightbox.tsx'
 import { VariantImageDialog } from './VariantImageDialog.tsx'
+import { VariantStockSection } from './VariantStockSection.tsx'
 
 const num = (value: number) => value.toLocaleString('en-GB')
 /** Add variant, Edit variants and Edit options in the Variants card: one size, side by side. */
@@ -351,6 +352,13 @@ export function VariantCombinations({
               <Field label="Charge tax">{yesNo(variant.taxable)}</Field>
             </dl>
           </section>
+          <VariantStockSection
+            key={variant.id}
+            productId={product.id}
+            shop={product.shop?.key ?? undefined}
+            variantId={variant.id}
+            sku={variant.sku}
+          />
         </div>
 
         {changing && (

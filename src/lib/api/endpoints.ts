@@ -192,7 +192,9 @@ import {
 import {
   readDeliveryList,
   readDeliveryWrite,
+  readDetailFields,
   readProductOperations,
+  type DetailFields,
   type DeliveryCreateBody,
   type DeliveryUpdateBody,
   type ProductDeliveryList,
@@ -210,6 +212,8 @@ import {
 import { readProductRevise, type ProductReviseResult } from './productRevise.ts'
 
 export const ENDPOINTS = {
+  /** `GET` the labels, groups, types and choices of a product's details and purchasing fields. */
+  productDetailFields: '/product-details/fields',
   emailTemplates: {
     /** `GET` every email, grouped into those sent to staff and to admin & HR. */
     list: '/email-templates',
@@ -6323,6 +6327,11 @@ export const api = {
         { params: shop ? { shop } : undefined },
       )
       return readProductRevise(data)
+    },
+
+    /** Labels, groups, types and choices of the details / purchasing fields (`GET /product-details/fields`). */
+    async detailFields(): Promise<DetailFields> {
+      return readDetailFields(await apiClient.get(ENDPOINTS.productDetailFields))
     },
 
     /** Sage stock, details and purchasing per variant (`GET /products/{id}/operations`). */

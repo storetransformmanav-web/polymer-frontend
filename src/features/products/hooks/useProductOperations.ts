@@ -33,6 +33,20 @@ export function useProductOperations(productId: string, shop: string | undefined
   }
 }
 
+/**
+ * The backend's labels, groups and types for the details / purchasing fields. Cosmetic: a failure just
+ * leaves the readable names made from the keys.
+ */
+export function useDetailFields() {
+  const query = useQuery({
+    queryKey: ['product-detail-fields'],
+    queryFn: () => api.products.detailFields(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  return query.data ?? null
+}
+
 export const DELIVERY_PAGE_SIZE = 25
 
 /** The product's deliveries for one status tab and, optionally, one variant. */

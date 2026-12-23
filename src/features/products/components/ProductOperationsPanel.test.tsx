@@ -82,32 +82,15 @@ const deliveries = readDeliveryList({
 afterEach(() => vi.restoreAllMocks())
 
 describe('ProductOperationsPanel', () => {
-  it('lists variants as accordion rows and opens their details', async () => {
+  it('shows the stock summary and points to the Variants tab for missing details', async () => {
     vi.spyOn(api.products, 'operations').mockResolvedValue(operations)
     vi.spyOn(api.products, 'deliveries').mockResolvedValue(deliveries)
     renderWithProviders(<ProductOperationsPanel productId="p1" shop="uk" canManage />)
-
-    const row = await screen.findByRole('button', { name: /Small/ })
-    expect(row).toHaveAttribute('aria-expanded', 'false')
     expect(
-      screen.getByText('Some information is missing', { selector: 'strong' }),
+      await screen.findByText('Some information is missing', { selector: 'strong' }),
     ).toBeInTheDocument()
-    await userEvent.click(row)
-    expect(screen.getByText('Case quantity')).toBeInTheDocument()
-    expect(screen.getByText('A-14-2')).toBeInTheDocument()
-    expect(screen.getByText('Greenpack Ltd', { selector: 'dd' })).toBeInTheDocument()
-    // The backend's reasons group the empty fields; no wording is written in the app.
-    expect(
-      screen.getByText('Only kept in the CRM: staff enter it here.'),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Not filled in on the website (Shopify).'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Pallet quantity', { selector: 'li' })).toBeInTheDocument()
-    expect(screen.getByText('Sold as', { selector: 'li' })).toBeInTheDocument()
-    expect(screen.getByText('Barcode', { selector: 'li' })).toBeInTheDocument()
-    expect(screen.getByText(/from sage/)).toBeInTheDocument()
     expect(await screen.findByText('40871')).toBeInTheDocument()
+    expect(screen.queryByText('Stock by variant')).toBeNull()
   })
 
   it('receives a delivery with the total so far, only after the button', async () => {

@@ -75,7 +75,20 @@ export interface ProductOperations {
   sageDataAsOf: string
 }
 
-/** Scalars (and short lists of scalars) of a block, in the order the backend sent them. */
+/** An object value in words: a size as "300 × 200 × 100", else its name / code / title. */
+function objectText(value: unknown): string {
+  if (!isRaw(value)) return words(value)
+  const { length, width, height } = value
+  if (length !== undefined && width !== undefined && height !== undefined) {
+    return [length, width, height].map(words).join(' × ')
+  }
+  const name = words(value.name ?? value.title ?? value.label ?? value.sku)
+  const code = words(value.code ?? value.sku)
+  if (name !== '' && code !== '' && name !== code) return `${name} (${code})`
+  return name || code
+}
+
+/** Values of a block (scalars, lists, sizes and named records), in the order the backend sent them. */
 function factsOf(block: unknown, sources: Raw = {}): OperationsFact[] {
   if (!isRaw(block)) return []
   const facts: OperationsFact[] = []
@@ -84,8 +97,11 @@ function factsOf(block: unknown, sources: Raw = {}): OperationsFact[] {
     if (typeof value === 'boolean') {
       facts.push({ key, value: value ? 'Yes' : 'No', source })
     } else if (Array.isArray(value)) {
-      const list = value.map((item) => words(item)).filter(Boolean)
+      const list = value.map(objectText).filter(Boolean)
       if (list.length > 0) facts.push({ key, value: list.join(', '), source })
+    } else if (isRaw(value)) {
+      const text = objectText(value)
+      if (text !== '') facts.push({ key, value: text, source })
     } else {
       const text = words(value)
       if (text !== '') facts.push({ key, value: text, source })
@@ -116,7 +132,84 @@ function missingOf(value: unknown): string[] {
         : words(item),
     )
     .filter(Boolean)
-    .map(plainName)
+}
+
+/** One field of the details / purchasing blocks, as `GET /product-details/fields` describes it. */
+export interface DetailField {
+  key: string
+  label: string
+  group: string
+  section: string
+  unit: string
+  help: string
+  type: string
+  editable: boolean
+  /** `operations` = the operations PATCH, `product` = `PUT /products/{id}`, empty = never typed. */
+  editedIn: string
+  patchKey: string
+  choices: { value: string; label: string }[]
+  costs: boolean
+  optional: boolean
+}
+
+export interface DetailFields {
+  groups: { key: string; label: string; section: string }[]
+  fields: DetailField[]
+  sources: Record<string, string>
+  canEdit: boolean
+  canSeeCosts: boolean
+}
+
+/** `GET /product-details/fields` — the labels, groups, types and choices the backend defines. */
+export function readDetailFields(data: unknown): DetailFields {
+  const outer = isRaw(data) ? data : {}
+  // The real answer is `{ code, status, message, fields: { groups, fields, sources, can_edit, … } }`.
+  const top = isRaw(outer.fields) ? outer.fields : outer
+  const list = (value: unknown) => (Array.isArray(value) ? value : [])
+  const fields: DetailField[] = []
+  for (const item of list(top.fields)) {
+    if (!isRaw(item) || words(item.key) === '') continue
+    fields.push({
+      key: words(item.key),
+      label: words(item.label),
+      group: words(item.group),
+      section: words(item.section),
+      unit: words(item.unit),
+      help: words(item.help),
+      type: words(item.type),
+      editable: item.editable === true,
+      editedIn: words(item.edited_in),
+      patchKey: words(item.patch_key),
+      choices: list(item.choices)
+        .filter(isRaw)
+        .map((c) => ({ value: words(c.value), label: words(c.label) })),
+      costs: item.costs === true,
+      optional: item.optional === true,
+    })
+  }
+  const sources: Record<string, string> = {}
+  if (isRaw(top.sources)) {
+    for (const [key, value] of Object.entries(top.sources)) sources[key] = words(value)
+  } else {
+    for (const item of list(top.sources)) {
+      if (isRaw(item) && words(item.value ?? item.key) !== '') {
+        sources[words(item.value ?? item.key)] = words(item.label)
+      }
+    }
+  }
+  return {
+    groups: list(top.groups)
+      .filter(isRaw)
+      .map((g) => ({
+        key: words(g.key),
+        label: words(g.label),
+        section: words(g.section),
+      })),
+    fields,
+    sources,
+    canEdit: top.can_edit === true,
+    canSeeCosts: top.can_see_costs === true,
+  }
 }
 
 /** `case_quantity` → "Case quantity"; a name already written in words is kept. */

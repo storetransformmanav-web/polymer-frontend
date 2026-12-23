@@ -1,10 +1,9 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import type { BadgeTone } from '../../../components/ui/badgeTones.ts'
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
-  ChevronDownIcon,
   ClockIcon,
   PlusIcon,
   StoreIcon,
@@ -13,20 +12,13 @@ import {
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
-import { fieldLabel } from '../../../lib/fieldLabel.ts'
-import { formatDateTimeAmPm } from '../../../lib/format.ts'
-import { plainName } from '../../../lib/api/productOperations.ts'
-import type {
-  MissingReason,
-  OperationsFact,
-  OperationsVariant,
-  ProductDelivery,
-} from '../../../lib/api/productOperations.ts'
+import type { ProductDelivery } from '../../../lib/api/productOperations.ts'
 import {
   DELIVERY_PAGE_SIZE,
   useProductDeliveries,
   useProductOperations,
 } from '../hooks/useProductOperations.ts'
+import { dayText, figure } from '../utils/operationsFormat.ts'
 import { AddDeliveryDialog, ReceiveDeliveryDialog } from './ProductDeliveryDialogs.tsx'
 
 const STATUS_TABS = [
@@ -39,219 +31,6 @@ const TH = 'px-3 py-2.5 text-[0.7rem] font-bold whitespace-nowrap text-text'
 const TD = 'border-border border-t px-3 py-2.5 text-[0.85rem]'
 const BUTTON =
   'inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.8rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50'
-
-const figure = (value: number | null) =>
-  value === null ? '—' : value.toLocaleString('en-GB')
-
-/** A day (`2027-01-12`) written the UK way; a date-time keeps its time. */
-function dayText(value: string): string {
-  if (value === '') return '—'
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'UTC',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(`${value}T00:00:00Z`))
-  }
-  const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? value : formatDateTimeAmPm(value)
-}
-
-function Facts({ title, facts }: { title: string; facts: OperationsFact[] }) {
-  return (
-    <section className="border-border bg-bg rounded-xl border p-3.5">
-      <h5 className="text-text-muted m-0 mb-2 text-[0.7rem] font-bold tracking-wider uppercase">
-        {title}
-      </h5>
-      {facts.length === 0 ? (
-        <p className="text-text-muted text-[0.82rem]">Nothing recorded.</p>
-      ) : (
-        <dl className="m-0 grid grid-cols-2 gap-x-5 gap-y-2.5 text-[0.83rem]">
-          {facts.map((fact) => (
-            <div key={fact.key} className="min-w-0">
-              <dt className="text-text-muted text-[0.7rem] font-bold uppercase">
-                {fieldLabel(fact.key)}
-              </dt>
-              <dd className="text-text m-0 break-words">
-                {fact.value}
-                {fact.source !== '' && (
-                  <span className="text-text-muted ml-1.5 text-[0.7rem]">
-                    · from {fact.source}
-                  </span>
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </section>
-  )
-}
-
-/**
- * What is still empty, grouped by the backend's own reason text ("Not in Sage: …", "Only kept in the CRM:
- * staff enter it here."). A field the backend lists without a reason goes in a last group of its own.
- */
-function MissingBlock({ variant }: { variant: OperationsVariant }) {
-  const groups = new Map<string, string[]>()
-  const reasoned = new Set<string>()
-  const add = (reason: MissingReason) => {
-    reasoned.add(reason.field)
-    const list = groups.get(reason.message) ?? []
-    list.push(plainName(reason.field))
-    groups.set(reason.message, list)
-  }
-  variant.missingReasons.forEach(add)
-  const noReason = variant.missing.filter(
-    (name) =>
-      !reasoned.has(name) &&
-      !variant.missingReasons.some((r) => plainName(r.field) === name),
-  )
-  const chip =
-    'border-warning/40 bg-warning-bg text-text rounded-full border px-2.5 py-0.5 text-[0.72rem] font-semibold'
-  return (
-    <div className="border-warning/40 bg-warning-bg/40 border text-[0.8rem]">
-      <p className="text-warning border-warning/30 m-0 border-b px-3 py-2.5 text-[0.85rem] font-bold">
-        Still to fill in ({variant.missing.length})
-      </p>
-      <div className="flex flex-col gap-2 p-2.5">
-        {[...groups.entries()].map(([message, fields]) => (
-          <div
-            key={message}
-            className="border-border bg-surface flex flex-col gap-2 border p-2.5"
-          >
-            <p className="m-0 flex items-start gap-2 leading-snug">
-              <span
-                aria-hidden="true"
-                className="bg-warning mt-1.5 h-2 w-2 shrink-0 rounded-full"
-              />
-              <span className="flex-1">{message}</span>
-              <span className="border-border rounded-full border px-2 text-[0.7rem] font-bold">
-                {fields.length}
-              </span>
-            </p>
-            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {fields.map((field) => (
-                <li key={field} className={chip}>
-                  {field}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-        {noReason.length > 0 && (
-          <div className="border-border bg-surface border p-2.5">
-            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {noReason.map((field) => (
-                <li key={field} className={chip}>
-                  {field}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** One variant as an accordion row: its stock in the header, details and purchasing when opened. */
-function VariantRow({ variant }: { variant: OperationsVariant }) {
-  const [open, setOpen] = useState(false)
-  const bodyId = useId()
-  const cells: { label: string; value: string; tone?: string }[] = [
-    { label: 'In stock', value: figure(variant.inStock) },
-    { label: 'Allocated', value: figure(variant.allocated) },
-    { label: 'Free', value: figure(variant.free), tone: 'text-accent font-bold' },
-    { label: 'On order', value: figure(variant.onOrder) },
-    { label: 'Website', value: figure(variant.website) },
-  ]
-  return (
-    <div className="border-border-strong bg-bg overflow-hidden rounded-xl border">
-      <h4 className="m-0">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((current) => !current)}
-          className="hover:bg-accent-tint/60 focus-visible:outline-accent flex w-full cursor-pointer flex-wrap items-center gap-x-5 gap-y-2 border-none bg-transparent px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
-        >
-          <span className="flex min-w-40 flex-1 flex-col">
-            <span className="flex items-center gap-2 text-[0.92rem] font-semibold">
-              {variant.title || 'Variant'}
-              {variant.missing.length > 0 && (
-                <span
-                  title={`Missing: ${variant.missing.join(', ')}`}
-                  className="border-warning/40 bg-warning-bg text-warning border px-2 py-0.5 text-[0.7rem] font-bold"
-                >
-                  {variant.missing.length} to fill in
-                </span>
-              )}
-            </span>
-            {variant.sku && (
-              <span className="text-text-muted text-[0.75rem] font-normal">
-                SKU {variant.sku}
-              </span>
-            )}
-          </span>
-          {cells.map((cell) => (
-            <span key={cell.label} className="flex min-w-16 flex-col items-end">
-              <span className="text-text-muted text-[0.65rem] font-bold uppercase">
-                {cell.label}
-              </span>
-              <span
-                className={`text-[0.88rem] tabular-nums ${cell.tone ?? 'font-semibold'}`}
-              >
-                {cell.value}
-              </span>
-            </span>
-          ))}
-          <span className="flex min-w-24 flex-col items-end">
-            <span className="text-text-muted text-[0.65rem] font-bold uppercase">
-              Next delivery
-            </span>
-            <span className="text-[0.85rem] font-semibold">
-              {dayText(variant.nextDelivery)}
-            </span>
-          </span>
-          <ChevronDownIcon
-            width={16}
-            height={16}
-            className={`text-text-muted shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          />
-        </button>
-      </h4>
-      {open && (
-        <div
-          id={bodyId}
-          role="region"
-          aria-label={`${variant.title} details`}
-          className="bg-surface border-border flex flex-col gap-3 border-t p-3.5"
-        >
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <Facts title="Details" facts={variant.details} />
-            <Facts title="Purchasing" facts={variant.purchasing} />
-          </div>
-          {variant.reorderLevel !== null && (
-            <p className="text-text-muted text-[0.8rem]">
-              Reorder level:{' '}
-              <strong className="text-text">{figure(variant.reorderLevel)}</strong>
-            </p>
-          )}
-          {variant.missing.length > 0 ? (
-            <MissingBlock variant={variant} />
-          ) : (
-            <p className="border-accent/40 bg-accent-tint text-accent m-0 flex items-center gap-2 border px-3 py-2.5 text-[0.82rem] font-semibold">
-              <CheckCircleIcon width={16} height={16} className="shrink-0" />
-              Nothing missing for this variant.
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
 
 function deliveryTone(delivery: ProductDelivery): BadgeTone {
   if (delivery.status === 'received') return 'success'
@@ -370,7 +149,8 @@ export function ProductOperationsPanel({
             <AlertTriangleIcon width={14} height={14} className="shrink-0" />
             <span>
               <strong>Some information is missing</strong> on {missingCount}{' '}
-              {missingCount === 1 ? 'variant' : 'variants'}. Open a row to see what.
+              {missingCount === 1 ? 'variant' : 'variants'}. See each variant on the
+              Variants tab.
             </span>
           </p>
         )}
@@ -383,29 +163,6 @@ export function ProductOperationsPanel({
       </div>
 
       <KpiCards items={kpis} compact />
-
-      <section aria-label="Stock by variant" className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="m-0 text-[0.95rem] font-semibold">Stock by variant</h3>
-        </div>
-        {operations.isPending ? (
-          Array.from({ length: 3 }, (_, index) => (
-            <div
-              key={index}
-              aria-hidden="true"
-              className="border-border bg-bg h-14 animate-pulse rounded-xl border"
-            />
-          ))
-        ) : data && data.variants.length > 0 ? (
-          data.variants.map((variant, index) => (
-            <VariantRow key={variant.id || index} variant={variant} />
-          ))
-        ) : (
-          <p className="text-text-muted text-[0.88rem]">
-            No variants found in Sage for this product.
-          </p>
-        )}
-      </section>
 
       <section
         aria-label="Deliveries"
