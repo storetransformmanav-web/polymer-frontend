@@ -1,9 +1,10 @@
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import { CopyButton } from '../../../components/ui/CopyButton.tsx'
 import {
   DETAIL_CARD as CARD,
   DetailEmpty as Empty,
+  DetailSection,
   Field,
 } from '../../../components/ui/DetailSection.tsx'
 import {
@@ -12,10 +13,6 @@ import {
   ImageIcon,
   PencilIcon,
   PlusIcon,
-  PoundIcon,
-  TagIcon,
-  TruckIcon,
-  type IconProps,
 } from '../../../components/ui/icons.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import { safeUrl } from '../../../lib/safeUrl.ts'
@@ -56,24 +53,8 @@ function sizeOf(variant: ProductVariant): string {
 }
 
 /** One field of a variant's details: a small icon tile, then its label and value, in a divided grid. */
-function Cell({
-  icon: Icon,
-  children,
-}: {
-  icon: ComponentType<IconProps>
-  children: ReactNode
-}) {
-  return (
-    <div className="bg-bg flex items-start gap-3 p-3.5">
-      <span
-        aria-hidden="true"
-        className="bg-accent-tint text-accent mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-      >
-        <Icon width={16} height={16} />
-      </span>
-      <dl className="m-0 min-w-0 flex-1">{children}</dl>
-    </div>
-  )
+function Cell({ children }: { children: ReactNode }) {
+  return <dl className="m-0 min-w-0">{children}</dl>
 }
 
 function yesNo(value: boolean | null | undefined): ReactNode {
@@ -142,17 +123,17 @@ export function VariantCombinations({
     <div className="flex flex-col gap-4">
       {/* The chosen variant's Sage stock, as figure cards on top. */}
       <VariantKpis
-        key={variant.id}
+        key={`kpis-${variant.id}`}
         productId={product.id}
         shop={product.shop?.key ?? undefined}
         variantId={variant.id}
         sku={variant.sku}
       />
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-3">
           <figure
             aria-label={`Picture of ${title}`}
-            className={`${CARD} m-0 overflow-hidden p-3`}
+            className={`${CARD} m-0 flex flex-1 flex-col justify-between overflow-hidden p-3`}
           >
             <ProductImage
               src={variant.image_url ?? null}
@@ -239,133 +220,136 @@ export function VariantCombinations({
             </div>
           </section>
 
-          <section aria-label={`Details of ${title}`} className={CARD}>
-            <div className="border-border-strong bg-accent-tint/40 flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3">
-              <h3 className="m-0 text-[1rem] font-semibold">{title}</h3>
-              {variant.available_for_sale === false && (
-                <Badge tone="neutral">Unavailable</Badge>
-              )}
-              {variant.selected_options && variant.selected_options.length > 0 && (
-                <span
-                  aria-label="Options"
-                  role="group"
-                  className="flex flex-wrap gap-1.5"
-                >
-                  {variant.selected_options.map((chosen) => (
+          <div role="region" aria-label={`Details of ${title}`}>
+            <DetailSection
+              title={title}
+              icon={BoxesIcon}
+              tinted
+              compact
+              titleExtra={
+                <>
+                  {variant.available_for_sale === false && (
+                    <Badge tone="neutral">Unavailable</Badge>
+                  )}
+                  {variant.selected_options && variant.selected_options.length > 0 && (
                     <span
-                      key={chosen.name}
-                      className="border-border-strong bg-bg rounded-full border px-2.5 py-0.5 text-[0.78rem]"
+                      aria-label="Options"
+                      role="group"
+                      className="flex flex-wrap gap-1.5"
                     >
-                      <span className="text-text-muted">{chosen.name}: </span>
-                      {chosen.value}
+                      {variant.selected_options.map((chosen) => (
+                        <span
+                          key={chosen.name}
+                          className="border-border-strong bg-bg rounded-full border px-2.5 py-0.5 text-[0.78rem]"
+                        >
+                          <span className="text-text-muted">{chosen.name}: </span>
+                          {chosen.value}
+                        </span>
+                      ))}
                     </span>
-                  ))}
-                </span>
-              )}
-            </div>
-            <div className="bg-border-strong grid grid-cols-1 gap-px sm:grid-cols-2 xl:grid-cols-4">
-              <Cell icon={TagIcon}>
-                <Field label="SKU">
-                  <span className="flex items-center gap-1">
+                  )}
+                </>
+              }
+            >
+              <div className="grid grid-cols-1 gap-x-8 gap-y-5 min-[520px]:grid-cols-2 xl:grid-cols-4">
+                <Cell>
+                  <Field label="SKU">
+                    <span className="flex items-center gap-1">
+                      <VariantFieldCell
+                        product={product}
+                        variant={variant}
+                        field="sku"
+                        onSaved={onSaved}
+                        icon
+                      />
+                      {variant.sku && (
+                        <CopyButton value={variant.sku} label={`Copy ${variant.sku}`} />
+                      )}
+                    </span>
+                  </Field>
+                </Cell>
+                <Cell>
+                  <Field label="Barcode">
                     <VariantFieldCell
                       product={product}
                       variant={variant}
-                      field="sku"
+                      field="barcode"
                       onSaved={onSaved}
                       icon
                     />
-                    {variant.sku && (
-                      <CopyButton value={variant.sku} label={`Copy ${variant.sku}`} />
-                    )}
-                  </span>
-                </Field>
-              </Cell>
-              <Cell icon={TagIcon}>
-                <Field label="Barcode">
-                  <VariantFieldCell
-                    product={product}
-                    variant={variant}
-                    field="barcode"
-                    onSaved={onSaved}
-                    icon
-                  />
-                </Field>
-              </Cell>
+                  </Field>
+                </Cell>
 
-              <Cell icon={PoundIcon}>
-                <Field label="Price">
-                  <VariantFieldCell
-                    product={product}
-                    variant={variant}
-                    field="price"
-                    onSaved={onSaved}
-                    icon
-                  />
-                </Field>
-              </Cell>
-              <Cell icon={PoundIcon}>
-                <Field label="Compare-at price">
-                  <VariantFieldCell
-                    product={product}
-                    variant={variant}
-                    field="compare_at_price"
-                    strike
-                    onSaved={onSaved}
-                    icon
-                  />
-                </Field>
-              </Cell>
-              <Cell icon={PoundIcon}>
-                <Field label="Cost per item">
-                  <VariantFieldCell
-                    product={product}
-                    variant={variant}
-                    field="cost"
-                    onSaved={onSaved}
-                    icon
-                  />
-                </Field>
-              </Cell>
-              <Cell icon={PoundIcon}>
-                <Field label="Charge tax">{yesNo(variant.taxable)}</Field>
-              </Cell>
+                <Cell>
+                  <Field label="Price">
+                    <VariantFieldCell
+                      product={product}
+                      variant={variant}
+                      field="price"
+                      onSaved={onSaved}
+                      icon
+                    />
+                  </Field>
+                </Cell>
+                <Cell>
+                  <Field label="Compare-at price">
+                    <VariantFieldCell
+                      product={product}
+                      variant={variant}
+                      field="compare_at_price"
+                      strike
+                      onSaved={onSaved}
+                      icon
+                    />
+                  </Field>
+                </Cell>
+                <Cell>
+                  <Field label="Cost per item">
+                    <VariantFieldCell
+                      product={product}
+                      variant={variant}
+                      field="cost"
+                      onSaved={onSaved}
+                      icon
+                    />
+                  </Field>
+                </Cell>
+                <Cell>
+                  <Field label="Charge tax">{yesNo(variant.taxable)}</Field>
+                </Cell>
 
-              <Cell icon={BoxesIcon}>
-                <Field label="When out of stock">
-                  {variant.inventory_policy?.toUpperCase() === 'CONTINUE'
-                    ? 'Keeps selling'
-                    : 'Stops selling'}
-                </Field>
-              </Cell>
+                <Cell>
+                  <Field label="When out of stock">
+                    {variant.inventory_policy?.toUpperCase() === 'CONTINUE'
+                      ? 'Keeps selling'
+                      : 'Stops selling'}
+                  </Field>
+                </Cell>
 
-              <Cell icon={TruckIcon}>
-                <Field label="Physical product">{yesNo(variant.requires_shipping)}</Field>
-              </Cell>
-              <Cell icon={TruckIcon}>
-                <Field label="Weight">{weightOf(variant)}</Field>
-              </Cell>
-              <Cell icon={TruckIcon}>
-                <Field label="Packed size">{sizeOf(variant)}</Field>
-              </Cell>
-              <Cell icon={TruckIcon}>
-                <Field label="Country of origin">
-                  {variant.country_code_of_origin
-                    ? countryName(variant.country_code_of_origin)
-                    : ''}
-                </Field>
-              </Cell>
-              <Cell icon={TruckIcon}>
-                <Field label="HS code">{variant.harmonized_system_code}</Field>
-              </Cell>
-            </div>
-          </section>
-          <VariantStockSection
-            key={variant.id}
-            productId={product.id}
-            shop={product.shop?.key ?? undefined}
-            variantId={variant.id}
-            sku={variant.sku}
-          />
+                <Cell>
+                  <Field label="Physical product">
+                    {yesNo(variant.requires_shipping)}
+                  </Field>
+                </Cell>
+                <Cell>
+                  <Field label="Weight">{weightOf(variant)}</Field>
+                </Cell>
+                <Cell>
+                  <Field label="Packed size">{sizeOf(variant)}</Field>
+                </Cell>
+                <Cell>
+                  <Field label="Country of origin">
+                    {variant.country_code_of_origin
+                      ? countryName(variant.country_code_of_origin)
+                      : ''}
+                  </Field>
+                </Cell>
+                <Cell>
+                  <Field label="HS code">{variant.harmonized_system_code}</Field>
+                </Cell>
+              </div>
+            </DetailSection>
+          </div>
         </div>
 
         {changing && (
@@ -383,6 +367,14 @@ export function VariantCombinations({
           onClose={() => setLightbox(null)}
         />
       </div>
+
+      <VariantStockSection
+        key={`stock-${variant.id}`}
+        productId={product.id}
+        shop={product.shop?.key ?? undefined}
+        variantId={variant.id}
+        sku={variant.sku}
+      />
     </div>
   )
 }

@@ -1,5 +1,5 @@
-import { useMemo, useState, type ComponentType, type ReactNode } from 'react'
-import { DETAIL_CARD as CARD } from '../../../components/ui/DetailSection.tsx'
+import { useMemo, type ComponentType, type ReactNode } from 'react'
+import { DetailSection } from '../../../components/ui/DetailSection.tsx'
 import {
   AlertTriangleIcon,
   BoxesIcon,
@@ -10,7 +10,6 @@ import {
   StoreIcon,
   type IconProps,
   TruckIcon,
-  ChevronDownIcon,
 } from '../../../components/ui/icons.tsx'
 import { plainName } from '../../../lib/api/productOperations.ts'
 import type {
@@ -31,25 +30,15 @@ export interface Names {
 }
 const PLAIN_NAMES: Names = { label: plainName, source: (key) => key, fields: null }
 
-/** A bordered card with a tinted header (icon + title), used for Details and Purchasing. */
+/** The facts of one card; the card's own header is drawn by the DetailSection around it. */
 function PanelCard({
-  title,
-  icon: Icon,
   children,
 }: {
   title: string
   icon: ComponentType<IconProps>
   children: ReactNode
 }) {
-  return (
-    <section className="border-border overflow-hidden rounded-xl border">
-      <h4 className="border-border bg-accent-tint/50 text-text m-0 flex items-center gap-2 border-b px-4 py-2.5 text-[0.92rem] font-bold">
-        <Icon width={17} height={17} className="text-accent shrink-0" />
-        {title}
-      </h4>
-      <div className="bg-bg px-4 py-2">{children}</div>
-    </section>
-  )
+  return <div>{children}</div>
 }
 
 /** A label on the left and its value on the right, with a thin line under it. */
@@ -67,9 +56,9 @@ function Row({
   return (
     <div
       title={hint}
-      className="border-border grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 border-b py-2 text-[0.84rem] last:border-b-0"
+      className="border-border grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 border-b py-1.5 text-[0.82rem] last:border-b-0"
     >
-      <dt className="text-text-muted m-0 text-[0.72rem] font-bold tracking-wide uppercase">
+      <dt className="text-text-muted m-0 text-[0.7rem] font-bold tracking-wide uppercase">
         {label}
       </dt>
       <dd
@@ -160,8 +149,11 @@ function GroupedFacts({
   return (
     <PanelCard title={title} icon={icon}>
       {groups.map(({ group, list }) => (
-        <div key={group.key} className="mb-1 last:mb-0">
-          <p className="text-accent m-0 pt-2 pb-0.5 text-[0.74rem] font-bold">
+        <div
+          key={group.key}
+          className="border-border mt-3 border-t pt-2.5 first:mt-0 first:border-t-0 first:pt-0"
+        >
+          <p className="bg-accent-tint/60 text-accent m-0 mb-0.5 inline-block px-2 py-0.5 text-[0.74rem] font-bold">
             {group.label}
           </p>
           <dl className="m-0">
@@ -223,50 +215,45 @@ export function VariantStockSection({
 }) {
   const operations = useProductOperations(productId, shop)
   const names = useFieldNames()
-  const [open, setOpen] = useState(true)
   const data = operations.data
   const variant =
     data?.variants.find(
       (candidate) => candidate.id !== '' && candidate.id === variantId,
     ) ?? (sku ? data?.variants.find((candidate) => candidate.sku === sku) : undefined)
 
-  return (
-    <section aria-label="Stock and details" className={CARD}>
-      <div className="border-border-strong bg-accent-tint/40 flex flex-wrap items-center gap-2 border-b px-4 py-3">
-        <h3 className="m-0 flex-1 text-[0.95rem] font-semibold">Stock &amp; details</h3>
-        {data?.sageDataAsOf && (
-          <span className="border-border bg-bg text-text-muted px-2.5 py-1 text-[0.72rem]">
-            Sage data as of {dayText(data.sageDataAsOf)}
-          </span>
-        )}
-        {variant && variant.missing.length > 0 && (
-          <span className="border-warning/40 bg-warning-bg text-warning inline-flex items-center gap-1.5 border px-2.5 py-1 text-[0.72rem] font-bold">
-            <AlertTriangleIcon width={13} height={13} />
-            {variant.missing.length} to fill in
-          </span>
-        )}
-        {variant && variant.missing.length === 0 && (
-          <span className="border-accent/40 bg-accent-tint text-accent inline-flex items-center gap-1.5 border px-2.5 py-1 text-[0.72rem] font-bold">
-            <CheckCircleIcon width={13} height={13} />
-            All details filled in
-          </span>
-        )}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={open ? 'Fold stock and details' : 'Open stock and details'}
-          onClick={() => setOpen((current) => !current)}
-          className="text-text-muted hover:text-text cursor-pointer border-none bg-transparent p-1"
+  const header = (
+    <>
+      {data?.sageDataAsOf && (
+        <span className="text-text-muted ml-auto text-[0.72rem] font-normal">
+          Sage data as of {dayText(data.sageDataAsOf)}
+        </span>
+      )}
+      {variant && variant.missing.length > 0 && (
+        <span className="border-warning/40 bg-warning-bg text-warning inline-flex items-center gap-1.5 border px-2.5 py-0.5 text-[0.72rem] font-bold">
+          <AlertTriangleIcon width={13} height={13} />
+          {variant.missing.length} to fill in
+        </span>
+      )}
+      {variant && variant.missing.length === 0 && (
+        <span className="border-accent/40 bg-accent-tint text-accent inline-flex items-center gap-1.5 border px-2.5 py-0.5 text-[0.72rem] font-bold">
+          <CheckCircleIcon width={13} height={13} />
+          All details filled in
+        </span>
+      )}
+    </>
+  )
+
+  // Loading, a failure or a variant Sage doesn't have: one full-width card says so.
+  if (!variant) {
+    return (
+      <div role="region" aria-label="Stock and details">
+        <DetailSection
+          title="Stock & details"
+          icon={LayersIcon}
+          tinted
+          compact
+          titleExtra={header}
         >
-          <ChevronDownIcon
-            width={16}
-            height={16}
-            className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          />
-        </button>
-      </div>
-      {open && (
-        <div className="flex flex-col gap-3.5 p-4">
           {operations.isPending ? (
             <div
               aria-hidden="true"
@@ -284,55 +271,72 @@ export function VariantStockSection({
                 Try again
               </button>
             </p>
-          ) : !variant ? (
+          ) : (
             <p className="text-text-muted m-0 text-[0.85rem]">
               This variant was not found in Sage, so there is no stock information for it
               yet.
             </p>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-                {names.fields ? (
-                  <>
-                    <GroupedFacts
-                      title="Details"
-                      icon={LayersIcon}
-                      section="details"
-                      facts={variant.details}
-                      fields={names.fields}
-                      names={names}
-                    />
-                    <GroupedFacts
-                      title="Purchasing"
-                      icon={ShoppingCartIcon}
-                      section="purchasing"
-                      facts={variant.purchasing}
-                      fields={names.fields}
-                      names={names}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Facts
-                      title="Details"
-                      icon={LayersIcon}
-                      facts={variant.details.filter((f) => !SHOWN_ELSEWHERE.has(f.key))}
-                      names={names}
-                    />
-                    <Facts
-                      title="Purchasing"
-                      icon={ShoppingCartIcon}
-                      facts={variant.purchasing}
-                      names={names}
-                    />
-                  </>
-                )}
-              </div>
-            </>
           )}
-        </div>
-      )}
-    </section>
+        </DetailSection>
+      </div>
+    )
+  }
+
+  const details = names.fields ? (
+    <GroupedFacts
+      title="Details"
+      icon={LayersIcon}
+      section="details"
+      facts={variant.details}
+      fields={names.fields}
+      names={names}
+    />
+  ) : (
+    <Facts
+      title="Details"
+      icon={LayersIcon}
+      facts={variant.details.filter((f) => !SHOWN_ELSEWHERE.has(f.key))}
+      names={names}
+    />
+  )
+  const purchasing = names.fields ? (
+    <GroupedFacts
+      title="Purchasing"
+      icon={ShoppingCartIcon}
+      section="purchasing"
+      facts={variant.purchasing}
+      fields={names.fields}
+      names={names}
+    />
+  ) : (
+    <Facts
+      title="Purchasing"
+      icon={ShoppingCartIcon}
+      facts={variant.purchasing}
+      names={names}
+    />
+  )
+
+  // Two cards of equal width and height (one column on a small screen).
+  return (
+    <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+      <div role="region" aria-label="Stock and details" className="[&>section]:h-full">
+        <DetailSection
+          title="Stock & details"
+          icon={LayersIcon}
+          tinted
+          compact
+          titleExtra={header}
+        >
+          {details}
+        </DetailSection>
+      </div>
+      <div role="region" aria-label="Purchasing" className="[&>section]:h-full">
+        <DetailSection title="Purchasing" icon={ShoppingCartIcon} tinted compact>
+          {purchasing}
+        </DetailSection>
+      </div>
+    </div>
   )
 }
 

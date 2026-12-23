@@ -6,6 +6,7 @@ import {
   type ProductDetail,
   type ProductWriteResult,
 } from '../../../lib/api/endpoints.ts'
+import { readProductOperations } from '../../../lib/api/productOperations.ts'
 import { confirmUpdate } from '../../../test/confirmUpdate.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { VariantsPanel } from './ProductDetailPanels.tsx'
@@ -18,6 +19,7 @@ vi.mock('../../../lib/api/endpoints.ts', async (importOriginal) => ({
       details: vi.fn(),
       update: vi.fn(),
       syncHistory: vi.fn(),
+      operations: vi.fn(),
     },
     inventory: { locations: vi.fn() },
     auth: {},
@@ -131,6 +133,29 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof api.products.list>>)
 })
 afterEach(() => vi.clearAllMocks())
+
+describe('the Variants tab stock cards', () => {
+  it('shows one set of stock cards, also after choosing another variant', async () => {
+    vi.mocked(api.products.operations).mockResolvedValue(
+      readProductOperations({
+        operations: {
+          variants: [
+            { variant_id: 'v1', in_stock: 115 },
+            { variant_id: 'v2', in_stock: 61 },
+          ],
+        },
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<VariantsPanel product={PRODUCT} />)
+    expect(await screen.findByText('115')).toBeInTheDocument()
+    expect(screen.getAllByText('Free to sell')).toHaveLength(1)
+
+    await choose(user, 'Small / Black')
+    expect(await screen.findByText('61')).toBeInTheDocument()
+    expect(screen.getAllByText('Free to sell')).toHaveLength(1)
+  })
+})
 
 describe('the Variants tab', () => {
   it('has no table: a picture and a details card for the chosen variant', () => {
