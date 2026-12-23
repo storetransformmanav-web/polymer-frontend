@@ -11,6 +11,8 @@ export interface HolidayImportOptions {
   dryRun: boolean
   /** Rename the holidays that are already on a date in the file. */
   overwrite: boolean
+  /** Email all staff about the holidays (`notify_staff`); left out, the API's default is true. */
+  notifyStaff?: boolean
 }
 
 export function buildHolidayImportForm(
@@ -21,6 +23,8 @@ export function buildHolidayImportForm(
   form.append('file', file, file.name)
   form.append('dry_run', String(options.dryRun))
   if (options.overwrite) form.append('existing', 'overwrite')
+  if (options.notifyStaff !== undefined)
+    form.append('notify_staff', String(options.notifyStaff))
   return form
 }
 

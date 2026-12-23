@@ -25,11 +25,11 @@ export function HolidayRow({
   const removal = useDeleteHoliday()
   const [asking, setAsking] = useState(false)
 
-  async function remove() {
+  async function remove(notifyStaff: boolean) {
     if (removal.isPending) return
     try {
       // Awaited, not a callback: the row leaves the table as soon as the delete is applied.
-      const answer = await removal.mutateAsync(holiday.date)
+      const answer = await removal.mutateAsync({ date: holiday.date, notifyStaff })
       setAsking(false)
       onChanged(answer.message?.trim() || 'Holiday removed.')
     } catch {
@@ -130,7 +130,7 @@ export function HolidayRow({
             holiday={holiday}
             deleting={removal.isPending}
             error={removal.isError ? toUserMessage(removal.error) : null}
-            onConfirm={() => void remove()}
+            onConfirm={(notifyStaff) => void remove(notifyStaff)}
             onCancel={() => setAsking(false)}
           />
         )}

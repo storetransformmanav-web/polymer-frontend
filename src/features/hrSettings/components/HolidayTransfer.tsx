@@ -115,18 +115,20 @@ function ImportDialog({
   const queryClient = useQueryClient()
   const [file, setFile] = useState<File | null>(null)
   const [overwrite, setOverwrite] = useState(false)
+  const [notify, setNotify] = useState(true)
   // The check saves nothing, but it is a POST: asked once per choice, never on its own.
   const check = useMutation({
     mutationFn: (choice: { file: File; overwrite: boolean }) =>
       api.hr.importHolidays(choice.file, {
         dryRun: true,
         overwrite: choice.overwrite,
+        notifyStaff: notify,
       }),
     retry: false,
   })
   const save = useMutation({
     mutationFn: (chosen: File) =>
-      api.hr.importHolidays(chosen, { dryRun: false, overwrite }),
+      api.hr.importHolidays(chosen, { dryRun: false, overwrite, notifyStaff: notify }),
     retry: false,
     onSuccess: (answer) => {
       // The holidays, and what attendance shows for those days, are read again.
@@ -201,6 +203,12 @@ function ImportDialog({
           setOverwrite(next)
           if (file) run(file, next)
         }}
+      />
+
+      <CheckField
+        label="Email all staff"
+        checked={notify}
+        onChange={(next) => !busy && setNotify(next)}
       />
 
       {check.isPending && (

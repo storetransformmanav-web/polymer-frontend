@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
+import { CheckField } from '../../../components/ui/CheckField.tsx'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { SpinnerIcon, TrashIcon } from '../../../components/ui/icons.tsx'
@@ -19,9 +21,10 @@ export function DeleteHolidayDialog({
   holiday: HrHoliday
   deleting: boolean
   error: string | null
-  onConfirm: () => void
+  onConfirm: (notifyStaff: boolean) => void
   onCancel: () => void
 }) {
+  const [notify, setNotify] = useState(true)
   return createPortal(
     <Dialog
       title={`Delete “${holiday.name}”?`}
@@ -52,7 +55,7 @@ export function DeleteHolidayDialog({
           <button
             type="button"
             disabled={deleting}
-            onClick={onConfirm}
+            onClick={() => onConfirm(notify)}
             className={`${BUTTON} bg-danger text-accent-contrast border-transparent hover:opacity-90`}
           >
             {deleting ? (
@@ -76,6 +79,11 @@ export function DeleteHolidayDialog({
           {[holiday.weekday, holidayDate(holiday.date)].filter(Boolean).join(', ')}
         </p>
       </div>
+      <CheckField
+        label="Email all staff"
+        checked={notify}
+        onChange={(next) => !deleting && setNotify(next)}
+      />
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </Dialog>,
     document.body,

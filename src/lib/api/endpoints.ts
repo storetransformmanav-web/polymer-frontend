@@ -1598,6 +1598,8 @@ const hrGeneralSavedSchema = z.object({
 const hrHolidaySavedSchema = z.object({
   message: z.string().nullish(),
   holiday: hrHolidaySchema.nullish().catch(null),
+  /** Staff emailed about it (`holiday.emails_to`, or at the top); the message explains a 0. */
+  emails_to: z.number().nullish().catch(null),
 })
 
 export type HrHoliday = z.infer<typeof hrHolidaySchema>
@@ -1627,6 +1629,8 @@ export interface HrHolidayBody {
   /** `YYYY-MM-DD`. */
   date: string
   name: string
+  /** Email all staff about it (`notify_staff`, the API's default is true). */
+  notify_staff?: boolean
 }
 
 /** The years `GET /hr/settings?year=` accepts. */
@@ -6479,7 +6483,10 @@ export const api = {
 
     /** Adds a holiday (`POST /hr/holidays`). Never retried — a repeat could add it twice. */
     async addHoliday(body: HrHolidayBody): Promise<HrHolidaySaved> {
-      const data = await apiClient.post<unknown>(ENDPOINTS.hr.holidays, body)
+      const { notify_staff, ...rest } = body
+      const data = await apiClient.post<unknown>(ENDPOINTS.hr.holidays, rest, {
+        params: notify_staff === undefined ? undefined : { notify_staff },
+      })
       return hrHolidaySavedSchema.parse(data)
     },
 
@@ -6669,8 +6676,10 @@ export const api = {
     },
 
     /** Removes the holiday on a date (`DELETE /hr/holidays/{date}`). Never retried. */
-    async deleteHoliday(date: string): Promise<HrHolidaySaved> {
-      const data = await apiClient.delete<unknown>(ENDPOINTS.hr.holiday(date))
+    async deleteHoliday(date: string, notifyStaff?: boolean): Promise<HrHolidaySaved> {
+      const data = await apiClient.delete<unknown>(ENDPOINTS.hr.holiday(date), {
+        params: notifyStaff === undefined ? undefined : { notify_staff: notifyStaff },
+      })
       return hrHolidaySavedSchema.parse(data)
     },
 

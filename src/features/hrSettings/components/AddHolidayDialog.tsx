@@ -1,6 +1,7 @@
 import { MAX_TEXT } from '../../../lib/inputLimits.ts'
 import { useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { CheckField } from '../../../components/ui/CheckField.tsx'
 import { Dialog } from '../../../components/ui/Dialog.tsx'
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { CalendarIcon, PlusIcon, SpinnerIcon } from '../../../components/ui/icons.tsx'
@@ -31,6 +32,7 @@ export function AddHolidayDialog({
   const [date, setDate] = useState('')
   const [name, setName] = useState('')
   const [checked, setChecked] = useState(false)
+  const [notify, setNotify] = useState(true)
 
   const dateProblem = checked && !date ? 'Choose a date.' : null
   const nameProblem = checked && !name.trim() ? 'Enter the holiday name.' : null
@@ -41,7 +43,7 @@ export function AddHolidayDialog({
     setChecked(true)
     if (!date || !name.trim()) return
     add.mutate(
-      { date, name: name.trim() },
+      { date, name: name.trim(), notify_staff: notify },
       { onSuccess: (answer) => onAdded(answer, date) },
     )
   }
@@ -125,6 +127,11 @@ export function AddHolidayDialog({
             </span>
           )}
         </label>
+        <CheckField
+          label="Email all staff"
+          checked={notify}
+          onChange={(next) => !add.isPending && setNotify(next)}
+        />
       </form>
       {add.isError && <FormMessage tone="error">{toUserMessage(add.error)}</FormMessage>}
     </Dialog>,

@@ -118,9 +118,10 @@ function withoutHoliday(settings: HrSettings, date: string): HrSettings {
 export function useDeleteHoliday() {
   const apply = useApply()
   return useMutation({
-    mutationFn: (date: string) => api.hr.deleteHoliday(date),
+    mutationFn: ({ date, notifyStaff }: { date: string; notifyStaff: boolean }) =>
+      api.hr.deleteHoliday(date, notifyStaff),
     retry: false,
-    onSuccess: (_answer, date) => apply((settings) => withoutHoliday(settings, date)),
+    onSuccess: (_answer, { date }) => apply((settings) => withoutHoliday(settings, date)),
   })
 }
 
