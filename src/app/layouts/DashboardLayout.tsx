@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { useCanOpen, useIsOffice } from '../../hooks/useAccess.ts'
+import { useCanOpen, useHasNoStore, useIsOffice } from '../../hooks/useAccess.ts'
 import { noteNavigation } from '../../lib/securityMonitor.ts'
 import { setStoreTimeZone } from '../../lib/storeTime.ts'
 import { useAppSelector } from '../store/hooks.ts'
@@ -13,6 +13,9 @@ import { Navbar } from './Navbar.tsx'
 import { NoAccessPage } from './NoAccessPage.tsx'
 import { SystemNote } from './SystemNote.tsx'
 import { useActiveNavItem } from './useActiveNavItem.ts'
+
+/** Where a person with no store lands after sign-in. */
+const NO_STORE_HOME = '/hrms/attendance'
 
 /**
  * Shell for authenticated pages: a full-height Navbar on the left, and
@@ -40,6 +43,7 @@ export function DashboardLayout() {
   // Opened from an old link or a bookmark: the sidebar hides the page, this stops the address.
   const canView = useCanOpen(activeItem)
   const isOffice = useIsOffice()
+  const noStore = useHasNoStore()
 
   // Times are shown in the store's time zone (from `GET /shops`, `items[].timezone`): the chosen
   // store's, else the first store that has one, else Europe/London. It is set while rendering so
@@ -57,8 +61,11 @@ export function DashboardLayout() {
 
   // The "office" role has only the Shopify Management pages: anywhere else (the dashboard after
   // sign-in, an old bookmark) goes to Orders.
-  if (isOffice && !canView && activeItem?.to !== SHOPIFY_HOME)
-    return <Navigate to={SHOPIFY_HOME} replace />
+  // Someone with no store has no Shopify pages to land on: they start on Attendance, which every
+  // signed-in user may open.
+  const home = noStore ? NO_STORE_HOME : SHOPIFY_HOME
+  if ((isOffice || noStore) && !canView && activeItem?.to !== home)
+    return <Navigate to={home} replace />
 
   // `relative` + `overflow-clip`: a visually hidden helper (`sr-only`, absolutely positioned)
   // deep inside a page's own scroll box would otherwise be placed against the window and

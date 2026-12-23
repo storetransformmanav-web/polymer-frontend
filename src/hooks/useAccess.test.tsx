@@ -198,3 +198,24 @@ describe('a page the user may not view', () => {
     expect(api.shops.list).toHaveBeenCalled()
   })
 })
+
+describe('visibleNavEntries without a store', () => {
+  const labels = (entries: ReturnType<typeof visibleNavEntries>) =>
+    entries.map((entry) => entry.label)
+
+  it('hides Shopify Management from a non-admin whose store list is empty', () => {
+    expect(labels(visibleNavEntries({}, undefined, 'hr', []))).not.toContain(
+      'Shopify Management',
+    )
+  })
+
+  it('keeps it for an admin, for someone with a store, and when the list is unknown', () => {
+    expect(labels(visibleNavEntries({}, undefined, 'admin', []))).toContain(
+      'Shopify Management',
+    )
+    expect(labels(visibleNavEntries({}, undefined, 'hr', ['uk']))).toContain(
+      'Shopify Management',
+    )
+    expect(labels(visibleNavEntries({}, undefined, 'hr'))).toContain('Shopify Management')
+  })
+})

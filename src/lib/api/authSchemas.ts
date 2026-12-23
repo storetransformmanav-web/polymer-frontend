@@ -22,6 +22,11 @@ export const authUserSchema = z.object({
   last_login_at: z.string().nullable(),
   /** The user's access by area (`products`, `users`…). Not used to hide anything yet. */
   permissions: z.record(z.string(), featureAccessSchema).optional(),
+  /**
+   * Keys of the stores this person may use (admins get every store). `[]` means no store: the
+   * Shopify Management menu is hidden. A session without it hides nothing.
+   */
+  shop_keys: z.array(z.string()).optional().catch(undefined),
   /** `true`: this person must set their security PIN before using the app. */
   pin_change_required: z.boolean().optional().catch(undefined),
 })

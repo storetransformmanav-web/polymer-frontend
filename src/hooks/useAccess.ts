@@ -3,6 +3,7 @@ import { useAppSelector } from '../app/store/hooks.ts'
 import {
   NAV_ENTRIES,
   OFFICE_PATHS,
+  SHOPIFY_PATHS,
   isNavGroup,
   type NavEntry,
   type NavItem,
@@ -52,8 +53,16 @@ export function visibleNavEntries(
   permissions: Permissions,
   entries: NavEntry[] = NAV_ENTRIES,
   role?: string | null,
+  shopKeys?: readonly string[] | null,
 ): NavEntry[] {
+  // A non-admin with no store has nothing to manage in Shopify: those pages are left out.
+  const noStore =
+    Array.isArray(shopKeys) &&
+    shopKeys.length === 0 &&
+    role?.trim().toLowerCase() !== 'admin'
   return entries.flatMap((entry): NavEntry[] => {
+    if (noStore && isNavGroup(entry) && entry.items.every((i) => SHOPIFY_PATHS.has(i.to)))
+      return []
     if (!isNavGroup(entry)) {
       return roleAllows(permissions, role, entry) &&
         mayView(permissions, entry.area, role)
@@ -76,9 +85,10 @@ const useRole = () => useAppSelector((state) => state.auth.session?.user.role)
 export function useVisibleNavEntries(): NavEntry[] {
   const permissions = usePermissions()
   const role = useRole()
+  const shopKeys = useAppSelector((state) => state.auth.session?.user.shop_keys)
   return useMemo(
-    () => visibleNavEntries(permissions, NAV_ENTRIES, role),
-    [permissions, role],
+    () => visibleNavEntries(permissions, NAV_ENTRIES, role, shopKeys),
+    [permissions, role, shopKeys],
   )
 }
 
@@ -141,6 +151,17 @@ export function useIsAdminOrHr(): boolean {
 export function useCanSeeAllLeave(): boolean {
   const role = useRole()?.trim().toLowerCase()
   return role === 'admin' || role === 'hr' || role === 'finance'
+}
+
+/** True for a non-admin whose store list is known and empty: Shopify Management is hidden for them. */
+export function useHasNoStore(): boolean {
+  const role = useRole()
+  const shopKeys = useAppSelector((state) => state.auth.session?.user.shop_keys)
+  return (
+    Array.isArray(shopKeys) &&
+    shopKeys.length === 0 &&
+    role?.trim().toLowerCase() !== 'admin'
+  )
 }
 
 export function useIsOffice(): boolean {
