@@ -101,7 +101,9 @@ function storedSession(session: Session): Session {
 function accessChanged(before: Session, after: Session): boolean {
   return (
     before.user.role !== after.user.role ||
-    JSON.stringify(before.user.permissions) !== JSON.stringify(after.user.permissions)
+    JSON.stringify(before.user.permissions) !== JSON.stringify(after.user.permissions) ||
+    // The stores this person may use: what was read for a store they lost must not stay.
+    JSON.stringify(before.user.shop_keys) !== JSON.stringify(after.user.shop_keys)
   )
 }
 

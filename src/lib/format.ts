@@ -81,7 +81,7 @@ export function formatDateTimeAmPm(isoString: string): string {
   })
     .format(new Date(isoString))
     .replace(/\s/g, ' ')
-    .replace(/(am|pm)/i, (marker) => marker.toUpperCase())
+    .replace(/\b(am|pm)\b/i, (marker) => marker.toUpperCase())
 }
 
 /**

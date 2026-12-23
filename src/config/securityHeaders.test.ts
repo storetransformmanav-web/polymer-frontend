@@ -146,3 +146,33 @@ describe('vercel.ts security headers', () => {
     expect(sources.indexOf('/api/:path*')).toBeLessThan(sources.indexOf('/(.*)'))
   })
 })
+
+describe('vercel.ts caching', () => {
+  it('keeps hashed build files for a year and never lets the page or the API be kept', () => {
+    expect(headersFor('/assets/(.*)')['Cache-Control']).toBe(
+      'public, max-age=31536000, immutable',
+    )
+    expect(headersFor('/api/(.*)')['Cache-Control']).toBe('no-store')
+    const page = headersFor('/((?!assets/|api/).*)')['Cache-Control']
+    expect(page).toBe('no-cache')
+  })
+
+  it('never marks anything outside /assets as immutable', () => {
+    for (const rule of config.headers) {
+      if (rule.source === '/assets/(.*)') continue
+      for (const header of rule.headers) {
+        expect(header.value).not.toMatch(/immutable/)
+      }
+    }
+  })
+})
+
+describe('what is deployed', () => {
+  it('builds no source maps and uploads no environment or key files', () => {
+    expect(readFileSync('vite.config.ts', 'utf8')).toMatch(/sourcemap:\s*false/)
+    const ignore = readFileSync('.vercelignore', 'utf8')
+    for (const name of ['.env', '.git', '*.pem', '*.key']) {
+      expect(ignore.split(/\r?\n/)).toContain(name)
+    }
+  })
+})

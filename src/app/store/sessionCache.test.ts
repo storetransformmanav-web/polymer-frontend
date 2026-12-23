@@ -67,3 +67,45 @@ describe('cached server data and the session', () => {
     })
   })
 })
+
+describe('cached server data when store access changes', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+  afterEach(() => {
+    window.localStorage.clear()
+    vi.resetModules()
+  })
+
+  it('is read again when the person loses a store, but not when nothing changed', async () => {
+    const { store, queryClient } = await loadApp()
+    const { googleSignIn } = await import('./authSlice.ts')
+    const signedIn = (shopKeys: string[]) =>
+      googleSignIn.fulfilled(
+        {
+          expiresAt: '2099-01-01T00:00:00Z',
+          user: {
+            id: 'u1',
+            email: null,
+            full_name: null,
+            phone: null,
+            role: 'office',
+            is_active: true,
+            last_login_at: null,
+            shop_keys: shopKeys,
+          },
+        },
+        'r',
+        { credential: 'c', nonce: 'test-nonce-0123456789' },
+      )
+    store.dispatch(signedIn(['a', 'b']))
+    queryClient.setQueryData(['users', { page: 1 }], { items: ['x'] })
+
+    store.dispatch(signedIn(['a', 'b']))
+    expect(queryClient.getQueryData(['users', { page: 1 }])).toEqual({ items: ['x'] })
+
+    store.dispatch(signedIn(['a']))
+    await Promise.resolve()
+    expect(queryClient.getQueryState(['users', { page: 1 }])?.data).toBeUndefined()
+  })
+})

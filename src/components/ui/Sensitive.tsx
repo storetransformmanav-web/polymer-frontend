@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { usePrivacyMode } from '../../hooks/usePrivacyMode.ts'
 import { EyeIcon, EyeOffIcon } from './icons.tsx'
@@ -14,6 +14,14 @@ const TOGGLE =
 
 function Masked({ label, children }: SensitiveProps) {
   const [shown, setShown] = useState(false)
+  // A revealed value is masked again when the tab is hidden or the window is minimised.
+  useEffect(() => {
+    const hide = () => {
+      if (document.visibilityState === 'hidden') setShown(false)
+    }
+    document.addEventListener('visibilitychange', hide)
+    return () => document.removeEventListener('visibilitychange', hide)
+  }, [])
   const toggle = (event: MouseEvent) => {
     event.stopPropagation() // don't also open the row
     setShown((value) => !value)

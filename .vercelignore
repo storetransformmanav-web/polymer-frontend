@@ -1,0 +1,13 @@
+# Never uploaded with a deployment made from this folder (the build reads its settings from the
+# project's environment on Vercel, not from these files).
+.env
+.env.*
+!.env.example
+.git
+.github
+node_modules
+dist
+*.log
+*.pem
+*.key
+coverage

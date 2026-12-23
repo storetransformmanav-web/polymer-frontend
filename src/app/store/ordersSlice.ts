@@ -21,6 +21,7 @@ import { RANGE_PRESETS } from '../../components/ui/dateRange.ts'
 import { sessionCleared } from './authSlice.ts'
 import { ALL_SHOPS, shopSelected } from './shopSlice.ts'
 import { storeTimeToIso } from '../../lib/storeTime.ts'
+import { safeAssign } from '../../lib/safeObject.ts'
 
 /**
  * Orders list, cached the same way as products and customers (see productsSlice.ts):
@@ -405,11 +406,11 @@ const ordersSlice = createSlice({
       const lists = [state.lastData, ...Object.values(state.entries).map((e) => e.data)]
       for (const list of lists) {
         const row = list?.items.find((item) => item.id === id)
-        if (row) Object.assign(row, patch)
+        if (row) safeAssign(row, patch)
       }
       for (const entry of Object.values(state.details)) {
         if (entry.data?.id === id) {
-          Object.assign(entry.data, patch)
+          safeAssign(entry.data, patch)
           entry.fetchedAt = 0
         }
       }

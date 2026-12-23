@@ -37,6 +37,7 @@ import {
   type RemovedImage,
 } from './productPatch.ts'
 import { ALL_SHOPS, shopSelected } from './shopSlice.ts'
+import { safeAssign } from '../../lib/safeObject.ts'
 
 /**
  * Products list, built for instant-feeling navigation:
@@ -918,9 +919,9 @@ const productsSlice = createSlice({
     },
     /** After a page refresh: what was still in progress when the page was left. */
     productMediaRestored(state, action: PayloadAction<StoredProductMedia>) {
-      Object.assign(state.pendingMedia, action.payload.pendingMedia)
-      Object.assign(state.removedMedia, action.payload.removedMedia)
-      Object.assign(state.previewImages, action.payload.previewImages)
+      safeAssign(state.pendingMedia, action.payload.pendingMedia)
+      safeAssign(state.removedMedia, action.payload.removedMedia)
+      safeAssign(state.previewImages, action.payload.previewImages)
     },
     /** Nothing is waiting any more for this product (it all arrived, or it was dismissed). */
     mediaSettled(state, action: PayloadAction<string>) {

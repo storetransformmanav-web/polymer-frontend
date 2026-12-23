@@ -90,6 +90,19 @@ const headers: HeaderRule[] = [
     source: '/api/(.*)',
     headers: [{ key: 'Cache-Control', value: 'no-store' }],
   },
+  // Vite names every built file in /assets after its content, so a file never changes under its
+  // name: those may be kept for a year.
+  {
+    source: '/assets/(.*)',
+    headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+  },
+  // The page itself (and every deep link, which is the same index.html) and the unhashed files
+  // (theme-init.js, the favicon) are checked with the server each time, so a new release is picked
+  // up at once and an old page never points at assets that are gone.
+  {
+    source: '/((?!assets/|api/).*)',
+    headers: [{ key: 'Cache-Control', value: 'no-cache' }],
+  },
 ]
 
 // Fail the build with a readable message rather than Vercel's schema error.
