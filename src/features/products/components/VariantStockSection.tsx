@@ -1,10 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import { DETAIL_CARD as CARD } from '../../../components/ui/DetailSection.tsx'
 import {
   AlertTriangleIcon,
   BoxesIcon,
   CheckCircleIcon,
   ClockIcon,
+  LayersIcon,
+  ShoppingCartIcon,
+  StoreIcon,
+  type IconProps,
   TruckIcon,
   ChevronDownIcon,
 } from '../../../components/ui/icons.tsx'
@@ -27,42 +31,86 @@ export interface Names {
 }
 const PLAIN_NAMES: Names = { label: plainName, source: (key) => key, fields: null }
 
+/** A bordered card with a tinted header (icon + title), used for Details and Purchasing. */
+function PanelCard({
+  title,
+  icon: Icon,
+  children,
+}: {
+  title: string
+  icon: ComponentType<IconProps>
+  children: ReactNode
+}) {
+  return (
+    <section className="border-border overflow-hidden rounded-xl border">
+      <h4 className="border-border bg-accent-tint/50 text-text m-0 flex items-center gap-2 border-b px-4 py-2.5 text-[0.92rem] font-bold">
+        <Icon width={17} height={17} className="text-accent shrink-0" />
+        {title}
+      </h4>
+      <div className="bg-bg px-4 py-2">{children}</div>
+    </section>
+  )
+}
+
+/** A label on the left and its value on the right, with a thin line under it. */
+function Row({
+  label,
+  hint,
+  children,
+  muted = false,
+}: {
+  label: string
+  hint?: string
+  children: ReactNode
+  muted?: boolean
+}) {
+  return (
+    <div
+      title={hint}
+      className="border-border grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 border-b py-2 text-[0.84rem] last:border-b-0"
+    >
+      <dt className="text-text-muted m-0 text-[0.72rem] font-bold tracking-wide uppercase">
+        {label}
+      </dt>
+      <dd
+        className={`m-0 break-words ${muted ? 'text-text-muted' : 'text-text font-medium'}`}
+      >
+        {children}
+      </dd>
+    </div>
+  )
+}
+
 function Facts({
   title,
+  icon,
   facts,
   names,
 }: {
   title: string
+  icon: ComponentType<IconProps>
   facts: OperationsFact[]
   names: Names
 }) {
   return (
-    <section className="border-border bg-bg rounded-xl border p-3.5">
-      <h5 className="text-text-muted m-0 mb-2 text-[0.7rem] font-bold tracking-wider uppercase">
-        {title}
-      </h5>
+    <PanelCard title={title} icon={icon}>
       {facts.length === 0 ? (
-        <p className="text-text-muted text-[0.82rem]">Nothing recorded.</p>
+        <p className="text-text-muted m-0 py-2 text-[0.82rem]">Nothing recorded.</p>
       ) : (
-        <dl className="m-0 grid grid-cols-2 gap-x-5 gap-y-2.5 text-[0.83rem]">
+        <dl className="m-0">
           {facts.map((fact) => (
-            <div key={fact.key} className="min-w-0">
-              <dt className="text-text-muted text-[0.7rem] font-bold uppercase">
-                {names.label(fact.key)}
-              </dt>
-              <dd className="text-text m-0 break-words">
-                {fact.value}
-                {fact.source !== '' && (
-                  <span className="text-text-muted ml-1.5 text-[0.7rem]">
-                    · from {names.source(fact.source)}
-                  </span>
-                )}
-              </dd>
-            </div>
+            <Row key={fact.key} label={names.label(fact.key)}>
+              {fact.value}
+              {fact.source !== '' && (
+                <span className="text-text-muted ml-1.5 text-[0.7rem]">
+                  · from {names.source(fact.source)}
+                </span>
+              )}
+            </Row>
           ))}
         </dl>
       )}
-    </section>
+    </PanelCard>
   )
 }
 
@@ -82,12 +130,14 @@ function fieldValue(field: DetailField, fact: OperationsFact | undefined): strin
  */
 function GroupedFacts({
   title,
+  icon,
   section,
   facts,
   fields,
   names,
 }: {
   title: string
+  icon: ComponentType<IconProps>
   section: 'details' | 'purchasing'
   facts: OperationsFact[]
   fields: DetailFields
@@ -108,46 +158,35 @@ function GroupedFacts({
     }))
     .filter(({ list }) => list.length > 0)
   return (
-    <section className="border-border bg-bg rounded-xl border p-3.5">
-      <h5 className="text-text-muted m-0 mb-2 text-[0.7rem] font-bold tracking-wider uppercase">
-        {title}
-      </h5>
-      <div className="flex flex-col gap-3.5">
-        {groups.map(({ group, list }) => (
-          <div key={group.key}>
-            <p className="text-accent m-0 mb-1.5 text-[0.75rem] font-bold">
-              {group.label}
-            </p>
-            <dl className="m-0 grid grid-cols-2 gap-x-5 gap-y-2.5 text-[0.83rem]">
-              {list.map((field) => {
-                const fact = byKey.get(field.key)
-                return (
-                  <div
-                    key={field.key}
-                    className="min-w-0"
-                    title={field.help || undefined}
-                  >
-                    <dt className="text-text-muted text-[0.7rem] font-bold uppercase">
-                      {field.label || names.label(field.key)}
-                    </dt>
-                    <dd
-                      className={`m-0 break-words ${fact ? 'text-text' : 'text-text-muted'}`}
-                    >
-                      {fieldValue(field, fact)}
-                      {fact && fact.source !== '' && (
-                        <span className="text-text-muted ml-1.5 text-[0.7rem]">
-                          · {names.source(fact.source)}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                )
-              })}
-            </dl>
-          </div>
-        ))}
-      </div>
-    </section>
+    <PanelCard title={title} icon={icon}>
+      {groups.map(({ group, list }) => (
+        <div key={group.key} className="mb-1 last:mb-0">
+          <p className="text-accent m-0 pt-2 pb-0.5 text-[0.74rem] font-bold">
+            {group.label}
+          </p>
+          <dl className="m-0">
+            {list.map((field) => {
+              const fact = byKey.get(field.key)
+              return (
+                <Row
+                  key={field.key}
+                  label={field.label || names.label(field.key)}
+                  hint={field.help || undefined}
+                  muted={!fact}
+                >
+                  {fieldValue(field, fact)}
+                  {fact && fact.source !== '' && (
+                    <span className="text-text-muted ml-1.5 text-[0.7rem]">
+                      · {names.source(fact.source)}
+                    </span>
+                  )}
+                </Row>
+              )
+            })}
+          </dl>
+        </div>
+      ))}
+    </PanelCard>
   )
 }
 
@@ -193,7 +232,7 @@ export function VariantStockSection({
 
   return (
     <section aria-label="Stock and details" className={CARD}>
-      <div className="border-border-strong flex flex-wrap items-center gap-2 border-b px-4 py-3">
+      <div className="border-border-strong bg-accent-tint/40 flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <h3 className="m-0 flex-1 text-[0.95rem] font-semibold">Stock &amp; details</h3>
         {data?.sageDataAsOf && (
           <span className="border-border bg-bg text-text-muted px-2.5 py-1 text-[0.72rem]">
@@ -252,11 +291,12 @@ export function VariantStockSection({
             </p>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
                 {names.fields ? (
                   <>
                     <GroupedFacts
                       title="Details"
+                      icon={LayersIcon}
                       section="details"
                       facts={variant.details}
                       fields={names.fields}
@@ -264,6 +304,7 @@ export function VariantStockSection({
                     />
                     <GroupedFacts
                       title="Purchasing"
+                      icon={ShoppingCartIcon}
                       section="purchasing"
                       facts={variant.purchasing}
                       fields={names.fields}
@@ -274,10 +315,16 @@ export function VariantStockSection({
                   <>
                     <Facts
                       title="Details"
+                      icon={LayersIcon}
                       facts={variant.details.filter((f) => !SHOWN_ELSEWHERE.has(f.key))}
                       names={names}
                     />
-                    <Facts title="Purchasing" facts={variant.purchasing} names={names} />
+                    <Facts
+                      title="Purchasing"
+                      icon={ShoppingCartIcon}
+                      facts={variant.purchasing}
+                      names={names}
+                    />
                   </>
                 )}
               </div>
@@ -336,6 +383,12 @@ export function VariantKpis({
       value: figure(variant?.onOrder ?? null),
       icon: TruckIcon,
       info: 'Units ordered from suppliers that have not arrived yet.',
+    },
+    {
+      label: 'Website stock',
+      value: figure(variant?.website ?? null),
+      icon: StoreIcon,
+      info: 'Units the website (Shopify) currently offers for sale.',
     },
     {
       label: 'Next delivery',

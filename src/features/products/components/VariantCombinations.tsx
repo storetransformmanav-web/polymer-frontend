@@ -58,26 +58,24 @@ function sizeOf(variant: ProductVariant): string {
   return `${parts.join(' × ')} ${unit}`
 }
 
-/** One small bordered group of fields in a variant's details (Identifiers, Pricing…). */
-function FieldGroup({
-  title,
+/** One field of a variant's details: a small icon tile, then its label and value, in a divided grid. */
+function Cell({
   icon: Icon,
   children,
 }: {
-  title: string
   icon: ComponentType<IconProps>
   children: ReactNode
 }) {
   return (
-    <section className="border-border overflow-hidden rounded-lg border">
-      <h4 className="border-border bg-accent-tint/30 text-text-muted m-0 flex items-center gap-2 border-b px-3.5 py-2 text-[0.7rem] font-bold tracking-wider uppercase">
-        <Icon width={14} height={14} className="text-accent shrink-0" />
-        {title}
-      </h4>
-      <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-4 p-3.5 min-[460px]:grid-cols-2">
-        {children}
-      </dl>
-    </section>
+    <div className="bg-bg flex items-start gap-3 p-3.5">
+      <span
+        aria-hidden="true"
+        className="bg-accent-tint text-accent mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+      >
+        <Icon width={16} height={16} />
+      </span>
+      <dl className="m-0 min-w-0 flex-1">{children}</dl>
+    </div>
   )
 }
 
@@ -158,74 +156,18 @@ export function VariantCombinations({
         variantId={variant.id}
         sku={variant.sku}
       />
-      {/* The one place to choose: the variant dropdown (with the heading and its buttons). */}
-      <section aria-label="Variants" className={`${CARD} flex flex-col gap-3 p-4`}>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h3 className="flex items-center gap-2 text-[0.95rem] font-semibold">
-            Variants
-            <span className="bg-accent-tint text-text-muted rounded-full px-2 text-[0.72rem]">
-              {product.variants.length}
-            </span>
-          </h3>
-          {/* The same choice as the option rows, as a dropdown of every variant. */}
-          <div className="w-64 max-w-full">
-            <SelectField
-              id={`variant-select-${product.id}`}
-              label="Choose a variant"
-              hideLabel
-              compact
-              value={variant.id}
-              options={product.variants.map((candidate) => ({
-                value: candidate.id,
-                label: candidate.title ?? 'Variant',
-              }))}
-              onChange={setSelectedId}
-            />
-          </div>
-          <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            {onNewVariant && (
-              <button
-                type="button"
-                onClick={onNewVariant}
-                className={`${CARD_BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
-              >
-                <PlusIcon width={14} height={14} />
-                Add variant
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className={`${CARD_BUTTON} border-border bg-bg text-text hover:border-accent`}
-            >
-              <PencilIcon width={13} height={13} />
-              Edit variants
-            </button>
-            {onEditOptions && (
-              <button
-                type="button"
-                onClick={onEditOptions}
-                className={`${CARD_BUTTON} border-border bg-bg text-text hover:border-accent`}
-              >
-                Edit options
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
-
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-3">
           <figure
             aria-label={`Picture of ${title}`}
-            className={`${CARD} relative m-0 overflow-hidden p-3`}
+            className={`${CARD} m-0 overflow-hidden p-3`}
           >
             <ProductImage
               src={variant.image_url ?? null}
               alt={`Picture of ${title}`}
               size="xl"
             />
-            <div className="absolute right-5 bottom-5 left-5 flex flex-wrap justify-end gap-1.5">
+            <div className="mt-2.5 flex flex-wrap justify-center gap-2">
               {src && (
                 <button
                   type="button"
@@ -277,6 +219,62 @@ export function VariantCombinations({
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
+          {/* The one place to choose: the variant dropdown (with the heading and its buttons). */}
+          <section aria-label="Variants" className={`${CARD} flex flex-col gap-3 p-4`}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h3 className="flex items-center gap-2 text-[0.95rem] font-semibold">
+                Variants
+                <span className="bg-accent-tint text-text-muted rounded-full px-2 text-[0.72rem]">
+                  {product.variants.length}
+                </span>
+              </h3>
+              {/* The same choice as the option rows, as a dropdown of every variant. */}
+              <div className="w-64 max-w-full">
+                <SelectField
+                  id={`variant-select-${product.id}`}
+                  label="Choose a variant"
+                  hideLabel
+                  compact
+                  value={variant.id}
+                  options={product.variants.map((candidate) => ({
+                    value: candidate.id,
+                    label: candidate.title ?? 'Variant',
+                  }))}
+                  onChange={setSelectedId}
+                />
+              </div>
+              <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                {onNewVariant && (
+                  <button
+                    type="button"
+                    onClick={onNewVariant}
+                    className={`${CARD_BUTTON} bg-accent text-accent-contrast hover:bg-accent-hover border-transparent`}
+                  >
+                    <PlusIcon width={14} height={14} />
+                    Add variant
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className={`${CARD_BUTTON} border-border bg-bg text-text hover:border-accent`}
+                >
+                  <PencilIcon width={13} height={13} />
+                  Edit variants
+                </button>
+                {onEditOptions && (
+                  <button
+                    type="button"
+                    onClick={onEditOptions}
+                    className={`${CARD_BUTTON} border-border bg-bg text-text hover:border-accent`}
+                  >
+                    Edit options
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+
           <section aria-label={`Details of ${title}`} className={CARD}>
             <div className="border-border-strong bg-accent-tint/40 flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3">
               <h3 className="m-0 text-[1rem] font-semibold">{title}</h3>
@@ -298,8 +296,8 @@ export function VariantCombinations({
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
-              <FieldGroup title="Identifiers" icon={TagIcon}>
+            <div className="bg-border-strong grid grid-cols-1 gap-px sm:grid-cols-2 xl:grid-cols-4">
+              <Cell icon={TagIcon}>
                 <Field label="SKU">
                   <span className="flex items-center gap-1">
                     <VariantFieldCell
@@ -314,6 +312,8 @@ export function VariantCombinations({
                     )}
                   </span>
                 </Field>
+              </Cell>
+              <Cell icon={TagIcon}>
                 <Field label="Barcode">
                   <VariantFieldCell
                     product={product}
@@ -323,9 +323,9 @@ export function VariantCombinations({
                     icon
                   />
                 </Field>
-              </FieldGroup>
+              </Cell>
 
-              <FieldGroup title="Pricing" icon={PoundIcon}>
+              <Cell icon={PoundIcon}>
                 <Field label="Price">
                   <VariantFieldCell
                     product={product}
@@ -335,6 +335,8 @@ export function VariantCombinations({
                     icon
                   />
                 </Field>
+              </Cell>
+              <Cell icon={PoundIcon}>
                 <Field label="Compare-at price">
                   <VariantFieldCell
                     product={product}
@@ -345,6 +347,8 @@ export function VariantCombinations({
                     icon
                   />
                 </Field>
+              </Cell>
+              <Cell icon={PoundIcon}>
                 <Field label="Cost per item">
                   <VariantFieldCell
                     product={product}
@@ -354,10 +358,12 @@ export function VariantCombinations({
                     icon
                   />
                 </Field>
+              </Cell>
+              <Cell icon={PoundIcon}>
                 <Field label="Charge tax">{yesNo(variant.taxable)}</Field>
-              </FieldGroup>
+              </Cell>
 
-              <FieldGroup title="Inventory" icon={BoxesIcon}>
+              <Cell icon={BoxesIcon}>
                 <Field label="Available">
                   {onlyLevel ? (
                     <StockCell
@@ -380,24 +386,34 @@ export function VariantCombinations({
                     </span>
                   )}
                 </Field>
+              </Cell>
+              <Cell icon={BoxesIcon}>
                 <Field label="When out of stock">
                   {variant.inventory_policy?.toUpperCase() === 'CONTINUE'
                     ? 'Keeps selling'
                     : 'Stops selling'}
                 </Field>
-              </FieldGroup>
+              </Cell>
 
-              <FieldGroup title="Shipping & origin" icon={TruckIcon}>
+              <Cell icon={TruckIcon}>
                 <Field label="Physical product">{yesNo(variant.requires_shipping)}</Field>
+              </Cell>
+              <Cell icon={TruckIcon}>
                 <Field label="Weight">{weightOf(variant)}</Field>
+              </Cell>
+              <Cell icon={TruckIcon}>
                 <Field label="Packed size">{sizeOf(variant)}</Field>
+              </Cell>
+              <Cell icon={TruckIcon}>
                 <Field label="Country of origin">
                   {variant.country_code_of_origin
                     ? countryName(variant.country_code_of_origin)
                     : ''}
                 </Field>
+              </Cell>
+              <Cell icon={TruckIcon}>
                 <Field label="HS code">{variant.harmonized_system_code}</Field>
-              </FieldGroup>
+              </Cell>
             </div>
           </section>
           <VariantStockSection
