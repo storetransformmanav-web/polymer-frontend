@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import type { BadgeTone } from '../../../components/ui/badgeTones.ts'
 import { AlertTriangleIcon, PlusIcon, TruckIcon } from '../../../components/ui/icons.tsx'
@@ -18,6 +18,9 @@ const STATUS_TABS = [
   { value: 'received', label: 'Received' },
   { value: 'cancelled', label: 'Cancelled' },
 ] as const
+
+/** How long the green "Delivery added" line stays, in milliseconds. */
+const NOTICE_MS = 2000
 
 const TH = 'px-3 py-2.5 text-[0.7rem] font-bold whitespace-nowrap text-text'
 const TD = 'border-border border-t px-3 py-2.5 text-[0.85rem]'
@@ -63,6 +66,13 @@ export function ProductOperationsPanel({
   const [receiving, setReceiving] = useState<ProductDelivery | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const data = operations.data
+
+  // The success line goes away by itself after 2 seconds.
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS)
+    return () => window.clearTimeout(timer)
+  }, [notice])
 
   if (operations.error) {
     return (

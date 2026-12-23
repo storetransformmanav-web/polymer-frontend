@@ -54,6 +54,8 @@ export interface OperationsVariant {
   reorderLevel: number | null
   details: OperationsFact[]
   purchasing: OperationsFact[]
+  /** The supplier code in the purchasing block (a code, or a record that has one); empty when none. */
+  supplierCode: string
   /** What the backend says is still empty for this variant. */
   missing: string[]
   /** Why each empty field is empty; may cover fewer fields than `missing`. */
@@ -222,6 +224,13 @@ function dateText(value: unknown): string {
   return words(value)
 }
 
+function supplierCodeOf(purchasing: unknown): string {
+  if (!isRaw(purchasing)) return ''
+  const supplier = purchasing.supplier
+  if (isRaw(supplier)) return words(supplier.code ?? supplier.account_ref ?? supplier.ref)
+  return words(supplier ?? purchasing.supplier_code)
+}
+
 function readVariant(raw: unknown): OperationsVariant | null {
   if (!isRaw(raw)) return null
   return {
@@ -238,6 +247,7 @@ function readVariant(raw: unknown): OperationsVariant | null {
     reorderLevel: numberOf(raw.reorder_level),
     details: factsOf(raw.details, isRaw(raw.sources) ? raw.sources : {}),
     purchasing: factsOf(raw.purchasing, isRaw(raw.sources) ? raw.sources : {}),
+    supplierCode: supplierCodeOf(raw.purchasing),
     missing: missingOf(raw.missing),
     missingReasons: missingReasonsOf(raw.missing_reasons),
   }

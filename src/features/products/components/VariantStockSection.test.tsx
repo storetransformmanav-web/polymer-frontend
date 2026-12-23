@@ -51,7 +51,9 @@ describe('VariantStockSection', () => {
     renderWithProviders(<VariantStockSection productId="p1" shop="uk" variantId="v1" />)
     expect(await screen.findByText('A-14-2')).toBeInTheDocument()
     expect(screen.getByText('300 × 200 × 100')).toBeInTheDocument()
-    expect(screen.getByText('Greenpack Ltd (GRE001)')).toBeInTheDocument()
+    // Purchasing and the supplier live on the Suppliers & costs tab.
+    expect(screen.queryByText('Greenpack Ltd (GRE001)')).toBeNull()
+    expect(screen.queryByText('Purchasing')).toBeNull()
     expect(screen.queryByText('Still to fill in', { exact: false })).toBeNull()
   })
 

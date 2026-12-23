@@ -210,6 +210,14 @@ import {
   type ProductNoteParams,
 } from './productNotes.ts'
 import { readProductRevise, type ProductReviseResult } from './productRevise.ts'
+import {
+  readSupplierList,
+  readSupplierWrite,
+  type Supplier,
+  type SupplierList,
+  type SupplierListParams,
+  type SupplierUpdateBody,
+} from './suppliers.ts'
 
 export const ENDPOINTS = {
   /** `GET` the labels, groups, types and choices of a product's details and purchasing fields. */
@@ -244,6 +252,12 @@ export const ENDPOINTS = {
   },
   shops: {
     list: '/shops',
+  },
+  suppliers: {
+    /** `GET` the suppliers, most used first (the picker). */
+    list: '/suppliers',
+    /** `PUT` adds or changes one supplier; the code is the Sage account code, or a new one. */
+    one: (code: string) => `/suppliers/${encodeURIComponent(code)}`,
   },
   users: {
     list: '/users',
@@ -6353,15 +6367,21 @@ export const api = {
 
     /** Records a delivery on order (`POST`). Never retried — a repeat would add it twice. */
     async addDelivery(id: string, body: DeliveryCreateBody) {
-      const data = await apiClient.post<unknown>(ENDPOINTS.products.deliveries(id), body)
+      // The store is a query parameter: the backend refuses it in the body (422 "The store can't be changed here.").
+      const { shop, ...rest } = body
+      const data = await apiClient.post<unknown>(ENDPOINTS.products.deliveries(id), rest, {
+        params: shop ? { shop } : undefined,
+      })
       return readDeliveryWrite(data)
     },
 
     /** Records what has arrived (`PATCH`). Never retried. Stock in Sage and Shopify is not changed. */
     async updateDelivery(id: string, deliveryId: string, body: DeliveryUpdateBody) {
+      const { shop, ...rest } = body
       const data = await apiClient.patch<unknown>(
         ENDPOINTS.products.delivery(id, deliveryId),
-        body,
+        rest,
+        { params: shop ? { shop } : undefined },
       )
       return readDeliveryWrite(data)
     },
@@ -6958,6 +6978,26 @@ export const api = {
         profile: answer.success ? (answer.data.profile ?? null) : null,
         message: answer.success ? (answer.data.message ?? '') : '',
       }
+    },
+  },
+
+  suppliers: {
+    /** The suppliers, most used first (`GET /suppliers`). */
+    async list(params: SupplierListParams): Promise<SupplierList> {
+      const data = await apiClient.get<unknown>(ENDPOINTS.suppliers.list, { params })
+      return readSupplierList(data)
+    },
+
+    /** Adds or changes a supplier (`PUT /suppliers/{code}`). Never retried. */
+    async save(
+      code: string,
+      body: SupplierUpdateBody,
+      shop?: string,
+    ): Promise<{ message: string; supplier: Supplier | null }> {
+      const data = await apiClient.put<unknown>(ENDPOINTS.suppliers.one(code), body, {
+        params: shop ? { shop } : undefined,
+      })
+      return readSupplierWrite(data)
     },
   },
 

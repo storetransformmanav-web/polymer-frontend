@@ -16,6 +16,7 @@ import type {
   DetailField,
   DetailFields,
   OperationsFact,
+  OperationsVariant,
 } from '../../../lib/api/productOperations.ts'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { useDetailFields, useProductOperations } from '../hooks/useProductOperations.ts'
@@ -124,6 +125,8 @@ function GroupedFacts({
   facts,
   fields,
   names,
+  hide,
+  twoUp = false,
 }: {
   title: string
   icon: ComponentType<IconProps>
@@ -131,6 +134,10 @@ function GroupedFacts({
   facts: OperationsFact[]
   fields: DetailFields
   names: Names
+  /** Keys drawn somewhere else on the page. */
+  hide?: ReadonlySet<string>
+  /** Two fields to a row from `sm`. */
+  twoUp?: boolean
 }) {
   const byKey = new Map(facts.map((fact) => [fact.key, fact]))
   const groups = fields.groups
@@ -140,6 +147,7 @@ function GroupedFacts({
       list: fields.fields.filter(
         (f) =>
           !SHOWN_ELSEWHERE.has(f.key) &&
+          !hide?.has(f.key) &&
           f.section === section &&
           f.group === group.key &&
           (fields.canSeeCosts || !f.costs),
@@ -156,7 +164,7 @@ function GroupedFacts({
           <p className="bg-accent-tint/60 text-accent m-0 mb-0.5 inline-block px-2 py-0.5 text-[0.74rem] font-bold">
             {group.label}
           </p>
-          <dl className="m-0">
+          <dl className={`m-0 ${twoUp ? 'grid grid-cols-1 gap-x-8 sm:grid-cols-2' : ''}`}>
             {list.map((field) => {
               const fact = byKey.get(field.key)
               return (
@@ -290,6 +298,7 @@ export function VariantStockSection({
       facts={variant.details}
       fields={names.fields}
       names={names}
+      twoUp
     />
   ) : (
     <Facts
@@ -299,44 +308,44 @@ export function VariantStockSection({
       names={names}
     />
   )
-  const purchasing = names.fields ? (
+  // Purchasing (costs, nominal codes, last order) lives on the Suppliers & costs tab.
+  return (
+    <div role="region" aria-label="Stock and details">
+      <DetailSection
+        title="Stock & details"
+        icon={LayersIcon}
+        tinted
+        compact
+        titleExtra={header}
+      >
+        {details}
+      </DetailSection>
+    </div>
+  )
+}
+
+const SUPPLIER_KEYS: ReadonlySet<string> = new Set(['supplier', 'supplier_code'])
+
+/**
+ * One variant's purchasing facts (costs, last order…) in the backend's groups, as the Stock & details card
+ * draws them — without the supplier, which the Suppliers & costs tab shows in a card of its own.
+ */
+export function PurchasingFacts({ variant }: { variant: OperationsVariant }) {
+  const names = useFieldNames()
+  const facts = variant.purchasing.filter((fact) => !SUPPLIER_KEYS.has(fact.key))
+  return names.fields ? (
     <GroupedFacts
       title="Purchasing"
       icon={ShoppingCartIcon}
       section="purchasing"
-      facts={variant.purchasing}
+      facts={facts}
       fields={names.fields}
       names={names}
+      hide={SUPPLIER_KEYS}
+      twoUp
     />
   ) : (
-    <Facts
-      title="Purchasing"
-      icon={ShoppingCartIcon}
-      facts={variant.purchasing}
-      names={names}
-    />
-  )
-
-  // Two cards of equal width and height (one column on a small screen).
-  return (
-    <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
-      <div role="region" aria-label="Stock and details" className="[&>section]:h-full">
-        <DetailSection
-          title="Stock & details"
-          icon={LayersIcon}
-          tinted
-          compact
-          titleExtra={header}
-        >
-          {details}
-        </DetailSection>
-      </div>
-      <div role="region" aria-label="Purchasing" className="[&>section]:h-full">
-        <DetailSection title="Purchasing" icon={ShoppingCartIcon} tinted compact>
-          {purchasing}
-        </DetailSection>
-      </div>
-    </div>
+    <Facts title="Purchasing" icon={ShoppingCartIcon} facts={facts} names={names} />
   )
 }
 
