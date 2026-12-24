@@ -75,6 +75,8 @@ function VariantRow({ variant }: { variant: SageStockShopifyVariant }) {
             {variant.product_id ? (
               <Link
                 to={`/products/${encodeURIComponent(variant.product_id)}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="text-text hover:text-accent font-semibold break-words no-underline hover:underline"
               >
                 {title}

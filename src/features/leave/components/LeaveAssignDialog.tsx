@@ -13,7 +13,7 @@ import { SelectField } from '../../../components/ui/SelectField.tsx'
 import type { LeaveApplyBody, LeaveType } from '../../../lib/api/leave.ts'
 import { useEmployeeLeave, useLeaveEmployees } from '../hooks/useAssignLeave.ts'
 import { useApplyLeave, useLeavePreview } from '../hooks/useLeaveWrites.ts'
-import { datesText, leaveTypeName } from '../utils/format.ts'
+import { datesText, leaveTypeName, nextDay, returnDateToSend } from '../utils/format.ts'
 import { LeaveStatusBadge } from './LeaveStatusBadge.tsx'
 
 const HEADING =
@@ -116,7 +116,7 @@ export function LeaveAssignDialog({
   }, [])
 
   // A half day is a single day: the end date is not used.
-  const rangeBackwards = Boolean(!half && start && end && end < start)
+  const rangeBackwards = Boolean(!half && start && end && end <= start)
 
   const body = useMemo<LeaveApplyBody | null>(() => {
     if (!employee || !type || !start || rangeBackwards) return null
@@ -124,8 +124,8 @@ export function LeaveAssignDialog({
       employee,
       leave_type: type,
       start_date: start,
-      // The backend wants an end date every time: the same day for a one-day or half-day request.
-      end_date: half ? start : end || start,
+      // "To" is the day back at work: the same day for a half day, the next day when left empty.
+      return_date: returnDateToSend(start, end, Boolean(half)),
       ...(half && part ? { half_day: part } : {}),
     }
   }, [employee, type, start, end, half, part, rangeBackwards])
@@ -306,13 +306,13 @@ export function LeaveAssignDialog({
               <label className="flex flex-col gap-2">
                 <span className={HEADING}>
                   <CalendarIcon width={14} height={14} />
-                  To date
+                  To (Return-to-work date)
                 </span>
                 <input
                   type="date"
                   // A half day is one day: the end date follows the start date.
                   value={half ? start : end}
-                  min={start || undefined}
+                  min={nextDay(start) || undefined}
                   disabled={half}
                   onChange={(event) => {
                     reset()
@@ -324,7 +324,8 @@ export function LeaveAssignDialog({
             </div>
             {rangeBackwards && (
               <FormMessage tone="error">
-                The end date can’t be before the start date.
+                The return-to-work date must be after the first day off. For one day off,
+                return the next day.
               </FormMessage>
             )}
 

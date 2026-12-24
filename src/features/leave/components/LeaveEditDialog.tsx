@@ -5,7 +5,7 @@ import { CalendarCheckIcon } from '../../../components/ui/icons.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import type { LeaveItem, LeaveType, LeaveUpdateBody } from '../../../lib/api/leave.ts'
 import { useUpdateLeave } from '../hooks/useLeaveWrites.ts'
-import { dayText, leaveTypeName, partOfDayText } from '../utils/format.ts'
+import { dayText, leaveTypeName, nextDay, partOfDayText } from '../utils/format.ts'
 
 const FIELD =
   'border-border bg-surface text-text focus:border-accent h-9 rounded-lg border px-3 text-[0.85rem] font-normal outline-none'
@@ -48,7 +48,12 @@ export function LeaveEditDialog({
   const start = {
     type: item.leaveCode,
     from: item.startDate.slice(0, 10),
-    to: (item.endDate || item.startDate).slice(0, 10),
+    // "To" is the day back at work; older answers without it fall back to the day after the last day off.
+    to: (
+      item.returnDate ||
+      nextDay(item.endDate || item.startDate) ||
+      item.startDate
+    ).slice(0, 10),
     half: halfOf(item.halfDay),
     reason: item.reason,
   }
@@ -60,8 +65,9 @@ export function LeaveEditDialog({
   const [why, setWhy] = useState('')
   const [asking, setAsking] = useState(false)
 
-  const singleDay = !to || to === from
-  const backwards = Boolean(from && to && to < from)
+  // A one-day request returns the next day; a half day returns on its own day.
+  const singleDay = !to || to === from || to === nextDay(from)
+  const backwards = Boolean(from && to && to <= from && !half)
   const typeOptions = leaveTypes.some((option) => option.code === start.type)
     ? leaveTypes
     : [
@@ -71,6 +77,10 @@ export function LeaveEditDialog({
         ...leaveTypes,
       ]
 
+  const halfNow = singleDay ? half : ''
+  // What the backend gets as the return date: a half day returns on its own day.
+  const toNow = halfNow ? from : to
+
   const changes: { label: string; from: string; to: string }[] = []
   const nameOf = (code: string) =>
     typeOptions.find((option) => option.code === code)?.name ?? code
@@ -78,9 +88,12 @@ export function LeaveEditDialog({
     changes.push({ label: 'Leave type', from: nameOf(start.type), to: nameOf(type) })
   if (from !== start.from)
     changes.push({ label: 'Start date', from: dayText(start.from), to: dayText(from) })
-  if (to !== start.to)
-    changes.push({ label: 'End date', from: dayText(start.to), to: dayText(to) })
-  const halfNow = singleDay ? half : ''
+  if (toNow !== start.to)
+    changes.push({
+      label: 'Return to work',
+      from: dayText(start.to),
+      to: dayText(toNow),
+    })
   if (halfNow !== start.half)
     changes.push({
       label: 'Part of the day',
@@ -97,7 +110,7 @@ export function LeaveEditDialog({
     change_reason: why.trim(),
     ...(type !== start.type ? { leave_type: type } : {}),
     ...(from !== start.from ? { start_date: from } : {}),
-    ...(to !== start.to ? { end_date: to } : {}),
+    ...(toNow !== start.to ? { return_date: toNow } : {}),
     ...(halfNow !== start.half ? { half_day: halfNow || null } : {}),
     ...(reason.trim() !== start.reason.trim() ? { reason: reason.trim() } : {}),
   }
@@ -207,19 +220,24 @@ export function LeaveEditDialog({
               <input
                 type="date"
                 value={from}
-                onChange={(event) => setFrom(event.target.value)}
+                onChange={(event) => {
+                  setFrom(event.target.value)
+                  if (half) setTo(event.target.value)
+                }}
                 className={FIELD}
               />
             </label>
             <label className={LABEL}>
-              To
+              To (Return-to-work date)
               <input
                 type="date"
-                value={to}
-                min={from || undefined}
+                value={half ? from : to}
+                min={nextDay(from) || undefined}
+                disabled={Boolean(half)}
                 onChange={(event) => {
                   setTo(event.target.value)
-                  if (event.target.value && event.target.value !== from) setHalf('')
+                  if (event.target.value && event.target.value !== nextDay(from))
+                    setHalf('')
                 }}
                 className={FIELD}
               />
@@ -227,7 +245,8 @@ export function LeaveEditDialog({
           </div>
           {backwards && (
             <FormMessage tone="error">
-              The end date can’t be before the start date.
+              The return-to-work date must be after the first day off. For one day off,
+              return the next day.
             </FormMessage>
           )}
           {singleDay && (
@@ -241,7 +260,12 @@ export function LeaveEditDialog({
                 { value: 'am', label: 'Morning only' },
                 { value: 'pm', label: 'Afternoon only' },
               ]}
-              onChange={(value) => setHalf(value as '' | 'am' | 'pm')}
+              onChange={(value) => {
+                const next = value as '' | 'am' | 'pm'
+                setHalf(next)
+                // Back to a whole day: the return date moves to the next day.
+                if (!next && to === from) setTo(nextDay(from))
+              }}
             />
           )}
           <label className={LABEL}>

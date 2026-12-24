@@ -5,6 +5,7 @@ import { CalendarCheckIcon } from '../../../components/ui/icons.tsx'
 import { SelectField } from '../../../components/ui/SelectField.tsx'
 import type { LeaveApplyBody, LeaveType } from '../../../lib/api/leave.ts'
 import { useApplyLeave, useLeavePreview } from '../hooks/useLeaveWrites.ts'
+import { nextDay, returnDateToSend } from '../utils/format.ts'
 
 const FIELD =
   'border-border bg-surface text-text focus:border-accent h-9 rounded-lg border px-3 text-[0.85rem] font-normal outline-none'
@@ -32,8 +33,9 @@ export function LeaveApplyDialog({ leaveTypes, onClose, onDone }: LeaveApplyDial
   const [half, setHalf] = useState<'' | 'am' | 'pm'>('')
   const [reason, setReason] = useState('')
 
-  const singleDay = !end || end === start
-  const rangeBackwards = Boolean(start && end && end < start)
+  // One day off means returning the next day, so a half day is offered for that case too.
+  const singleDay = !end || end === start || end === nextDay(start)
+  const rangeBackwards = Boolean(!half && start && end && end <= start)
 
   // The preview's body: the apply body without the reason, so typing a reason asks nothing.
   const previewBody = useMemo<LeaveApplyBody | null>(() => {
@@ -41,8 +43,8 @@ export function LeaveApplyDialog({ leaveTypes, onClose, onDone }: LeaveApplyDial
     return {
       leave_type: type,
       start_date: start,
-      // The backend wants an end date every time: the start day again for a one-day request.
-      end_date: end || start,
+      // "To" is the day back at work: the next day for one full day off, the start day for a half day.
+      return_date: returnDateToSend(start, end, Boolean(singleDay && half)),
       ...(singleDay && half ? { half_day: half } : {}),
     }
   }, [type, start, end, half, singleDay, rangeBackwards])
@@ -134,11 +136,11 @@ export function LeaveApplyDialog({ leaveTypes, onClose, onDone }: LeaveApplyDial
           <input
             type="date"
             value={end}
-            min={start || undefined}
+            min={nextDay(start) || undefined}
             onChange={(event) => {
               reset()
               setEnd(event.target.value)
-              if (event.target.value && event.target.value !== start) setHalf('')
+              if (event.target.value && event.target.value !== nextDay(start)) setHalf('')
             }}
             className={FIELD}
           />
@@ -146,7 +148,8 @@ export function LeaveApplyDialog({ leaveTypes, onClose, onDone }: LeaveApplyDial
       </div>
       {rangeBackwards && (
         <FormMessage tone="error">
-          The end date can’t be before the start date.
+          The return-to-work date must be after the first day off. For one day off, return
+          the next day.
         </FormMessage>
       )}
       {singleDay && start && (

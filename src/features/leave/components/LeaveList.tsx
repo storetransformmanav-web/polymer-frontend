@@ -22,7 +22,7 @@ import type { LeaveAction } from '../hooks/useLeaveWrites.ts'
 import {
   appliedText,
   dayText,
-  endDayText,
+  returnDayText,
   leaveTypeName,
   partOfDayText,
 } from '../utils/format.ts'
@@ -255,7 +255,7 @@ export function LeaveList({
               {requests && <th className={`${TH_BASE} text-left`}>Employee</th>}
               <th className={requests ? TH : `${TH_BASE} text-left`}>Leave Type</th>
               <th className={TH}>Start Date</th>
-              <th className={TH}>End Date</th>
+              <th className={TH}>To (Return to Work)</th>
               <th className={TH}>Part of the Day</th>
               <th className={TH}>Applied At</th>
               <th className={TH}>Status</th>
@@ -304,7 +304,7 @@ export function LeaveList({
                       <TypeCell item={item} />
                     </td>
                     <td className={TD}>{dayText(item.startDate)}</td>
-                    <td className={TD}>{endDayText(item)}</td>
+                    <td className={TD}>{returnDayText(item)}</td>
                     <td className={TD}>
                       <Badge tone={partOfDayTone(item)} className={PILL_SIZE}>
                         {partOfDayText(item)}

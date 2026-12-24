@@ -22,7 +22,7 @@ import {
   appliedText,
   dayText,
   daysText,
-  endDayText,
+  returnDayText,
   leaveTypeName,
   partOfDayText,
 } from '../utils/format.ts'
@@ -188,8 +188,8 @@ export function LeaveDetailsDialog({
         <Row label="Start date" icon={<CalendarIcon {...ICON} />}>
           {dayText(shown.startDate)}
         </Row>
-        <Row label="End date" icon={<CalendarIcon {...ICON} />}>
-          {endDayText(shown)}
+        <Row label="To (Return to work)" icon={<CalendarIcon {...ICON} />}>
+          {returnDayText(shown)}
         </Row>
         <Row label="Part of the day" icon={<ClockIcon {...ICON} />}>
           {partOfDayText(shown)}

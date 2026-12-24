@@ -77,7 +77,12 @@ export interface LeaveItem {
   leaveName: string
   color: string
   startDate: string
+  /** The LAST DAY OFF (not the "To" date). */
   endDate: string
+  /** The "To" date: the day the person is back at work. */
+  returnDate: string
+  /** The backend's words: "Back on Fri 15 Jan 2027". */
+  returnLabel: string
   datesLabel: string
   days: number | null
   halfDay: string
@@ -128,8 +133,11 @@ export interface LeavePreview {
 export interface LeaveApplyBody {
   leave_type: string
   start_date: string
-  /** Always sent: the start day again for a one-day request. */
-  end_date?: string
+  /**
+   * The "To" date: the day back at work (never sent together with `end_date`). One full day off =
+   * the day after `start_date`; a half day = the same date as `start_date`.
+   */
+  return_date?: string
   /** `am` or `pm`, only for a one-day request. */
   half_day?: 'am' | 'pm' | null
   reason?: string
@@ -199,6 +207,8 @@ export function readLeaveItem(raw: unknown): LeaveItem | null {
     color: color(raw.color ?? raw.colour),
     startDate: text(raw.start_date),
     endDate: text(raw.end_date),
+    returnDate: text(raw.return_date),
+    returnLabel: text(raw.return_label),
     datesLabel: text(raw.dates_label),
     days: num(raw.days),
     halfDay: text(raw.half_day),
@@ -325,7 +335,8 @@ export interface LeaveUpdateBody {
   change_reason: string
   leave_type?: string
   start_date?: string
-  end_date?: string
+  /** The return-to-work date; sent only when the "To" date changes. */
+  return_date?: string
   /** `am` or `pm`; `null` makes it a whole day again. */
   half_day?: 'am' | 'pm' | null
   reason?: string
