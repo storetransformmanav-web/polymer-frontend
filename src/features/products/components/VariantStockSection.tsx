@@ -13,14 +13,21 @@ import {
 } from '../../../components/ui/icons.tsx'
 import { plainName } from '../../../lib/api/productOperations.ts'
 import type {
-  DetailField,
   DetailFields,
   OperationsFact,
   OperationsVariant,
 } from '../../../lib/api/productOperations.ts'
 import { KpiCards, type Kpi } from '../../../components/ui/KpiCards.tsx'
 import { useDetailFields, useProductOperations } from '../hooks/useProductOperations.ts'
-import { dayText, figure, SHOWN_ELSEWHERE } from '../utils/operationsFormat.ts'
+import {
+  dayText,
+  fieldValue,
+  figure,
+  SHOWN_ELSEWHERE,
+} from '../utils/operationsFormat.ts'
+import { missingInCard } from '../utils/detailEdit.ts'
+import { VariantDetailGroups } from './VariantDetailGroups.tsx'
+import { useAccess } from '../../../hooks/useAccess.ts'
 
 /** A field's readable name and a source's label: the backend's own when known, else made from the key. */
 export interface Names {
@@ -109,16 +116,6 @@ function Facts({
       )}
     </PanelCard>
   )
-}
-
-/** A value the way the backend describes it: a choice by its label, a number with its unit. */
-function fieldValue(field: DetailField, fact: OperationsFact | undefined): string {
-  if (!fact) return '—'
-  const choice = field.choices.find((c) => c.value === fact.value)
-  if (choice?.label) return choice.label
-  const unit = field.unit && field.type !== 'money' ? ` ${field.unit}` : ''
-  const money = field.type === 'money' && field.unit === 'GBP' ? '£' : ''
-  return `${money}${fact.value}${unit}`
 }
 
 /**
@@ -276,6 +273,9 @@ export function VariantStockSection({
       (candidate) => candidate.id !== '' && candidate.id === variantId,
     ) ?? (sku ? data?.variants.find((candidate) => candidate.sku === sku) : undefined)
 
+  const { canManage } = useAccess('products')
+  const missingCount = variant ? missingInCard(variant, names.fields).length : 0
+
   const header = (
     <>
       {data?.sageDataAsOf && (
@@ -283,13 +283,13 @@ export function VariantStockSection({
           Sage data as of {dayText(data.sageDataAsOf)}
         </span>
       )}
-      {variant && variant.missing.length > 0 && (
+      {variant && missingCount > 0 && (
         <span className="border-warning/40 bg-warning-bg text-warning inline-flex items-center gap-1.5 border px-2.5 py-0.5 text-[0.72rem] font-bold">
           <AlertTriangleIcon width={13} height={13} />
-          {variant.missing.length} to fill in
+          {missingCount} to fill in
         </span>
       )}
-      {variant && variant.missing.length === 0 && (
+      {variant && missingCount === 0 && (
         <span className="border-accent/40 bg-accent-tint text-accent inline-flex items-center gap-1.5 border px-2.5 py-0.5 text-[0.72rem] font-bold">
           <CheckCircleIcon width={13} height={13} />
           All details filled in
@@ -338,14 +338,13 @@ export function VariantStockSection({
   }
 
   const details = names.fields ? (
-    <GroupedFacts
-      title="Details"
-      icon={LayersIcon}
-      section="details"
-      facts={variant.details}
+    <VariantDetailGroups
+      productId={productId}
+      shop={shop}
+      variant={variant}
       fields={names.fields}
-      names={names}
-      flow
+      canManage={canManage}
+      sourceName={names.source}
     />
   ) : (
     <Facts

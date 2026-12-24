@@ -54,6 +54,8 @@ export interface OperationsVariant {
   reorderLevel: number | null
   details: OperationsFact[]
   purchasing: OperationsFact[]
+  /** The details and purchasing blocks exactly as sent (null stays null): what the edit boxes start from. */
+  values: Record<string, unknown>
   /** The supplier code in the purchasing block (a code, or a record that has one); empty when none. */
   supplierCode: string
   /** What the backend says is still empty for this variant. */
@@ -80,7 +82,9 @@ export interface ProductOperations {
 /** An object value in words: a size as "300 × 200 × 100", else its name / code / title. */
 function objectText(value: unknown): string {
   if (!isRaw(value)) return words(value)
-  const { length, width, height } = value
+  const length = value.length ?? value.length_mm
+  const width = value.width ?? value.width_mm
+  const height = value.height ?? value.height_mm
   if (length !== undefined && width !== undefined && height !== undefined) {
     return [length, width, height].map(words).join(' × ')
   }
@@ -152,14 +156,50 @@ export interface DetailField {
   choices: { value: string; label: string }[]
   costs: boolean
   optional: boolean
+  /** The backend's limits for an edit box (all optional). */
+  limits: DetailLimits
+  /** Where the choices come from for a picker field (`GET /api/suppliers?search=`); not used by a box. */
+  picker: string
+  /** `case` / `pack` when the field is about one of them. */
+  appliesTo: string
+  /** The client's own wording of the field (hover text). */
+  clientRef: string
+  clientField: string
+  clientDescription: string
+  clientNote: string
+}
+
+export interface DetailLimits {
+  min: number | null
+  greaterThan: number | null
+  max: number | null
+  decimalPlaces: number | null
+  maxLength: number | null
+  maxItems: number | null
+  pattern: string
+  patternHint: string
 }
 
 export interface DetailFields {
-  groups: { key: string; label: string; section: string }[]
+  groups: { key: string; label: string; section: string; note: string }[]
   fields: DetailField[]
   sources: Record<string, string>
   canEdit: boolean
   canSeeCosts: boolean
+}
+
+function readLimits(value: unknown): DetailLimits {
+  const raw = isRaw(value) ? value : {}
+  return {
+    min: numberOf(raw.min),
+    greaterThan: numberOf(raw.greater_than),
+    max: numberOf(raw.max),
+    decimalPlaces: numberOf(raw.decimal_places),
+    maxLength: numberOf(raw.max_length),
+    maxItems: numberOf(raw.max_items),
+    pattern: words(raw.pattern),
+    patternHint: words(raw.pattern_hint),
+  }
 }
 
 /** `GET /product-details/fields` — the labels, groups, types and choices the backend defines. */
@@ -187,6 +227,13 @@ export function readDetailFields(data: unknown): DetailFields {
         .map((c) => ({ value: words(c.value), label: words(c.label) })),
       costs: item.costs === true,
       optional: item.optional === true,
+      limits: readLimits(item.limits),
+      picker: words(item.picker),
+      appliesTo: words(item.applies_to),
+      clientRef: words(item.client_ref),
+      clientField: words(item.client_field),
+      clientDescription: words(item.client_description),
+      clientNote: words(item.client_note),
     })
   }
   const sources: Record<string, string> = {}
@@ -206,6 +253,7 @@ export function readDetailFields(data: unknown): DetailFields {
         key: words(g.key),
         label: words(g.label),
         section: words(g.section),
+        note: words(g.note),
       })),
     fields,
     sources,
@@ -247,6 +295,10 @@ function readVariant(raw: unknown): OperationsVariant | null {
     reorderLevel: numberOf(raw.reorder_level),
     details: factsOf(raw.details, isRaw(raw.sources) ? raw.sources : {}),
     purchasing: factsOf(raw.purchasing, isRaw(raw.sources) ? raw.sources : {}),
+    values: {
+      ...(isRaw(raw.details) ? raw.details : {}),
+      ...(isRaw(raw.purchasing) ? raw.purchasing : {}),
+    },
     supplierCode: supplierCodeOf(raw.purchasing),
     missing: missingOf(raw.missing),
     missingReasons: missingReasonsOf(raw.missing_reasons),
@@ -385,4 +437,20 @@ export interface DeliveryUpdateBody {
   /** `received` closes it short; the backend's own words. */
   status?: string
   shop?: string
+}
+
+/** The body of `PATCH /products/{id}/operations/{variant_id}`: only changed fields, by each field's `patch_key`. */
+export type OperationsPatchBody = Record<string, unknown>
+
+/** The answer of that PATCH: the whole variant under `variant`, and a message. */
+export function readOperationsWrite(data: unknown): {
+  variant: OperationsVariant | null
+  message: string
+} {
+  const top = isRaw(data) ? data : {}
+  const body = isRaw(top.operations) ? top.operations : top
+  return {
+    variant: readVariant(body.variant ?? top.variant),
+    message: words(top.message),
+  }
 }

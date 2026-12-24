@@ -194,12 +194,14 @@ import {
   readDeliveryWrite,
   readDetailFields,
   readProductOperations,
+  readOperationsWrite,
   type DetailFields,
   type DeliveryCreateBody,
   type DeliveryUpdateBody,
   type ProductDeliveryList,
   type ProductDeliveryParams,
   type ProductOperations,
+  type OperationsPatchBody,
 } from './productOperations.ts'
 import {
   readNoteList,
@@ -6356,6 +6358,24 @@ export const api = {
       return readProductOperations(data)
     },
 
+    /**
+     * Saves the case / pack / warehouse… details of one variant (`PATCH /products/{id}/operations/{variant_id}`):
+     * only the changed fields, `null` empties one. Never retried. The answer carries the whole variant.
+     */
+    async updateOperations(
+      id: string,
+      variantId: string,
+      body: OperationsPatchBody,
+      shop?: string,
+    ) {
+      const data = await apiClient.patch<unknown>(
+        `${ENDPOINTS.products.operations(id)}/${encodeURIComponent(variantId)}`,
+        body,
+        { params: shop ? { shop } : undefined },
+      )
+      return readOperationsWrite(data)
+    },
+
     /** The product's deliveries, expected first (`GET /products/{id}/deliveries`). */
     async deliveries(
       id: string,
@@ -6369,9 +6389,13 @@ export const api = {
     async addDelivery(id: string, body: DeliveryCreateBody) {
       // The store is a query parameter: the backend refuses it in the body (422 "The store can't be changed here.").
       const { shop, ...rest } = body
-      const data = await apiClient.post<unknown>(ENDPOINTS.products.deliveries(id), rest, {
-        params: shop ? { shop } : undefined,
-      })
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.products.deliveries(id),
+        rest,
+        {
+          params: shop ? { shop } : undefined,
+        },
+      )
       return readDeliveryWrite(data)
     },
 

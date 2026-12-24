@@ -1,4 +1,5 @@
 import { formatDateTimeAmPm } from '../../../lib/format.ts'
+import type { DetailField, OperationsFact } from '../../../lib/api/productOperations.ts'
 
 export const figure = (value: number | null) =>
   value === null ? '—' : value.toLocaleString('en-GB')
@@ -29,3 +30,13 @@ export const SHOWN_ELSEWHERE = new Set([
   'barcode',
   'retail_price',
 ])
+
+/** A value the way the backend describes it: a choice by its label, a number with its unit, money in pounds. */
+export function fieldValue(field: DetailField, fact: OperationsFact | undefined): string {
+  if (!fact) return '—'
+  const choice = field.choices.find((c) => c.value === fact.value)
+  if (choice?.label) return choice.label
+  const unit = field.unit && field.type !== 'money' ? ` ${field.unit}` : ''
+  const money = field.type === 'money' && field.unit === 'GBP' ? '£' : ''
+  return `${money}${fact.value}${unit}`
+}

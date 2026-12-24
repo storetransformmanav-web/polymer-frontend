@@ -10,6 +10,7 @@ import { api } from '../../../lib/api/endpoints.ts'
 import type {
   DeliveryCreateBody,
   DeliveryUpdateBody,
+  OperationsPatchBody,
   ProductDeliveryParams,
 } from '../../../lib/api/productOperations.ts'
 
@@ -126,6 +127,29 @@ export function useReceiveDelivery(productId: string) {
   return {
     receive: mutation.mutateAsync,
     isReceiving: mutation.isPending,
+    error: mutation.error ? toUserMessage(mutation.error) : null,
+    reset: mutation.reset,
+  }
+}
+
+/**
+ * Saves one group of a variant's details (`PATCH /products/{id}/operations/{variant_id}`). Never retried.
+ * When the backend confirms, the operations are read again so the card shows exactly what it holds.
+ */
+export function useSaveVariantDetails(productId: string, shop: string | undefined) {
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: (request: { variantId: string; body: OperationsPatchBody }) =>
+      api.products.updateOperations(productId, request.variantId, request.body, shop),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['product-operations', productId] }),
+        queryClient.invalidateQueries({ queryKey: ['product-activity', productId] }),
+      ]),
+  })
+  return {
+    save: mutation.mutateAsync,
+    isSaving: mutation.isPending,
     error: mutation.error ? toUserMessage(mutation.error) : null,
     reset: mutation.reset,
   }
