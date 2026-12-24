@@ -48,16 +48,23 @@ function Row({
   hint,
   children,
   muted = false,
+  stacked = false,
 }: {
   label: string
   hint?: string
   children: ReactNode
   muted?: boolean
+  /** The label over its value (for a grid of several columns) instead of side by side. */
+  stacked?: boolean
 }) {
   return (
     <div
       title={hint}
-      className="border-border grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 border-b py-1.5 text-[0.82rem] last:border-b-0"
+      className={
+        stacked
+          ? 'border-border flex min-w-0 flex-col gap-0.5 border-b py-2 text-[0.82rem]'
+          : 'border-border grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 border-b py-1.5 text-[0.82rem] last:border-b-0'
+      }
     >
       <dt className="text-text-muted m-0 text-[0.7rem] font-bold tracking-wide uppercase">
         {label}
@@ -127,6 +134,7 @@ function GroupedFacts({
   names,
   hide,
   twoUp = false,
+  flow = false,
 }: {
   title: string
   icon: ComponentType<IconProps>
@@ -136,8 +144,10 @@ function GroupedFacts({
   names: Names
   /** Keys drawn somewhere else on the page. */
   hide?: ReadonlySet<string>
-  /** Two fields to a row from `sm`. */
+  /** Several fields to a row: 2 from `sm`, 4 from `md`, each label over its value. */
   twoUp?: boolean
+  /** One flat list with no group headings, flowing down 1 / 2 / 3 columns with a thin line between. */
+  flow?: boolean
 }) {
   const byKey = new Map(facts.map((fact) => [fact.key, fact]))
   const groups = fields.groups
@@ -154,6 +164,40 @@ function GroupedFacts({
       ),
     }))
     .filter(({ list }) => list.length > 0)
+  if (flow) {
+    return (
+      <PanelCard title={title} icon={icon}>
+        <dl className="m-0 columns-1 [column-gap:1.5rem] sm:columns-2 md:columns-3 lg:columns-4 xl:columns-5">
+          {groups
+            .flatMap(({ list }) => list)
+            .map((field) => {
+              const fact = byKey.get(field.key)
+              return (
+                <div
+                  key={field.key}
+                  title={field.help || undefined}
+                  className="flex break-inside-avoid flex-col gap-0.5 py-1.5"
+                >
+                  <dt className="text-text-muted m-0 text-[0.72rem] font-bold tracking-wide uppercase">
+                    {field.label || names.label(field.key)}
+                  </dt>
+                  <dd
+                    className={`m-0 text-[0.9rem] break-words ${fact ? 'text-text font-semibold' : 'text-text-muted'}`}
+                  >
+                    {fieldValue(field, fact)}
+                    {fact && fact.source !== '' && (
+                      <span className="text-text-muted ml-1.5 text-[0.74rem] font-normal">
+                        · {names.source(fact.source)}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              )
+            })}
+        </dl>
+      </PanelCard>
+    )
+  }
   return (
     <PanelCard title={title} icon={icon}>
       {groups.map(({ group, list }) => (
@@ -164,7 +208,9 @@ function GroupedFacts({
           <p className="bg-accent-tint/60 text-accent m-0 mb-0.5 inline-block px-2 py-0.5 text-[0.74rem] font-bold">
             {group.label}
           </p>
-          <dl className={`m-0 ${twoUp ? 'grid grid-cols-1 gap-x-8 sm:grid-cols-2' : ''}`}>
+          <dl
+            className={`m-0 ${twoUp ? 'grid grid-cols-1 gap-x-6 sm:grid-cols-2 md:grid-cols-4' : ''}`}
+          >
             {list.map((field) => {
               const fact = byKey.get(field.key)
               return (
@@ -173,6 +219,7 @@ function GroupedFacts({
                   label={field.label || names.label(field.key)}
                   hint={field.help || undefined}
                   muted={!fact}
+                  stacked={twoUp}
                 >
                   {fieldValue(field, fact)}
                   {fact && fact.source !== '' && (
@@ -298,7 +345,7 @@ export function VariantStockSection({
       facts={variant.details}
       fields={names.fields}
       names={names}
-      twoUp
+      flow
     />
   ) : (
     <Facts
