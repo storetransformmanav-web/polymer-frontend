@@ -118,7 +118,7 @@ export function LeaveApplyDialog({ leaveTypes, onClose, onDone }: LeaveApplyDial
       />
       <div className="grid grid-cols-2 gap-3">
         <label className={LABEL}>
-          From
+          From (First day off work)
           <input
             type="date"
             value={start}
@@ -130,7 +130,7 @@ export function LeaveApplyDialog({ leaveTypes, onClose, onDone }: LeaveApplyDial
           />
         </label>
         <label className={LABEL}>
-          To (optional)
+          To (Return-to-work date)
           <input
             type="date"
             value={end}

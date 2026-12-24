@@ -9,6 +9,7 @@ import {
   XIcon,
 } from '../../../components/ui/icons.tsx'
 import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
+import { SearchableSelectField } from '../../../components/ui/SearchableSelectField.tsx'
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField.tsx'
 import { useDebouncedField } from '../../../hooks/useDebouncedField.ts'
 import { type Role, type UserItem } from '../../../lib/api/endpoints.ts'
@@ -61,14 +62,14 @@ export function ActivityToolbar({
     onChange({ search }),
   )
 
-  const userOptions: SelectOption[] = [
-    { value: '', label: 'All Users' },
-    ...users.map((user) => ({ value: user.id, label: personLabel(user) })),
-  ]
-  // The chosen person / role is always listed, even before its list has loaded.
-  if (filters.userId && !users.some((user) => user.id === filters.userId)) {
-    userOptions.push({ value: filters.userId, label: filters.userId })
+  // The User filter is a searchable list of "Name (email)" labels; each label maps back to the id
+  // the API takes. The chosen person is always listed, even before the people have loaded.
+  const idByLabel = new Map(users.map((user) => [personLabel(user), user.id]))
+  if (filters.userId && ![...idByLabel.values()].includes(filters.userId)) {
+    idByLabel.set(filters.userId, filters.userId)
   }
+  const userLabels = [...idByLabel.keys()]
+  const chosenUser = [...idByLabel].find(([, id]) => id === filters.userId)?.[0] ?? ''
   const roleOptions: SelectOption[] = [
     { value: '', label: 'All Roles' },
     ...roles.map((role) => ({ value: role.name, label: role.label || role.name })),
@@ -169,13 +170,14 @@ export function ActivityToolbar({
       >
         <div className="-m-1 overflow-hidden p-1">
           <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-2">
-            <SelectField
+            <SearchableSelectField
               id="filter-user"
               label="User"
               icon={UsersIcon}
-              value={filters.userId}
-              options={userOptions}
-              onChange={(userId) => onChange({ userId })}
+              value={chosenUser}
+              values={userLabels}
+              allLabel="All Users"
+              onChange={(label) => onChange({ userId: idByLabel.get(label) ?? '' })}
             />
             <SelectField
               id="filter-role"
