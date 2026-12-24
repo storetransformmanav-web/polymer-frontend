@@ -91,6 +91,15 @@ describe('ProductOperationsPanel', () => {
     expect(screen.queryByText('Stock by variant')).toBeNull()
   })
 
+  it('asks for each thing once when the tab opens', async () => {
+    const ops = vi.spyOn(api.products, 'operations').mockResolvedValue(operations)
+    const list = vi.spyOn(api.products, 'deliveries').mockResolvedValue(deliveries)
+    renderWithProviders(<ProductOperationsPanel productId="p1" shop="uk" canManage />)
+    await screen.findByText('40871')
+    expect(ops).toHaveBeenCalledTimes(1)
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+
   it('receives a delivery with the total so far, only after the button', async () => {
     vi.spyOn(api.products, 'operations').mockResolvedValue(operations)
     vi.spyOn(api.products, 'deliveries').mockResolvedValue(deliveries)

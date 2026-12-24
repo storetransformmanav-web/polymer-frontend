@@ -14,6 +14,7 @@ import { dayText, figure } from '../utils/operationsFormat.ts'
 import { AddDeliveryDialog, ReceiveDeliveryDialog } from './ProductDeliveryDialogs.tsx'
 
 const STATUS_TABS = [
+  { value: '', label: 'All' },
   { value: 'expected', label: 'Expected' },
   { value: 'received', label: 'Received' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -60,7 +61,7 @@ export function ProductOperationsPanel({
   canManage: boolean
 }) {
   const operations = useProductOperations(productId, shop)
-  const [status, setStatus] = useState<string>('expected')
+  const [status, setStatus] = useState<string>('')
   const deliveries = useProductDeliveries(productId, shop, status)
   const [adding, setAdding] = useState(false)
   const [receiving, setReceiving] = useState<ProductDelivery | null>(null)
@@ -193,7 +194,8 @@ export function ProductOperationsPanel({
           <Message>
             <TruckIcon width={26} height={26} />
             <p>
-              No {status} deliveries{deliveries.variantId ? ' for this variant' : ''}.
+              {status ? `No ${status} deliveries` : 'No deliveries yet'}
+              {deliveries.variantId ? ' for this variant' : ''}.
             </p>
           </Message>
         ) : (
@@ -201,16 +203,18 @@ export function ProductOperationsPanel({
             aria-busy={deliveries.isPending || deliveries.isFetching}
             className="max-h-[28rem] overflow-auto"
           >
-            <table className="w-full min-w-[60rem] border-collapse text-left">
+            <table className="w-full min-w-[72rem] border-collapse text-left">
               <thead className="bg-table-head border-border-strong sticky top-0 border-b">
                 <tr>
                   <th className={TH}>Variant</th>
                   <th className={TH}>PO</th>
                   <th className={TH}>Supplier</th>
+                  <th className={TH}>Ordered on</th>
+                  <th className={TH}>Expected on</th>
+                  <th className={TH}>Received on</th>
                   <th className={`${TH} text-right`}>Ordered</th>
                   <th className={`${TH} text-right`}>Received</th>
                   <th className={`${TH} text-right`}>Outstanding</th>
-                  <th className={TH}>Expected</th>
                   <th className={`${TH} text-center`}>Status</th>
                   {canManage && <th className={`${TH} text-center`}>Action</th>}
                 </tr>
@@ -219,7 +223,7 @@ export function ProductOperationsPanel({
                 {deliveries.isPending
                   ? Array.from({ length: 3 }, (_, index) => (
                       <tr key={index} aria-hidden="true">
-                        <td colSpan={canManage ? 9 : 8} className={TD}>
+                        <td colSpan={canManage ? 11 : 10} className={TD}>
                           <div className="bg-surface h-5 animate-pulse rounded" />
                         </td>
                       </tr>
@@ -245,6 +249,20 @@ export function ProductOperationsPanel({
                             </div>
                           )}
                         </td>
+                        <td className={`${TD} whitespace-nowrap`}>
+                          {dayText(delivery.orderedOn)}
+                        </td>
+                        <td className={`${TD} whitespace-nowrap`}>
+                          {dayText(delivery.expectedOn)}
+                          {delivery.late && (
+                            <div className="text-danger text-[0.72rem] font-bold">
+                              Late
+                            </div>
+                          )}
+                        </td>
+                        <td className={`${TD} whitespace-nowrap`}>
+                          {dayText(delivery.receivedOn)}
+                        </td>
                         <td className={`${TD} text-right tabular-nums`}>
                           {figure(delivery.quantity)}
                         </td>
@@ -254,18 +272,6 @@ export function ProductOperationsPanel({
                         <td className={`${TD} text-right tabular-nums`}>
                           {figure(delivery.outstanding)}
                         </td>
-                        <td className={TD}>
-                          {dayText(
-                            delivery.status === 'received'
-                              ? delivery.receivedOn
-                              : delivery.expectedOn,
-                          )}
-                          {delivery.late && (
-                            <div className="text-danger text-[0.72rem] font-bold">
-                              Late
-                            </div>
-                          )}
-                        </td>
                         <td className={`${TD} text-center`}>
                           <Badge tone={deliveryTone(delivery)}>
                             {delivery.statusLabel || delivery.status || '—'}
@@ -273,7 +279,7 @@ export function ProductOperationsPanel({
                         </td>
                         {canManage && (
                           <td className={`${TD} text-center`}>
-                            {delivery.status === 'expected' && (
+                            {delivery.status === 'expected' ? (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -284,6 +290,10 @@ export function ProductOperationsPanel({
                               >
                                 Receive
                               </button>
+                            ) : (
+                              <span className="text-text-muted text-[0.78rem]">
+                                {delivery.status === 'received' ? 'Completed' : 'Closed'}
+                              </span>
                             )}
                           </td>
                         )}

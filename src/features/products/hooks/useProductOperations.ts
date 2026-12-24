@@ -58,7 +58,8 @@ export function useProductDeliveries(
   const [variantId, setVariantId] = useState('')
   const [page, setPage] = useState(1)
   const params: ProductDeliveryParams = {
-    status,
+    // An empty status is the "All" tab: no `status` is sent, so every delivery comes back.
+    ...(status ? { status } : {}),
     page,
     page_size: DELIVERY_PAGE_SIZE,
     ...(variantId ? { variant_id: variantId } : {}),
