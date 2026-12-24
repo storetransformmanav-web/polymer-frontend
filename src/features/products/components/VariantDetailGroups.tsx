@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { DetailSection } from '../../../components/ui/DetailSection.tsx'
 import { IconAction } from '../../../components/ui/IconAction.tsx'
 import {
   BoxesIcon,
@@ -139,10 +140,11 @@ function Box({
 }
 
 /**
- * **Stock & details, one panel per group** (the backend's groups, in its order, each with its note): the
- * values read as text, and — for people who may manage products — one **Edit** per group that turns that
- * group's fields into boxes. **Save** checks the backend's limits, asks first, and sends only the changed
- * fields of that group in one `PATCH` (`null` empties a field, so the Sage value shows again).
+ * **Stock & details as one panel**: the details section's groups (the backend's order and notes) laid out in
+ * three columns inside one card, each group a light heading strip over its fields. For people who may
+ * manage products the card's header has **one Edit** that turns every editable field of every group into
+ * a box; **Save** checks the backend's limits, asks first (old → new) and sends only the changed fields in
+ * one `PATCH` (`null` empties a field, so the Sage value shows again); **Discard** (or Escape) drops it.
  */
 export function VariantDetailGroups({
   productId,
@@ -151,6 +153,7 @@ export function VariantDetailGroups({
   fields,
   canManage,
   sourceName,
+  header,
 }: {
   productId: string
   shop?: string
@@ -158,9 +161,11 @@ export function VariantDetailGroups({
   fields: DetailFields
   canManage: boolean
   sourceName: (key: string) => string
+  /** The Sage timestamp and the "N to fill in" badge, drawn beside the title. */
+  header: ReactNode
 }) {
   const { save, isSaving, error, reset } = useSaveVariantDetails(productId, shop)
-  const [editing, setEditing] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
   const [start, setStart] = useState<Record<string, DraftValue>>({})
   const [draft, setDraft] = useState<Record<string, DraftValue>>({})
   const [problems, setProblems] = useState<string[]>([])
@@ -178,10 +183,12 @@ export function VariantDetailGroups({
     .filter((group) => group.section === 'details')
     .map((group) => ({ group, list: all.filter((field) => field.group === group.key) }))
     .filter(({ list }) => list.length > 0)
+  const editList = all.filter(editable)
+  const mayEdit = canManage && fields.canEdit && editList.length > 0
 
-  function begin(groupKey: string, list: DetailField[]) {
+  function begin() {
     const initial: Record<string, DraftValue> = {}
-    for (const field of list.filter(editable)) {
+    for (const field of editList) {
       initial[field.key] = startDraft(field, variant.values[field.key])
     }
     reset()
@@ -189,18 +196,16 @@ export function VariantDetailGroups({
     setProblems([])
     setStart(initial)
     setDraft(initial)
-    setEditing(groupKey)
+    setEditing(true)
   }
 
   function stop() {
-    setEditing(null)
+    setEditing(false)
     setAsking(false)
     setProblems([])
     reset()
   }
 
-  const group = groups.find(({ group: g }) => g.key === editing)
-  const editList = group ? group.list.filter(editable) : []
   const changes = changedFields(editList, start, draft)
 
   function ask() {
@@ -220,7 +225,7 @@ export function VariantDetailGroups({
       setDone(answer.message || 'Saved.')
       stop()
     } catch {
-      // Shown under the group as `error`; the boxes stay open with what was typed.
+      // Shown under the fields as `error`; the boxes stay open with what was typed.
       setAsking(false)
     }
   }
@@ -233,179 +238,178 @@ export function VariantDetailGroups({
       : []),
   ]).filter((column) => column.length > 0)
 
+  const actions = mayEdit ? (
+    editing ? (
+      <>
+        <IconAction
+          label="Save"
+          accessibleLabel="Save stock and details"
+          icon={CheckIcon}
+          tone="primary"
+          disabled={changes.length === 0}
+          busy={isSaving}
+          onClick={ask}
+        />
+        <IconAction
+          label="Discard"
+          accessibleLabel="Discard stock and details changes"
+          icon={XIcon}
+          tone="danger"
+          disabled={isSaving}
+          onClick={stop}
+        />
+      </>
+    ) : (
+      <IconAction
+        label="Edit"
+        accessibleLabel="Edit stock and details"
+        icon={PencilIcon}
+        onClick={begin}
+      />
+    )
+  ) : undefined
+
   return (
-    <div>
-      {done && (
-        <p
-          role="status"
-          className="border-accent/40 bg-accent-tint text-accent m-0 mb-2 border px-3 py-1.5 text-[0.8rem] font-semibold"
-        >
-          {done}
-        </p>
-      )}
-      <div className="grid grid-cols-1 items-start gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-        {columns.map((column, index) => (
-          <div
-            key={index}
-            className="flex min-w-0 flex-col gap-2.5 md:last:col-span-2 lg:last:col-span-1"
+    <DetailSection
+      title="Stock & details"
+      icon={LayersIcon}
+      tinted
+      compact
+      flush
+      titleExtra={header}
+      actions={actions}
+    >
+      <div
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && editing && !asking && !isSaving) stop()
+        }}
+      >
+        {done && (
+          <p
+            role="status"
+            className="border-accent/40 bg-accent-tint text-accent m-0 border-b px-3 py-1.5 text-[0.78rem] font-semibold"
           >
-            {column.map(({ group: g, list }) => {
-              const on = editing === g.key
-              const faded = g.key === 'pack' && skipPack && !on && !showPack
-              const unneeded = g.key === 'pack' && skipPack
-              const mayEdit =
-                canManage && fields.canEdit && list.some(editable) && editing === null
-              return (
-                <section
-                  key={g.key}
-                  aria-label={g.label}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape' && on && !asking && !isSaving) stop()
-                  }}
-                  className={`border-border-strong border ${unneeded && !on ? 'bg-bg' : 'bg-surface'}`}
-                >
-                  <div className="bg-accent-tint/60 border-border-strong flex min-h-8 items-center justify-between gap-2 border-b px-2.5 py-0.5">
-                    <h4 className="text-accent m-0 flex items-center gap-1.5 text-[0.8rem] font-bold">
-                      {(() => {
-                        const Icon = GROUP_ICONS[g.key] ?? LayersIcon
-                        return <Icon width={14} height={14} />
-                      })()}
+            {done}
+          </p>
+        )}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+          {columns.map((column, index) => (
+            <div
+              key={index}
+              className="border-border flex min-w-0 flex-col gap-3 border-t px-3 py-2.5 first:border-t-0 md:border-t-0 md:border-l md:first:border-l-0 md:last:col-span-2 md:last:border-t md:last:border-l-0 lg:last:col-span-1 lg:last:border-t-0 lg:last:border-l"
+            >
+              {column.map(({ group: g, list }) => {
+                const unneeded = g.key === 'pack' && skipPack
+                const faded = unneeded && !editing && !showPack
+                const Icon = GROUP_ICONS[g.key] ?? LayersIcon
+                return (
+                  <section key={g.key} aria-label={g.label}>
+                    <h4 className="bg-accent-tint border-accent text-accent m-0 flex items-center gap-1.5 border-l-[3px] px-2 py-1 text-[0.8rem] font-bold">
+                      <Icon width={14} height={14} />
                       {g.label}
                     </h4>
-                    <div className="flex items-center gap-1.5">
-                      {mayEdit && !faded && (
-                        <IconAction
-                          label="Edit"
-                          accessibleLabel={`Edit ${g.label}`}
-                          icon={PencilIcon}
-                          onClick={() => begin(g.key, list)}
-                        />
+                    <div className="px-1 pt-1.5">
+                      {(g.note || unneeded) && (
+                        <p className="text-text-muted m-0 mb-2 text-[0.72rem] leading-snug">
+                          {unneeded
+                            ? 'Not needed for this product: its case is not split into packs.'
+                            : g.note}
+                        </p>
                       )}
-                      {on && (
-                        <>
-                          <IconAction
-                            label="Save"
-                            accessibleLabel={`Save ${g.label}`}
-                            icon={CheckIcon}
-                            tone="primary"
-                            disabled={changes.length === 0}
-                            busy={isSaving}
-                            onClick={ask}
-                          />
-                          <IconAction
-                            label="Discard"
-                            accessibleLabel={`Discard ${g.label} changes`}
-                            icon={XIcon}
-                            tone="danger"
-                            disabled={isSaving}
-                            onClick={stop}
-                          />
-                        </>
+                      {faded ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowPack(true)}
+                          className="text-accent cursor-pointer border-none bg-transparent p-0 text-[0.74rem] font-semibold underline"
+                        >
+                          Show the pack fields
+                        </button>
+                      ) : (
+                        <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2.5">
+                          {list.map((field) => {
+                            const fact = facts.get(field.key)
+                            const boxed = editing && editable(field)
+                            const wide = field.type === 'size' || field.type === 'items'
+                            return (
+                              <div
+                                key={field.key}
+                                className={`flex min-w-0 flex-col ${wide ? 'col-span-2' : ''}`}
+                              >
+                                <dt
+                                  title={hoverText(field) || undefined}
+                                  className="text-text-muted m-0 text-[0.66rem] font-semibold tracking-wide uppercase"
+                                >
+                                  {field.label}
+                                  {boxed && field.unit && field.type !== 'money'
+                                    ? ` (${field.unit})`
+                                    : ''}
+                                </dt>
+                                {boxed ? (
+                                  <dd className="m-0">
+                                    <Box
+                                      field={field}
+                                      value={draft[field.key] ?? ''}
+                                      invalid={problems.some((p) =>
+                                        p.startsWith(`${field.label}:`),
+                                      )}
+                                      onChange={(value) =>
+                                        setDraft((now) => ({
+                                          ...now,
+                                          [field.key]: value,
+                                        }))
+                                      }
+                                    />
+                                  </dd>
+                                ) : (
+                                  <dd
+                                    title={fact ? undefined : reasons.get(field.key)}
+                                    className={`m-0 text-[0.84rem] leading-snug break-words ${fact ? 'text-text font-semibold' : 'text-text-muted text-[0.78rem] italic'}`}
+                                  >
+                                    {fact ? fieldValue(field, fact) : 'Not set'}
+                                    {fact && fact.source !== '' && (
+                                      <span className="text-text-muted ml-1.5 text-[0.68rem] font-normal">
+                                        · {sourceName(fact.source)}
+                                      </span>
+                                    )}
+                                    {!editable(field) && field.editedIn === 'product' && (
+                                      <span className="text-text-muted block text-[0.66rem] font-normal">
+                                        Changed on the product page
+                                      </span>
+                                    )}
+                                  </dd>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </dl>
                       )}
                     </div>
-                  </div>
-                  <div className="p-2.5">
-                    {(g.note || unneeded) && (
-                      <p className="text-text-muted m-0 mb-1.5 text-[0.72rem] leading-snug">
-                        {unneeded &&
-                          'Not needed here: this case is not split into packs. '}
-                        {g.note}
-                      </p>
-                    )}
-                    {faded ? (
-                      <button
-                        type="button"
-                        onClick={() => setShowPack(true)}
-                        className="text-accent cursor-pointer border-none bg-transparent p-0 text-[0.78rem] font-semibold underline"
-                      >
-                        Show the pack fields
-                      </button>
-                    ) : (
-                      <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2">
-                        {list.map((field) => {
-                          const fact = facts.get(field.key)
-                          const boxed = on && editable(field)
-                          const wide = field.type === 'size' || field.type === 'items'
-                          return (
-                            <div
-                              key={field.key}
-                              className={`flex min-w-0 flex-col ${wide ? 'col-span-2' : ''}`}
-                            >
-                              <dt
-                                title={hoverText(field) || undefined}
-                                className="text-text-muted m-0 text-[0.66rem] font-medium tracking-wide uppercase"
-                              >
-                                {field.label}
-                                {boxed && field.unit && field.type !== 'money'
-                                  ? ` (${field.unit})`
-                                  : ''}
-                              </dt>
-                              {boxed ? (
-                                <dd className="m-0">
-                                  <Box
-                                    field={field}
-                                    value={draft[field.key] ?? ''}
-                                    invalid={problems.some((p) =>
-                                      p.startsWith(`${field.label}:`),
-                                    )}
-                                    onChange={(value) =>
-                                      setDraft((now) => ({ ...now, [field.key]: value }))
-                                    }
-                                  />
-                                </dd>
-                              ) : (
-                                <dd
-                                  title={fact ? undefined : reasons.get(field.key)}
-                                  className={`m-0 text-[0.8rem] leading-snug break-words ${fact ? 'text-text font-semibold' : 'text-text-muted'}`}
-                                >
-                                  {fieldValue(field, fact)}
-                                  {fact && fact.source !== '' && (
-                                    <span className="text-text-muted ml-1.5 text-[0.7rem] font-normal">
-                                      · {sourceName(fact.source)}
-                                    </span>
-                                  )}
-                                  {!editable(field) && field.editedIn === 'product' && (
-                                    <span className="text-text-muted block text-[0.68rem] font-normal">
-                                      Changed on the product page
-                                    </span>
-                                  )}
-                                </dd>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </dl>
-                    )}
-                    {on && (
-                      <>
-                        {problems.map((problem) => (
-                          <p
-                            key={problem}
-                            role="alert"
-                            className="text-danger m-0 mt-1 text-[0.76rem]"
-                          >
-                            {problem}
-                          </p>
-                        ))}
-                        {error && (
-                          <p role="alert" className="text-danger m-0 mt-1 text-[0.78rem]">
-                            {error}
-                          </p>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </section>
-              )
-            })}
+                  </section>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+        {editing && (problems.length > 0 || error) && (
+          <div className="border-border border-t px-3 py-2">
+            {problems.map((problem) => (
+              <p key={problem} role="alert" className="text-danger m-0 text-[0.76rem]">
+                {problem}
+              </p>
+            ))}
+            {error && (
+              <p role="alert" className="text-danger m-0 text-[0.78rem]">
+                {error}
+              </p>
+            )}
           </div>
-        ))}
+        )}
       </div>
-      {asking && group && (
+      {asking && (
         <ConfirmUpdateDialog
           title={`Update “${variant.title || variant.sku}”?`}
           change={{
-            label: group.group.label,
+            label: 'Stock & details',
             from: changes
               .map(({ field, from }) => `${field.label} ${draftText(field, from)}`)
               .join(' · '),
@@ -417,6 +421,6 @@ export function VariantDetailGroups({
           onCancel={() => setAsking(false)}
         />
       )}
-    </div>
+    </DetailSection>
   )
 }

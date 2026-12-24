@@ -337,24 +337,24 @@ export function VariantStockSection({
     )
   }
 
-  const details = names.fields ? (
-    <VariantDetailGroups
-      productId={productId}
-      shop={shop}
-      variant={variant}
-      fields={names.fields}
-      canManage={canManage}
-      sourceName={names.source}
-    />
-  ) : (
-    <Facts
-      title="Details"
-      icon={LayersIcon}
-      facts={variant.details.filter((f) => !SHOWN_ELSEWHERE.has(f.key))}
-      names={names}
-    />
-  )
-  // Purchasing (costs, nominal codes, last order) lives on the Suppliers & costs tab.
+  // The backend's field list is here: one unified, editable panel (its header carries the timestamp,
+  // the "to fill in" badge and the one Edit).
+  if (names.fields) {
+    return (
+      <div role="region" aria-label="Stock and details">
+        <VariantDetailGroups
+          productId={productId}
+          shop={shop}
+          variant={variant}
+          fields={names.fields}
+          canManage={canManage}
+          sourceName={names.source}
+          header={header}
+        />
+      </div>
+    )
+  }
+  // Until it arrives (or if it fails) the values are listed as plain facts.
   return (
     <div role="region" aria-label="Stock and details">
       <DetailSection
@@ -364,7 +364,12 @@ export function VariantStockSection({
         compact
         titleExtra={header}
       >
-        {details}
+        <Facts
+          title="Details"
+          icon={LayersIcon}
+          facts={variant.details.filter((f) => !SHOWN_ELSEWHERE.has(f.key))}
+          names={names}
+        />
       </DetailSection>
     </div>
   )

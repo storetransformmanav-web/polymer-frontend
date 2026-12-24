@@ -220,7 +220,11 @@ export function VariantCombinations({
             </div>
           </section>
 
-          <div role="region" aria-label={`Details of ${title}`}>
+          <div
+            role="region"
+            aria-label={`Details of ${title}`}
+            className="lg:flex-1 lg:[&>section]:flex lg:[&>section]:h-full lg:[&>section]:flex-col lg:[&>section>div:last-child]:flex-1"
+          >
             <DetailSection
               title={title}
               icon={BoxesIcon}
