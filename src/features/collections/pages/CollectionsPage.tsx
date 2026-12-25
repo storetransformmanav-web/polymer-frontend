@@ -134,14 +134,29 @@ export function CollectionsPage() {
       return [...current, { id, title }].slice(-MAX_TABS)
     })
   }, [])
-  // (React's "adjust state while rendering": a new address opens its tab in the same render.)
-  if (activeId && !tabs.some((tab) => tab.id === activeId)) {
-    setTabs((current) =>
-      current.some((tab) => tab.id === activeId)
-        ? current
-        : [...current, { id: activeId, title: null }].slice(-MAX_TABS),
-    )
+  // A tab is opened when the address *arrives* at a collection — not whenever its tab is missing:
+  // closing a tab removes it a moment before the address leaves it, and that gap must not open it
+  // again (the ✕ and Clear would do nothing). (React's "adjust state while rendering".)
+  const [arrivedAt, setArrivedAt] = useState<string | null>(null)
+  if (activeId !== arrivedAt) {
+    setArrivedAt(activeId)
+    if (activeId && !tabs.some((tab) => tab.id === activeId)) {
+      setTabs((current) =>
+        current.some((tab) => tab.id === activeId)
+          ? current
+          : [...current, { id: activeId, title: null }].slice(-MAX_TABS),
+      )
+    }
   }
+
+  /** A loaded collection names its tab; it never opens one (a closed tab stays closed). */
+  const nameTab = useCallback((id: string, title: string) => {
+    setTabs((current) =>
+      current.map((tab) =>
+        tab.id === id && tab.title !== title ? { ...tab, title } : tab,
+      ),
+    )
+  }, [])
 
   const formShown = formOpen || creating
 
@@ -284,7 +299,7 @@ export function CollectionsPage() {
             id={mountedId}
             shop={listShop}
             onBack={() => navigate(LIST_PATH)}
-            onLoaded={(collection) => openTab(mountedId, collection.title)}
+            onLoaded={(collection) => nameTab(mountedId, collection.title)}
             onDeleted={(message) => handleDeleted(mountedId, message)}
           />
         </div>

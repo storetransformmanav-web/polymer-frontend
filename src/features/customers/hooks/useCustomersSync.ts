@@ -1,6 +1,7 @@
 import { useMutation, useQueries } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
+import { useNotify, useNotifyResult } from '../../../hooks/useNotifications.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import { plainReason } from '../../../lib/errorDetail.ts'
 import { isRefusal, toUserMessage } from '../../../lib/api/ApiError.ts'
@@ -47,6 +48,7 @@ function runSince(runs: SyncRun[] | undefined, since: number): SyncRun | undefin
 export function useCustomersSync() {
   const { shops, selected, status: shopsStatus } = useShops()
   const refreshList = useRefreshCustomerList()
+  const notify = useNotify()
   const [tracked, setTracked] = useState<{ shops: string[]; startedAt: number } | null>(
     null,
   )
@@ -79,6 +81,14 @@ export function useCustomersSync() {
     onMutate: () => setStartError(null),
     onSuccess: ({ started, failure, startedAt }) => {
       setStartError(failure)
+      if (failure) {
+        notify({
+          key: `customers-sync-start:${startedAt}`,
+          tone: 'danger',
+          title: 'Customers sync could not start',
+          detail: failure,
+        })
+      }
       if (started.length > 0) setTracked({ shops: started, startedAt })
     },
   })
@@ -179,6 +189,37 @@ export function useCustomersSync() {
     return () => window.clearTimeout(timer)
   }, [startError, tracked])
 
+  const error =
+    startError ??
+    (phase === 'failed'
+      ? refusal
+        ? toUserMessage(refusal)
+        : plainReason(failedRun?.error ?? 'The sync failed.')
+      : null)
+
+  // The bell keeps the result after the pill beside the button has gone.
+  const savedCount = sawRun ? saved : null
+  useNotifyResult(
+    !tracked || (phase !== 'done' && phase !== 'failed')
+      ? null
+      : phase === 'failed'
+        ? {
+            key: `customers-sync:${tracked.startedAt}`,
+            tone: 'danger',
+            title: 'Customers sync failed',
+            detail: error ?? '',
+          }
+        : {
+            key: `customers-sync:${tracked.startedAt}`,
+            tone: 'success',
+            title: 'Customers sync finished',
+            detail:
+              savedCount === null
+                ? 'The sync was started.'
+                : `${savedCount.toLocaleString('en-GB')} ${savedCount === 1 ? 'customer' : 'customers'} saved.`,
+          },
+  )
+
   return {
     /** The stores that would be synced now (the selected one, or every visible store). */
     targets: targets.map((shop) => ({ key: shopValue(shop), label: shopLabel(shop) })),
@@ -188,14 +229,8 @@ export function useCustomersSync() {
     /** Customers processed so far (while running); null-safe sum over the stores. */
     processed,
     /** Customers saved (when done); null if the run never showed up. */
-    saved: sawRun ? saved : null,
-    error:
-      startError ??
-      (phase === 'failed'
-        ? refusal
-          ? toUserMessage(refusal)
-          : plainReason(failedRun?.error ?? 'The sync failed.')
-        : null),
+    saved: savedCount,
+    error,
     isStarting: start.isPending,
     /** `days` = the last days to bring in, or `null` for every customer. */
     start: (days: number | null) =>

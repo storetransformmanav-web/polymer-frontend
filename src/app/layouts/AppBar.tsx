@@ -11,6 +11,7 @@ import { useShops } from '../../hooks/useShops.ts'
 import { ShopSwitcher } from './ShopSwitcher.tsx'
 import { useActiveNavItem } from './useActiveNavItem.ts'
 import { StoreClock } from './StoreClock.tsx'
+import { NotificationBell } from './NotificationBell.tsx'
 import { PrivacyToggle } from './PrivacyToggle.tsx'
 import { UserMenu } from './UserMenu.tsx'
 
@@ -94,6 +95,7 @@ export function AppBar() {
         {(activeItem?.to === '/hrms/payroll' || activeItem?.to === '/hrms/my-pay') && (
           <PrivacyToggle />
         )}
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>

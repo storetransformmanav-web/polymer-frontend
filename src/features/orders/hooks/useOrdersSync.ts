@@ -1,6 +1,7 @@
 import { useMutation, useQueries } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
+import { useNotify, useNotifyResult } from '../../../hooks/useNotifications.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import { plainReason } from '../../../lib/errorDetail.ts'
 import { isRefusal, toUserMessage } from '../../../lib/api/ApiError.ts'
@@ -48,6 +49,7 @@ export type OrdersSyncRequest = Pick<OrderSyncOptions, 'mode' | 'days'>
 export function useOrdersSync() {
   const { shops, selected, status: shopsStatus } = useShops()
   const refreshList = useRefreshOrderList()
+  const notify = useNotify()
   const [tracked, setTracked] = useState<{ shops: string[]; startedAt: number } | null>(
     null,
   )
@@ -86,6 +88,14 @@ export function useOrdersSync() {
     onMutate: () => setStartError(null),
     onSuccess: ({ started, failure, startedAt }) => {
       setStartError(failure)
+      if (failure) {
+        notify({
+          key: `orders-sync-start:${startedAt}`,
+          tone: 'danger',
+          title: 'Orders sync could not start',
+          detail: failure,
+        })
+      }
       if (started.length > 0) setTracked({ shops: started, startedAt })
     },
   })
@@ -175,6 +185,37 @@ export function useOrdersSync() {
     return () => window.clearTimeout(timer)
   }, [phase, tracked, refused, refreshList])
 
+  const error =
+    startError ??
+    (phase === 'failed'
+      ? refusal
+        ? toUserMessage(refusal)
+        : plainReason(failedRun?.error ?? 'The sync failed.')
+      : null)
+
+  // The bell keeps the result after the pill beside the button has gone.
+  const savedCount = sawRun ? saved : null
+  useNotifyResult(
+    !tracked || (phase !== 'done' && phase !== 'failed')
+      ? null
+      : phase === 'failed'
+        ? {
+            key: `orders-sync:${tracked.startedAt}`,
+            tone: 'danger',
+            title: 'Orders sync failed',
+            detail: error ?? '',
+          }
+        : {
+            key: `orders-sync:${tracked.startedAt}`,
+            tone: 'success',
+            title: 'Orders sync finished',
+            detail:
+              savedCount === null
+                ? 'The sync was started.'
+                : `${savedCount.toLocaleString('en-GB')} ${savedCount === 1 ? 'order' : 'orders'} saved.`,
+          },
+  )
+
   return {
     /** The stores that would be synced now (the selected one, or every visible store). */
     targets: targets.map((shop) => ({ key: shopValue(shop), label: shopLabel(shop) })),
@@ -184,14 +225,8 @@ export function useOrdersSync() {
     /** Orders processed so far (while running); 0 until a run shows up. */
     processed,
     /** Orders saved; null if the run never showed. */
-    saved: sawRun ? saved : null,
-    error:
-      startError ??
-      (phase === 'failed'
-        ? refusal
-          ? toUserMessage(refusal)
-          : plainReason(failedRun?.error ?? 'The sync failed.')
-        : null),
+    saved: savedCount,
+    error,
     isStarting: start.isPending,
     start: (request: OrdersSyncRequest) =>
       start.mutate({ keys: targets.map((shop) => shopValue(shop)), request }),

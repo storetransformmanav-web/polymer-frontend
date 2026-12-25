@@ -1,6 +1,7 @@
 import { useMutation, useQueries } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
+import { useNotify, useNotifyResult } from '../../../hooks/useNotifications.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import { plainReason } from '../../../lib/errorDetail.ts'
 import { isRefusal, toUserMessage } from '../../../lib/api/ApiError.ts'
@@ -49,6 +50,7 @@ function runSince(runs: SyncRun[] | undefined, since: number): SyncRun | undefin
 export function useProductsSync() {
   const { shops, selected, status: shopsStatus } = useShops()
   const refreshList = useRefreshProductList()
+  const notify = useNotify()
   const [tracked, setTracked] = useState<{ shops: string[]; startedAt: number } | null>(
     null,
   )
@@ -81,6 +83,14 @@ export function useProductsSync() {
     onMutate: () => setStartError(null),
     onSuccess: ({ started, failure, startedAt }) => {
       setStartError(failure)
+      if (failure) {
+        notify({
+          key: `products-sync-start:${startedAt}`,
+          tone: 'danger',
+          title: 'Products sync could not start',
+          detail: failure,
+        })
+      }
       if (started.length > 0) setTracked({ shops: started, startedAt })
     },
   })
@@ -170,6 +180,37 @@ export function useProductsSync() {
     return () => window.clearTimeout(timer)
   }, [phase, tracked, refused, refreshList])
 
+  const error =
+    startError ??
+    (phase === 'failed'
+      ? refusal
+        ? toUserMessage(refusal)
+        : plainReason(failedRun?.error ?? 'The sync failed.')
+      : null)
+
+  // The bell keeps the result after the pill beside the button has gone.
+  const savedCount = sawRun ? saved : null
+  useNotifyResult(
+    !tracked || (phase !== 'done' && phase !== 'failed')
+      ? null
+      : phase === 'failed'
+        ? {
+            key: `products-sync:${tracked.startedAt}`,
+            tone: 'danger',
+            title: 'Products sync failed',
+            detail: error ?? '',
+          }
+        : {
+            key: `products-sync:${tracked.startedAt}`,
+            tone: 'success',
+            title: 'Products sync finished',
+            detail:
+              savedCount === null
+                ? 'The sync was started.'
+                : `${savedCount.toLocaleString('en-GB')} ${savedCount === 1 ? 'product' : 'products'} saved.`,
+          },
+  )
+
   return {
     /** The stores that would be synced now (the selected one, or every visible store). */
     targets: targets.map((shop) => ({ key: shopValue(shop), label: shopLabel(shop) })),
@@ -178,14 +219,8 @@ export function useProductsSync() {
     phase,
     /** Products processed so far (while running) / saved (when done); null if the run never showed. */
     processed,
-    saved: sawRun ? saved : null,
-    error:
-      startError ??
-      (phase === 'failed'
-        ? refusal
-          ? toUserMessage(refusal)
-          : plainReason(failedRun?.error ?? 'The sync failed.')
-        : null),
+    saved: savedCount,
+    error,
     isStarting: start.isPending,
     /** Starts the sync: the products changed in the last `days` days, or - with `null` - every product. */
     start: (days: number | null) =>

@@ -17,6 +17,7 @@ import {
 import { collectionsReducer } from './collectionsSlice.ts'
 import { customersReducer } from './customersSlice.ts'
 import { inventoryReducer } from './inventorySlice.ts'
+import { notificationsReducer } from './notificationsSlice.ts'
 import { ordersReducer } from './ordersSlice.ts'
 import { loadProductMedia, saveProductMedia } from './productMediaStorage.ts'
 import { productMediaRestored, productsReducer } from './productsSlice.ts'
@@ -66,6 +67,7 @@ const appReducer = combineReducers({
   inventory: inventoryReducer,
   orders: ordersReducer,
   shop: shopReducer,
+  notifications: notificationsReducer,
 })
 
 /**

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
+import { useNotify } from '../../../hooks/useNotifications.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api, type CollectionSyncResult } from '../../../lib/api/endpoints.ts'
@@ -32,6 +33,7 @@ export interface CollectionsSyncOutcome {
 export function useCollectionsSync() {
   const { shops, selected, status: shopsStatus } = useShops()
   const queryClient = useQueryClient()
+  const notify = useNotify()
   const [outcome, setOutcome] = useState<CollectionsSyncOutcome | null>(null)
 
   const targets = useMemo(() => {
@@ -68,6 +70,19 @@ export function useCollectionsSync() {
     onMutate: () => setOutcome(null),
     onSuccess: (result) => {
       setOutcome(result)
+      const problem = result.failure ?? result.results.find((item) => item.error)?.error
+      const collections = result.results.reduce((sum, item) => sum + item.collections, 0)
+      const updated = result.results.reduce((sum, item) => sum + item.updated, 0)
+      notify({
+        key: `collections-sync:${Date.now()}`,
+        tone: problem ? 'danger' : 'success',
+        title: problem ? 'Collections sync failed' : 'Collections sync finished',
+        detail:
+          problem ??
+          (result.results.length > 0
+            ? `${collections.toLocaleString('en-GB')} collections, ${updated.toLocaleString('en-GB')} updated.`
+            : result.message),
+      })
       // What the store reports is already saved: read the lists again (the old ones stay until then).
       if (result.results.length > 0) {
         void queryClient.invalidateQueries({ queryKey: [ROOT] })

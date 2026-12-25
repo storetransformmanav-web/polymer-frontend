@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../../app/store/hooks.ts'
 import { fetchInventory } from '../../../app/store/inventorySlice.ts'
 import { ALL_SHOPS, shopLabel, shopValue } from '../../../app/store/shopSlice.ts'
+import { useNotify } from '../../../hooks/useNotifications.ts'
 import { useShops } from '../../../hooks/useShops.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import { api, type InventorySyncResult } from '../../../lib/api/endpoints.ts'
@@ -34,6 +35,7 @@ export interface InventorySyncOutcome {
 export function useInventorySync() {
   const { shops, selected, status: shopsStatus } = useShops()
   const dispatch = useAppDispatch()
+  const notify = useNotify()
   const filters = useAppSelector((state) => state.inventory.filters)
   const [outcome, setOutcome] = useState<InventorySyncOutcome | null>(null)
 
@@ -67,6 +69,12 @@ export function useInventorySync() {
     onMutate: () => setOutcome(null),
     onSuccess: (result) => {
       setOutcome(result)
+      notify({
+        key: `inventory-sync:${Date.now()}`,
+        tone: result.failure ? 'danger' : 'success',
+        title: result.failure ? 'Inventory sync failed' : 'Inventory sync finished',
+        detail: result.failure ?? (result.message || 'Stock was saved in the CRM.'),
+      })
       // What was saved shows at once: the stock list is read again (the old rows stay until then).
       if (!result.dryRun && result.results.length > 0) {
         void dispatch(fetchInventory({ filters, force: true }))

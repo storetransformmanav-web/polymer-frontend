@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toUserMessage } from '../lib/api/ApiError.ts'
 import { csvFile, type ExportFileFormat } from '../lib/csv.ts'
 import { downloadBlob } from '../lib/download.ts'
+import { useNotify } from './useNotifications.ts'
 
 /** Shaped like what `ExportStatus` shows. */
 export interface CsvExportState {
@@ -56,6 +57,7 @@ const IDLE: CsvExportState = { status: 'idle', done: 0, total: 0, message: '' }
  * the backend's message and the user decides.
  */
 export function useCsvExport() {
+  const notify = useNotify()
   const [state, setState] = useState<CsvExportState>(IDLE)
   const controller = useRef<AbortController | null>(null)
 
@@ -74,29 +76,45 @@ export function useCsvExport() {
     return () => window.clearTimeout(timer)
   }, [status])
 
-  const start = useCallback(async (job: CsvExportJob | FileExportJob) => {
-    controller.current?.abort()
-    const mine = new AbortController()
-    controller.current = mine
-    setState({ status: 'running', done: 0, total: 0, message: '' })
-    try {
-      const file = await ('download' in job
-        ? fromServer(job, mine.signal)
-        : fromCsv(job, mine.signal))
-      if (mine.signal.aborted) return
-      const filename = file.filename()
-      downloadBlob(filename, file.blob())
-      setState({
-        status: 'done',
-        done: 0,
-        total: 0,
-        message: `Exported ${file.summary} to ${filename}`,
-      })
-    } catch (error) {
-      if (mine.signal.aborted) return
-      setState({ status: 'error', done: 0, total: 0, message: toUserMessage(error) })
-    }
-  }, [])
+  const start = useCallback(
+    async (job: CsvExportJob | FileExportJob) => {
+      controller.current?.abort()
+      const mine = new AbortController()
+      controller.current = mine
+      setState({ status: 'running', done: 0, total: 0, message: '' })
+      try {
+        const file = await ('download' in job
+          ? fromServer(job, mine.signal)
+          : fromCsv(job, mine.signal))
+        if (mine.signal.aborted) return
+        const filename = file.filename()
+        downloadBlob(filename, file.blob())
+        setState({
+          status: 'done',
+          done: 0,
+          total: 0,
+          message: `Exported ${file.summary} to ${filename}`,
+        })
+        notify({
+          key: `export:${Date.now()}`,
+          tone: 'success',
+          title: 'Export finished',
+          detail: `Exported ${file.summary} to ${filename}`,
+        })
+      } catch (error) {
+        if (mine.signal.aborted) return
+        const message = toUserMessage(error)
+        setState({ status: 'error', done: 0, total: 0, message })
+        notify({
+          key: `export:${Date.now()}`,
+          tone: 'danger',
+          title: 'Export failed',
+          detail: message,
+        })
+      }
+    },
+    [notify],
+  )
 
   const cancel = useCallback(() => {
     controller.current?.abort()

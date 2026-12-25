@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toUserMessage } from '../lib/api/ApiError.ts'
+import { useNotifyResult } from './useNotifications.ts'
 import type {
   ProductImportOptions,
   ProductImportPlan,
@@ -110,6 +111,8 @@ export function useCsvImport<Summary>({
   const [started, setStarted] = useState<ProductImportPlan | null>(null)
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null)
   const startedAt = useRef(0)
+  /** Counts the imports started, so each one's result is its own notification. */
+  const [runNo, setRunNo] = useState(0)
   const finishedOnce = useRef(true)
   const latestFile = useRef<File | null>(null)
 
@@ -223,6 +226,7 @@ export function useCsvImport<Summary>({
       })
       finishedOnce.current = false
       startedAt.current = Date.now()
+      setRunNo((current) => current + 1)
       setStarted(plan)
       if (plan.importId) {
         setPhase('running')
@@ -298,6 +302,32 @@ export function useCsvImport<Summary>({
     )
     return () => window.clearTimeout(timer)
   }, [phase, finish])
+
+  // The bell keeps how the import ended, whether or not its window is still open.
+  const finalOutcome = followed ?? outcome
+  const label = source.noun.charAt(0).toUpperCase() + source.noun.slice(1)
+  useNotifyResult(
+    finalOutcome
+      ? {
+          key: `import:${source.queryKey}:${runNo}:${finalOutcome.kind}`,
+          tone:
+            finalOutcome.kind === 'failed'
+              ? 'danger'
+              : finalOutcome.kind === 'timeout'
+                ? 'warning'
+                : 'success',
+          title:
+            finalOutcome.kind === 'failed'
+              ? `${label} import failed`
+              : finalOutcome.kind === 'timeout'
+                ? `${label} import is taking longer`
+                : finalOutcome.kind === 'sent'
+                  ? `${label} import sent`
+                  : `${label} import finished`,
+          detail: finalOutcome.message,
+        }
+      : null,
+  )
 
   /** Back to the file and choices (from the review). */
   const backToPick = useCallback(() => {
