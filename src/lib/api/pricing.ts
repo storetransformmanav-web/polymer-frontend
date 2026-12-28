@@ -260,3 +260,206 @@ export function readPriceWrite(data: unknown): PriceWriteResponse {
     unchanged: result?.unchanged ?? [],
   }
 }
+
+/* ── Recalculate ─────────────────────────────────────────────────────────── */
+
+const changeSchema = z
+  .object({
+    sku: text,
+    min_qty: amount,
+    rule: text,
+    price_now: text,
+    price_new: text,
+  })
+  .transform((change) => ({
+    sku: change.sku,
+    minQty: change.min_qty ?? 1,
+    rule: change.rule,
+    priceNow: change.price_now,
+    priceNew: change.price_new,
+  }))
+export type RecalcChange = z.infer<typeof changeSchema>
+
+const recalcAnswer = z.object({
+  message: text,
+  result: z
+    .object({
+      dry_run: flag,
+      count: count,
+      changes: z.array(changeSchema).nullish(),
+      skipped: z.array(z.unknown()).nullish(),
+    })
+    .nullish(),
+})
+
+export interface RecalcResponse {
+  message: string
+  /** True: nothing was saved, these are the changes that would be made. */
+  dryRun: boolean
+  count: number
+  changes: RecalcChange[]
+  skipped: string[]
+}
+
+/** `POST /lists/{code}/recalculate?dry_run=` → `{ message, result: { dry_run, count, changes[], skipped[] } }`. */
+export function readRecalc(data: unknown): RecalcResponse {
+  const parsed = recalcAnswer.safeParse(data)
+  if (!parsed.success) return fail('recalculate', parsed.error)
+  const result = parsed.data.result
+  const changes = result?.changes ?? []
+  return {
+    message: parsed.data.message,
+    dryRun: result?.dry_run ?? true,
+    count: result?.count || changes.length,
+    changes,
+    skipped: (result?.skipped ?? []).map((entry) =>
+      typeof entry === 'string' ? entry : JSON.stringify(entry),
+    ),
+  }
+}
+
+/* ── Customers on a list ─────────────────────────────────────────────────── */
+
+const customerSchema = z
+  .object({
+    id: text,
+    shopify_id: text,
+    name: text,
+    email: text,
+    company: text,
+    account_ref: text,
+    wholesale: flag,
+    sync_status: text,
+  })
+  .transform((customer) => ({
+    id: customer.id,
+    shopifyId: customer.shopify_id,
+    name: customer.name,
+    email: customer.email,
+    company: customer.company,
+    accountRef: customer.account_ref,
+    wholesale: customer.wholesale,
+    syncStatus: customer.sync_status,
+  }))
+export type PriceCustomer = z.infer<typeof customerSchema>
+
+const customersAnswer = z.object({
+  message: text,
+  items: z.array(customerSchema).nullish(),
+  ...paging,
+})
+
+export interface PriceCustomersResponse {
+  message: string
+  items: PriceCustomer[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export function readPriceCustomers(data: unknown): PriceCustomersResponse {
+  const parsed = customersAnswer.safeParse(data)
+  if (!parsed.success) return fail('price list customers', parsed.error)
+  const { items, total, page, page_size } = parsed.data
+  const pageSize = page_size || items?.length || 1
+  return {
+    message: parsed.data.message,
+    items: items ?? [],
+    total: total || items?.length || 0,
+    page: page || 1,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil((total || items?.length || 0) / pageSize)),
+  }
+}
+
+const idList = z.array(z.string()).nullish()
+const customersWriteAnswer = z.object({
+  message: text,
+  result: z
+    .object({
+      added: idList,
+      removed: idList,
+      unchanged: idList,
+      not_wholesale: count,
+      queued: count,
+    })
+    .nullish(),
+})
+
+export interface PriceCustomersWriteResponse {
+  message: string
+  added: number
+  removed: number
+  unchanged: number
+  /** Customers who are not wholesale accounts, so the list cannot apply to them. */
+  notWholesale: number
+  /** Customers whose change is being sent to Shopify. */
+  queued: number
+}
+
+export function readPriceCustomersWrite(data: unknown): PriceCustomersWriteResponse {
+  const parsed = customersWriteAnswer.safeParse(data)
+  if (!parsed.success) return fail('customers updated', parsed.error)
+  const result = parsed.data.result
+  return {
+    message: parsed.data.message,
+    added: result?.added?.length ?? 0,
+    removed: result?.removed?.length ?? 0,
+    unchanged: result?.unchanged?.length ?? 0,
+    notWholesale: result?.not_wholesale ?? 0,
+    queued: result?.queued ?? 0,
+  }
+}
+
+/* ── History (the Activity tab) ──────────────────────────────────────────── */
+
+const historySchema = z
+  .object({
+    at: date,
+    by: text,
+    action: text,
+    summary: text,
+    details: z.unknown(),
+  })
+  .transform((line) => ({
+    at: line.at,
+    by: line.by,
+    action: line.action,
+    summary: line.summary,
+    details:
+      line.details && typeof line.details === 'object' && !Array.isArray(line.details)
+        ? (line.details as Record<string, unknown>)
+        : ({} as Record<string, unknown>),
+  }))
+export type PriceHistoryLine = z.infer<typeof historySchema>
+
+const historyAnswer = z.object({
+  message: text,
+  items: z.array(historySchema).nullish(),
+  ...paging,
+})
+
+export interface PriceHistoryResponse {
+  message: string
+  items: PriceHistoryLine[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export function readPriceHistory(data: unknown): PriceHistoryResponse {
+  const parsed = historyAnswer.safeParse(data)
+  if (!parsed.success) return fail('price list history', parsed.error)
+  const { items, total, page, page_size } = parsed.data
+  const pageSize = page_size || items?.length || 1
+  return {
+    message: parsed.data.message,
+    items: items ?? [],
+    total: total || items?.length || 0,
+    page: page || 1,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil((total || items?.length || 0) / pageSize)),
+  }
+}

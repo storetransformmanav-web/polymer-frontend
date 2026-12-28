@@ -167,5 +167,83 @@ export function usePricingWrites() {
     onSuccess: done,
     retry: false,
   })
-  return { create, update, savePrices, endPrice }
+  const recalculate = useMutation({
+    mutationFn: (v: { code: string; kind: PriceKind; dryRun: boolean }) =>
+      api.pricing.recalculate(v.code, v.kind, undefined, v.dryRun),
+    // A preview changes nothing; only a real recalculation re-reads the prices.
+    onSuccess: (answer) => (answer.dryRun ? undefined : done()),
+    retry: false,
+  })
+  const changeCustomers = useMutation({
+    mutationFn: (v: { code: string; add?: string[]; remove?: string[] }) =>
+      api.pricing.changeCustomers(v.code, undefined, { add: v.add, remove: v.remove }),
+    onSuccess: done,
+    retry: false,
+  })
+  return { create, update, savePrices, endPrice, recalculate, changeCustomers }
+}
+
+/** The customers on a price list (a price list only, not a customer's own prices). */
+export function usePriceCustomers(code: string, enabled: boolean) {
+  const [filters, setFilters] = useState({ search: '', page: 1, pageSize: 50 })
+  const params: PricesParams = {
+    page: filters.page,
+    page_size: Math.min(Math.max(1, filters.pageSize), PRICING_MAX_PAGE_SIZE),
+  }
+  if (filters.search.trim()) params.search = filters.search.trim()
+  const query = useQuery({
+    queryKey: ['pricing', 'customers', code, params],
+    queryFn: () => api.pricing.customers(code, params),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    enabled,
+    retry: false,
+  })
+  return {
+    filters,
+    data: query.data ?? null,
+    isPending: query.isPending,
+    isFetching: query.isFetching,
+    error: query.isError && !query.data ? toUserMessage(query.error) : null,
+    setFilters: (changes: Partial<typeof filters>) =>
+      setFilters((current) => ({
+        ...current,
+        ...changes,
+        page: 'page' in changes ? (changes.page ?? 1) : 1,
+      })),
+    retry: () => void query.refetch(),
+  }
+}
+
+/** What was changed in the CRM on a list, newest first (the Activity tab). Asked for only when it is opened. */
+export function usePriceHistory(code: string, kind: PriceKind, enabled: boolean) {
+  const [paging, setPaging] = useState({ page: 1, pageSize: 50 })
+  const params: PricesParams = {
+    kind,
+    page: paging.page,
+    page_size: Math.min(Math.max(1, paging.pageSize), PRICING_MAX_PAGE_SIZE),
+  }
+  const query = useQuery({
+    queryKey: ['pricing', 'history', code, kind, params],
+    queryFn: () => api.pricing.history(code, params),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    enabled,
+    retry: false,
+  })
+  return {
+    paging,
+    data: query.data ?? null,
+    isPending: query.isPending,
+    isFetching: query.isFetching,
+    isShowingPrevious: query.isPlaceholderData,
+    error: query.isError && !query.data ? toUserMessage(query.error) : null,
+    setPaging: (changes: Partial<typeof paging>) =>
+      setPaging((current) => ({
+        ...current,
+        ...changes,
+        page: 'page' in changes ? (changes.page ?? 1) : 1,
+      })),
+    retry: () => void query.refetch(),
+  }
 }

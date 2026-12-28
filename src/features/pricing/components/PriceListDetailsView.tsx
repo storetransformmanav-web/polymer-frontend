@@ -17,6 +17,9 @@ import type { PriceKind, PriceList, PriceRow } from '../../../lib/api/pricing.ts
 import { usePrices, type PriceFlag } from '../hooks/usePricing.ts'
 import { ListFieldEdit } from './ListFieldEdit.tsx'
 import { dateTime, methodLabel, money, percent } from '../utils/format.ts'
+import { PriceActivityPanel } from './PriceActivityPanel.tsx'
+import { PriceCustomersPanel } from './PriceCustomersPanel.tsx'
+import { RecalcDialog } from './RecalcDialog.tsx'
 import { EndPriceDialog, PriceDialog, SwitchListDialog } from './PriceDialogs.tsx'
 
 const BTN =
@@ -24,6 +27,13 @@ const BTN =
 const TH =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3 py-3 align-middle text-[0.7rem] font-bold leading-tight tracking-wide uppercase backdrop-blur'
 const TD = 'px-3 py-2.5 align-middle text-[0.85rem]'
+
+const TAB_LABELS: Record<TabId, string> = {
+  prices: 'Prices',
+  customers: 'Customers',
+  activity: 'Activity',
+  note: 'Note',
+}
 
 const FLAG_LABEL: Record<PriceFlag, string> = {
   all: 'All',
@@ -33,8 +43,13 @@ const FLAG_LABEL: Record<PriceFlag, string> = {
   not_on_website: 'Not on website',
 }
 
+type TabId = 'prices' | 'customers' | 'activity' | 'note'
+
 type Dialog =
-  { kind: 'switch' } | { kind: 'price'; row?: PriceRow } | { kind: 'end'; row: PriceRow }
+  | { kind: 'recalc' }
+  | { kind: 'switch' }
+  | { kind: 'price'; row?: PriceRow }
+  | { kind: 'end'; row: PriceRow }
 
 interface Props {
   code: string
@@ -53,7 +68,12 @@ interface Props {
 export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: Props) {
   const prices = usePrices(code, kind)
   const { canManage } = useAccess('pricing')
-  const [tab, setTab] = useState<'prices' | 'note'>('prices')
+  // Customers belong to a price list; a customer's own prices have none.
+  const tabs: TabId[] =
+    kind === 'list'
+      ? ['prices', 'customers', 'activity', 'note']
+      : ['prices', 'activity', 'note']
+  const [tab, setTab] = useState<TabId>('prices')
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [applied, setApplied] = useState('')
@@ -139,6 +159,13 @@ export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: 
               <button
                 type="button"
                 className={BTN}
+                onClick={() => setDialog({ kind: 'recalc' })}
+              >
+                Recalculate
+              </button>
+              <button
+                type="button"
+                className={BTN}
                 onClick={() => setDialog({ kind: 'switch' })}
               >
                 {list.isActive ? 'Switch off' : 'Switch on'}
@@ -155,7 +182,7 @@ export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: 
         aria-label="Sections"
         className="border-border mx-4 flex shrink-0 gap-1 overflow-x-auto border-b sm:mx-5"
       >
-        {(['prices', 'note'] as const).map((id) => (
+        {tabs.map((id) => (
           <button
             key={id}
             role="tab"
@@ -168,14 +195,18 @@ export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: 
                 : 'text-text-muted hover:text-text border-transparent'
             }`}
           >
-            {id === 'prices' ? 'Prices' : 'Note'}
+            {TAB_LABELS[id]}
           </button>
         ))}
       </div>
 
       <div className="flex flex-col gap-3 p-3 sm:p-4 lg:min-h-0 lg:flex-1">
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
-        {tab === 'note' ? (
+        {tab === 'customers' ? (
+          <PriceCustomersPanel code={code} canManage={canManage} />
+        ) : tab === 'activity' ? (
+          <PriceActivityPanel code={code} kind={kind} />
+        ) : tab === 'note' ? (
           <section className="border-border rounded-lg border">
             <h2 className="bg-table-head text-text m-0 px-4 py-2.5 text-[0.7rem] font-bold tracking-wide uppercase">
               Note
@@ -398,6 +429,14 @@ export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: 
         )}
       </div>
 
+      {dialog?.kind === 'recalc' && (
+        <RecalcDialog
+          code={code}
+          kind={kind}
+          onClose={() => setDialog(null)}
+          onApplied={saved}
+        />
+      )}
       {dialog?.kind === 'switch' && list && (
         <SwitchListDialog list={list} onClose={() => setDialog(null)} onSaved={saved} />
       )}

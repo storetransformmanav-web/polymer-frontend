@@ -122,11 +122,19 @@ import {
   type SageStockListResponse,
 } from './sageStock.ts'
 import {
+  readPriceCustomers,
+  readPriceCustomersWrite,
+  readPriceHistory,
   readPriceList,
   readPriceLists,
+  readRecalc,
   readPrices,
   readPriceWrite,
+  type PriceCustomersResponse,
+  type PriceCustomersWriteResponse,
+  type PriceHistoryResponse,
   type PriceInput,
+  type RecalcResponse,
   type PriceKind,
   type PriceListParams,
   type PriceListResponse,
@@ -420,6 +428,13 @@ export const ENDPOINTS = {
     list: (code: string) => `/pricing/lists/${encodeURIComponent(code)}`,
     /** `GET` a list's prices; `PUT` adds or changes up to 500; `DELETE` ends one. */
     prices: (code: string) => `/pricing/lists/${encodeURIComponent(code)}/prices`,
+    /** `POST` recalculates the cost- and retail-based prices (`dry_run` true only lists what would change). */
+    recalculate: (code: string) =>
+      `/pricing/lists/${encodeURIComponent(code)}/recalculate`,
+    /** `GET` the customers on a list; `POST` adds or removes some. */
+    customers: (code: string) => `/pricing/lists/${encodeURIComponent(code)}/customers`,
+    /** `GET` what was changed in the CRM, newest first. */
+    history: (code: string) => `/pricing/lists/${encodeURIComponent(code)}/history`,
   },
   sageStock: {
     /** `GET` one page of the Sage 50 stock items (`/api/sage/stock`), with `totals` and `tab_counts`. */
@@ -7336,6 +7351,45 @@ export const api = {
           { prices },
           { params: { kind, ...(shop ? { shop } : {}) } },
         ),
+      )
+    },
+
+    /** Recalculates cost- and retail-based prices; `dryRun` (the API's default) only lists the changes. */
+    async recalculate(
+      code: string,
+      kind: PriceKind,
+      shop: string | undefined,
+      dryRun: boolean,
+    ): Promise<RecalcResponse> {
+      return readRecalc(
+        await apiClient.post(ENDPOINTS.pricing.recalculate(code), undefined, {
+          params: { kind, dry_run: dryRun, ...(shop ? { shop } : {}) },
+        }),
+      )
+    },
+
+    async customers(code: string, params: PricesParams): Promise<PriceCustomersResponse> {
+      return readPriceCustomers(
+        await apiClient.get(ENDPOINTS.pricing.customers(code), { params }),
+      )
+    },
+
+    /** Adds or removes customers (by customer code) on a list. */
+    async changeCustomers(
+      code: string,
+      shop: string | undefined,
+      body: { add?: string[]; remove?: string[] },
+    ): Promise<PriceCustomersWriteResponse> {
+      return readPriceCustomersWrite(
+        await apiClient.post(ENDPOINTS.pricing.customers(code), body, {
+          params: shop ? { shop } : undefined,
+        }),
+      )
+    },
+
+    async history(code: string, params: PricesParams): Promise<PriceHistoryResponse> {
+      return readPriceHistory(
+        await apiClient.get(ENDPOINTS.pricing.history(code), { params }),
       )
     },
 

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { readPriceList, readPriceLists, readPrices, readPriceWrite } from './pricing.ts'
+import {
+  readPriceCustomers,
+  readPriceCustomersWrite,
+  readPriceHistory,
+  readPriceList,
+  readPriceLists,
+  readPrices,
+  readPriceWrite,
+  readRecalc,
+} from './pricing.ts'
 
 describe('pricing readers', () => {
   it('reads the lists answer', () => {
@@ -60,5 +69,76 @@ describe('pricing readers', () => {
 
   it('refuses an answer of the wrong shape', () => {
     expect(() => readPriceList({ message: 'x' })).toThrow()
+  })
+
+  it('reads a recalculate preview', () => {
+    const answer = readRecalc({
+      message: 'Prices recalculated',
+      result: {
+        dry_run: true,
+        count: 1,
+        changes: [
+          {
+            sku: 'A1',
+            min_qty: 1,
+            rule: 'cost + 20%',
+            price_now: '10.00',
+            price_new: '10.40',
+          },
+        ],
+        skipped: ['B2: no cost'],
+      },
+    })
+    expect(answer.dryRun).toBe(true)
+    expect(answer.changes[0]).toMatchObject({
+      sku: 'A1',
+      priceNow: '10.00',
+      priceNew: '10.40',
+    })
+    expect(answer.skipped).toEqual(['B2: no cost'])
+  })
+
+  it('reads the customers and the change result', () => {
+    const list = readPriceCustomers({
+      items: [{ id: 'u1', name: 'Ann', account_ref: 'ANN01', wholesale: true }],
+      total: 1,
+      page: 1,
+      page_size: 50,
+    })
+    expect(list.items[0]).toMatchObject({ accountRef: 'ANN01', wholesale: true })
+    const result = readPriceCustomersWrite({
+      message: 'Customers updated, sending to Shopify',
+      result: {
+        added: ['a'],
+        removed: [],
+        unchanged: ['b', 'c'],
+        not_wholesale: 1,
+        queued: 1,
+      },
+    })
+    expect(result).toMatchObject({
+      added: 1,
+      removed: 0,
+      unchanged: 2,
+      notWholesale: 1,
+      queued: 1,
+    })
+  })
+
+  it('reads the history', () => {
+    const history = readPriceHistory({
+      items: [
+        {
+          at: '2026-12-28T07:23:07Z',
+          by: 'Kai',
+          action: 'price_saved',
+          summary: 'x',
+          details: { sku: 'A1' },
+        },
+      ],
+      total: 1,
+    })
+    expect(history.items[0].details).toEqual({ sku: 'A1' })
+    expect(readPriceHistory({ items: [{ details: [1] }] }).items[0].details).toEqual({})
   })
 })

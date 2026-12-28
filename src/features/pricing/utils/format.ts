@@ -55,3 +55,15 @@ export function methodLabel(method: string): string {
   if (method === 'amount') return 'Amount (GBP)'
   return method ? method.replace(/[_-]+/g, ' ') : '—'
 }
+
+/** Codes typed or pasted: split on commas, semicolons, spaces and new lines; repeats dropped. */
+export function parseCodes(text: string): string[] {
+  return [
+    ...new Set(
+      text
+        .split(/[\s,;]+/)
+        .map((code) => code.trim())
+        .filter(Boolean),
+    ),
+  ]
+}
