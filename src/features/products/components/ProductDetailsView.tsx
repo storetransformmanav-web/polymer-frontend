@@ -50,7 +50,6 @@ import { ProductActivityPanel } from './ProductActivityPanel.tsx'
 import { ProductSalesPanel } from './ProductSalesPanel.tsx'
 import { ProductNotesPanel } from './ProductNotesPanel.tsx'
 import { ProductSuppliersPanel } from './ProductSuppliersPanel.tsx'
-import { ProductOperationsPanel } from './ProductOperationsPanel.tsx'
 import { useAccess } from '../../../hooks/useAccess.ts'
 import { DetailSkeleton as PanelSkeleton } from '../../../components/ui/DetailSection.tsx'
 
@@ -62,7 +61,6 @@ const TAB_IDS = [
   'seo',
   'metafields',
   'lock',
-  'operations',
   'suppliers',
   'notes',
   'sales',
@@ -177,8 +175,6 @@ export function ProductDetailsView({
     { id: 'metafields', label: 'Metafields', count: metafieldCount || undefined },
     // Who can open the product when it is locked (the same data as Lock Management).
     { id: 'lock', label: 'Lock Access' },
-    // Sage stock per variant and the deliveries on order.
-    { id: 'operations', label: 'Stock & deliveries' },
     // Who supplies each variant and what it costs.
     { id: 'suppliers', label: 'Suppliers & costs' },
     // Internal notes for staff, pinned first then newest.
@@ -367,12 +363,10 @@ export function ProductDetailsView({
                     : 'text-text-muted hover:text-text border-transparent'
                 }`}
               >
-                {item.id === 'metafields' ||
-                item.id === 'operations' ||
-                item.id === 'suppliers' ? (
+                {item.id === 'metafields' || item.id === 'suppliers' ? (
                   <span className="flex flex-col items-start leading-tight">
                     {item.label}
-                    {(item.id === 'operations' || item.id === 'suppliers') && (
+                    {item.id === 'suppliers' && (
                       <span className="text-danger text-[0.65rem] font-normal">
                         In progress
                       </span>
@@ -420,14 +414,6 @@ export function ProductDetailsView({
           <MetafieldsPanel product={product} onSaved={onSaved} />
         )}
         {product && tab === 'lock' && <LockAccessPanel product={product} />}
-        {product && tab === 'operations' && (
-          <ProductOperationsPanel
-            key={product.id}
-            productId={product.id}
-            shop={shop ?? undefined}
-            canManage={canManage}
-          />
-        )}
         {product && tab === 'suppliers' && (
           <ProductSuppliersPanel
             key={product.id}

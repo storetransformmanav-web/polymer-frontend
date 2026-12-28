@@ -301,12 +301,11 @@ export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: 
                         <th className={`${TH} text-left`}>Product</th>
                         <th className={`${TH} text-center`}>From qty</th>
                         <th className={`${TH} text-left`}>How set</th>
-                        <th className={`${TH} text-right`}>Value</th>
-                        <th className={`${TH} text-right`}>Price</th>
+                        <th className={`${TH} text-right`}>B2B price</th>
                         <th className={`${TH} text-right`}>Retail</th>
                         {!hidden && <th className={`${TH} text-right`}>Cost</th>}
                         {!hidden && <th className={`${TH} text-right`}>Margin</th>}
-                        <th className={`${TH} text-left`}>Flags</th>
+                        <th className={`${TH} w-56 text-center`}>Flags</th>
                         {canManage && <th className={`${TH} text-center`}>Actions</th>}
                       </tr>
                     </thead>
@@ -314,7 +313,7 @@ export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: 
                       {prices.isPending ? (
                         Array.from({ length: 6 }, (_, i) => (
                           <tr key={i}>
-                            <td colSpan={10} className="px-3 py-3">
+                            <td colSpan={9} className="px-3 py-3">
                               <div className="bg-surface h-5 animate-pulse rounded" />
                             </td>
                           </tr>
@@ -322,7 +321,7 @@ export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: 
                       ) : data && data.items.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={10}
+                            colSpan={9}
                             className="text-text-muted p-8 text-center text-[0.9rem]"
                           >
                             No prices to show.
@@ -350,13 +349,6 @@ export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: 
                               {row.minQty}
                             </td>
                             <td className={TD}>{row.rule || methodLabel(row.method)}</td>
-                            <td className={`${TD} text-right tabular-nums`}>
-                              {row.value === null
-                                ? '—'
-                                : row.method === 'percentage'
-                                  ? percent(row.value)
-                                  : money(row.value, currency)}
-                            </td>
                             <td className={`${TD} text-right font-semibold tabular-nums`}>
                               {money(row.price, currency)}
                             </td>
@@ -373,8 +365,8 @@ export function PriceListDetailsView({ code, kind, preview, onBack, onLoaded }: 
                                 {percent(row.marginPct)}
                               </td>
                             )}
-                            <td className={TD}>
-                              <div className="flex flex-wrap gap-1">
+                            <td className={`${TD} text-center`}>
+                              <div className="flex min-h-6 flex-wrap items-center justify-center gap-1">
                                 {row.zero && <Badge tone="danger">£0</Badge>}
                                 {row.outOfDate && (
                                   <Badge tone="warning">Out of date</Badge>
