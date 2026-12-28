@@ -14,10 +14,14 @@ import {
   PencilIcon,
   SearchIcon,
   StoreIcon,
+  SpinnerIcon,
+  UndoIcon,
   UploadIcon,
   UsersIcon,
   type IconProps,
 } from '../../../components/ui/icons.tsx'
+import { Dialog } from '../../../components/ui/Dialog.tsx'
+import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField.tsx'
 import {
@@ -27,6 +31,7 @@ import {
 } from '../../../lib/api/endpoints.ts'
 import { formatDate } from '../../../lib/format.ts'
 import { formatStoreClockAmPm } from '../../../lib/storeTime.ts'
+import { useReviseCollectionActivity } from '../hooks/useReviseCollectionActivity.ts'
 import { useCollectionActivity } from '../hooks/useCollectionActivity.ts'
 import { collectionActivityValueText } from '../utils/collectionActivity.ts'
 
@@ -170,13 +175,22 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * where it was made, who made it and a chevron that opens the rest — the kind of change, the store, the
  * variant, whether it was sent to the store and the whole values. Everything is the backend's text.
  */
-function ActivityRow({ item }: { item: CollectionActivityItem }) {
+function ActivityRow({
+  item,
+  canManage,
+  onRevise,
+}: {
+  item: CollectionActivityItem
+  canManage: boolean
+  onRevise: (item: CollectionActivityItem) => void
+}) {
   const [open, setOpen] = useState(false)
   const Icon = GROUP_ICONS[(item.field_group ?? '').toLowerCase()] ?? InfoIcon
   const SourceIcon = SOURCE_ICONS[(item.source ?? '').toLowerCase()] ?? DatabaseIcon
   const field = item.field_label || humanize(item.field)
   const title = [field, actionWord(item.action)].filter(Boolean).join(' ')
   const who = changedBy(item)
+  const reviseNote = item.revise_note?.trim() ?? ''
   // Beside the numbers: the backend's sentence when it sends one, else the product (the line's
   // `variant`), so it is clear which product moved.
   const summary =
@@ -273,6 +287,27 @@ function ActivityRow({ item }: { item: CollectionActivityItem }) {
             </span>
           </span>
 
+          {canManage && (item.can_revise === true || reviseNote !== '') && (
+            <span className="flex shrink-0 flex-col items-start gap-0.5">
+              <button
+                type="button"
+                disabled={item.can_revise !== true}
+                title={item.can_revise === true ? undefined : reviseNote}
+                aria-label={`Revise ${title}`}
+                onClick={() => onRevise(item)}
+                className="border-border bg-bg text-text hover:border-accent disabled:hover:border-border inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[0.74rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <UndoIcon width={13} height={13} aria-hidden="true" />
+                Revise
+              </button>
+              {item.can_revise !== true && reviseNote && (
+                <span className="text-text-muted max-w-[11rem] text-[0.66rem] leading-tight">
+                  {reviseNote}
+                </span>
+              )}
+            </span>
+          )}
+
           <button
             type="button"
             aria-expanded={open}
@@ -319,6 +354,72 @@ function ActivityRow({ item }: { item: CollectionActivityItem }) {
   )
 }
 
+/** The question before a revise: the change that will be put back in Shopify, `old → new` read backwards. */
+function ReviseDialog({
+  item,
+  isRevising,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  item: CollectionActivityItem
+  isRevising: boolean
+  error: string | null
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <Dialog
+      role="alertdialog"
+      title="Put this change back in Shopify?"
+      onClose={onCancel}
+      closeDisabled={isRevising}
+      footer={
+        <>
+          <button
+            type="button"
+            data-autofocus
+            disabled={isRevising}
+            onClick={onCancel}
+            className="border-border bg-bg text-text hover:border-accent inline-flex h-10 cursor-pointer items-center rounded-lg border px-4 text-[0.85rem] font-semibold disabled:pointer-events-none disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={isRevising}
+            onClick={onConfirm}
+            className="border-accent bg-accent inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-4 text-[0.85rem] font-semibold text-white hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+          >
+            {isRevising && (
+              <SpinnerIcon width={14} height={14} className="animate-spin" />
+            )}
+            Yes, put it back
+          </button>
+        </>
+      }
+    >
+      <p>
+        The earlier value is put back, and the change is made in Shopify straight away.
+      </p>
+      <p className="border-border bg-surface m-0 mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border px-3 py-2 text-[0.8rem]">
+        <strong className="font-semibold">
+          {item.field_label || humanize(item.field)}
+          {item.variant ? ` (${String(item.variant)})` : ''}
+        </strong>
+        <span className="text-text-muted line-through">
+          {collectionActivityValueText(item.new_value)}
+        </span>
+        <span aria-hidden="true">→</span>
+        <span className="font-semibold">
+          {collectionActivityValueText(item.old_value)}
+        </span>
+      </p>
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </Dialog>
+  )
+}
+
 function Message({ children }: { children: ReactNode }) {
   return (
     <div className="text-text-muted flex flex-col items-center gap-3 px-4 py-14 text-center text-[0.82rem]">
@@ -340,14 +441,36 @@ const MESSAGE_BUTTON =
 export function CollectionActivityPanel({
   collectionId,
   shop,
+  canManage = false,
 }: {
   /** The collection's CRM id (UUID). */
   collectionId: string
   /** The collection's store key. */
   shop?: string
+  /** Whether the person may change products (Revise); the backend still decides. */
+  canManage?: boolean
 }) {
   const activity = useCollectionActivity(collectionId, shop, true)
   const { filters, data, items } = activity
+  const reviser = useReviseCollectionActivity(collectionId, shop)
+  const [revising, setRevising] = useState<CollectionActivityItem | null>(null)
+  const [notice, setNotice] = useState<{ text: string; skipped: string[] } | null>(null)
+
+  const confirmRevise = async () => {
+    if (!revising) return
+    try {
+      const result = await reviser.revise([revising.id])
+      setRevising(null)
+      setNotice({
+        text: result.message || 'Put back in Shopify.',
+        skipped: result.skipped.map((entry) =>
+          [entry.id && `#${entry.id}`, entry.reason].filter(Boolean).join(': '),
+        ),
+      })
+    } catch {
+      // The question stays open and shows the backend's message.
+    }
+  }
 
   let body: ReactNode
   if (activity.error) {
@@ -407,7 +530,18 @@ export function CollectionActivityPanel({
                 className="border-border bg-surface mb-2.5 ml-6 h-14 animate-pulse rounded-xl border"
               />
             ))
-          : items.map((item) => <ActivityRow key={item.id} item={item} />)}
+          : items.map((item) => (
+              <ActivityRow
+                key={item.id}
+                item={item}
+                canManage={canManage}
+                onRevise={(chosen) => {
+                  setNotice(null)
+                  reviser.reset()
+                  setRevising(chosen)
+                }}
+              />
+            ))}
       </ol>
     )
   }
@@ -457,7 +591,38 @@ export function CollectionActivityPanel({
             </div>
           </div>
         </div>
+        {notice && (
+          <div
+            role="status"
+            className="bg-accent-tint text-accent border-border flex flex-wrap items-start gap-x-3 border-b px-4 py-2 text-[0.82rem] font-semibold"
+          >
+            <span className="flex-1">
+              {notice.text}
+              {notice.skipped.length > 0 && (
+                <span className="text-text-muted mt-1 block font-normal">
+                  Not put back: {notice.skipped.join(' · ')}
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-text-muted hover:text-text cursor-pointer border-none bg-transparent text-[0.78rem] font-semibold"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {body}
+        {revising && (
+          <ReviseDialog
+            item={revising}
+            isRevising={reviser.isRevising}
+            error={reviser.error}
+            onCancel={() => setRevising(null)}
+            onConfirm={() => void confirmRevise()}
+          />
+        )}
         {data && data.total > 0 && (
           <PaginationFooter
             page={data.page}

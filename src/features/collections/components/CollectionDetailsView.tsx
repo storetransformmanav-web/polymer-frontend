@@ -387,6 +387,7 @@ export function CollectionDetailsView({
             key={collection.id}
             collectionId={collection.id}
             shop={collection.shop?.key ?? (shop || undefined)}
+            canManage={canManage}
           />
         ) : (
           <CollectionProducts

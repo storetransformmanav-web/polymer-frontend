@@ -566,6 +566,9 @@ export const ENDPOINTS = {
     detail: (id: string) => `/collections/${encodeURIComponent(id)}`,
     /** `GET` one collection's change history; `id` is its CRM UUID. */
     activity: (id: string) => `/collections/${encodeURIComponent(id)}/activity`,
+    /** `POST` `{ activity_ids: [1–100 line ids] }`: puts those CRM changes back in Shopify (a revise). */
+    reviseActivity: (id: string) =>
+      `/collections/${encodeURIComponent(id)}/activity/revise`,
     /** `POST` makes a collection in the store (and the CRM): manual (products) or smart (rules). */
     create: '/collections',
     /** `GET` the choices of a smart collection's conditions form (match, columns, sort orders). */
@@ -5685,6 +5688,24 @@ export const api = {
   },
 
   collections: {
+    /**
+     * Puts recorded CRM changes of a collection back in Shopify (`POST /collections/{id}/activity/revise`),
+     * 1–100 lines. Done in Shopify straight away: no pending state. `skipped` lists the lines that could
+     * not be put back, each with a reason. 409 / 404 / 422 carry the backend's message. Never retried.
+     */
+    async reviseActivity(
+      id: string,
+      activityIds: (string | number)[],
+      shop?: string,
+    ): Promise<ProductReviseResult> {
+      const data = await apiClient.post<unknown>(
+        ENDPOINTS.collections.reviseActivity(id),
+        { activity_ids: activityIds },
+        { params: shop ? { shop } : undefined },
+      )
+      return readProductRevise(data)
+    },
+
     /** One page of the collection's change history, newest first — filtered and paged by the server. */
     async activity(
       id: string,
