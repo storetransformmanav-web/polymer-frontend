@@ -10,7 +10,6 @@ import { invalidateAccessQueries } from '../../../lib/accessQueries.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import {
   api,
-  type AccessCheck,
   type AccessCustomerTagsBody,
   type AccessLock,
   type AccessLockBody,
@@ -278,71 +277,5 @@ export function useRemoveLock() {
   return {
     remove: mutation.mutateAsync,
     isRemoving: mutation.isPending,
-  }
-}
-
-/** `POST /access/setup`: once per store, creates the definition and pushes pending locks. */
-export function useSetupStore() {
-  const refresh = useRefreshAfterWrite()
-  const mutation = useMutation({
-    mutationFn: (shop: string) => api.access.setup(shop),
-    onSuccess: refresh,
-  })
-  return {
-    setup: mutation.mutateAsync,
-    isSettingUp: mutation.isPending,
-    error: mutation.isError ? toUserMessage(mutation.error) : null,
-    clearError: mutation.reset,
-  }
-}
-
-/** One customer's answer from `GET /access/check`, or why it could not be checked. */
-export type AccessCheckOutcome =
-  | { ref: string; check: AccessCheck; error: null }
-  | { ref: string; check: null; error: string }
-
-/** How many checks run at once when several customers are checked together. */
-const CHECKS_AT_ONCE = 4
-
-/**
- * `GET /access/check` for several customers at once, asked on demand ("would these customers see
- * this product?") — one call each, a few at a time, in the order given. One that fails keeps its
- * own message; the others still answer.
- */
-export function useAccessChecks() {
-  const mutation = useMutation({
-    mutationFn: async (params: {
-      shop: string
-      product: string
-      customers: string[]
-    }) => {
-      const outcomes: AccessCheckOutcome[] = []
-      for (let start = 0; start < params.customers.length; start += CHECKS_AT_ONCE) {
-        const batch = params.customers.slice(start, start + CHECKS_AT_ONCE)
-        outcomes.push(
-          ...(await Promise.all(
-            batch.map(async (ref): Promise<AccessCheckOutcome> => {
-              try {
-                const check = await api.access.check({
-                  shop: params.shop,
-                  customer: ref,
-                  product: params.product,
-                })
-                return { ref, check, error: null }
-              } catch (caught) {
-                return { ref, check: null, error: toUserMessage(caught) }
-              }
-            }),
-          )),
-        )
-      }
-      return outcomes
-    },
-  })
-  return {
-    check: mutation.mutate,
-    results: mutation.data ?? null,
-    isChecking: mutation.isPending,
-    reset: mutation.reset,
   }
 }

@@ -39,7 +39,7 @@ interface LocksToolbarProps {
   hasFilters: boolean
   onChange: (changes: Partial<LockFilters>) => void
   onReset: () => void
-  /** The page's own buttons (Add lock, Set up store), at the right of the search row. */
+  /** The page's own buttons (Add lock, Columns), at the right of the search row. */
   actions?: ReactNode
 }
 

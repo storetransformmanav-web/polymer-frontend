@@ -6,7 +6,7 @@ import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.
 import { FormMessage } from '../../../components/ui/FormMessage.tsx'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { Highlight, HighlightQuery } from '../../../components/ui/Highlight.tsx'
-import { LockIcon, PlusIcon, RefreshIcon } from '../../../components/ui/icons.tsx'
+import { LockIcon, PlusIcon } from '../../../components/ui/icons.tsx'
 import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { CustomerDetailsView } from '../../customers/index.ts'
@@ -21,7 +21,7 @@ import { useLockColumns } from '../hooks/useLockColumns.ts'
 import { useLockShop } from '../hooks/useLockShop.ts'
 import { useLockDetails, useLocks } from '../hooks/useLocks.ts'
 import { lockMemory, useLockTabs } from '../hooks/useLockTabs.ts'
-import { useRemoveLock, useSetupStore } from '../hooks/useLockWrites.ts'
+import { useRemoveLock } from '../hooks/useLockWrites.ts'
 import { LOCK_COLUMNS } from '../utils/columns.ts'
 import { lockPath } from '../utils/format.ts'
 
@@ -60,7 +60,6 @@ export function LocksPage() {
   const locks = useLocks(shop)
   // Which columns the table shows (the Columns menu), remembered on this browser.
   const columnChoice = useLockColumns()
-  const { setup, clearError: clearSetupError } = useSetupStore()
   const { remove: removeLock } = useRemoveLock()
   // The lock the person asked to delete from the list (nothing is sent until they confirm).
   const [deleting, setDeleting] = useState<AccessLock | null>(null)
@@ -146,7 +145,6 @@ export function LocksPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   const [confirmingClose, setConfirmingClose] = useState(false)
-  const [settingUp, setSettingUp] = useState(false)
 
   useEffect(() => {
     if (!notice) return undefined
@@ -333,19 +331,6 @@ export function LocksPage() {
         onReset={locks.resetFilters}
         actions={
           <>
-            <button
-              type="button"
-              disabled={!shop}
-              onClick={() => {
-                clearSetupError()
-                setSettingUp(true)
-              }}
-              title="Prepare the store for locks, and send any lock that has not reached it yet"
-              className="border-border bg-bg text-text hover:border-accent inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
-            >
-              <RefreshIcon width={16} height={16} />
-              Set up store
-            </button>
             {addButton}
             {/* Only the table has columns; the cards of a narrow screen do not. */}
             <div className="hidden md:block">
@@ -444,24 +429,6 @@ export function LocksPage() {
             Are you sure you want to delete this lock? The product becomes public again
             and the lock is also removed in Shopify. The product&apos;s tags and the
             customers&apos; tags stay.
-          </p>
-        </LockConfirmDialog>
-      )}
-
-      {settingUp && (
-        <LockConfirmDialog
-          title={`Set up locks in ${shopName || 'this store'}?`}
-          confirmLabel="Yes, set up"
-          onClose={() => setSettingUp(false)}
-          onConfirm={async () => {
-            const message = await setup(shop)
-            setSettingUp(false)
-            setNotice(message)
-          }}
-        >
-          <p>
-            This prepares the store for locks (it is safe to repeat) and sends every lock
-            that is still pending or failed to Shopify.
           </p>
         </LockConfirmDialog>
       )}

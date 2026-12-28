@@ -27,8 +27,6 @@ vi.mock('../../../lib/api/endpoints.ts', async (importOriginal) => ({
       lockCustomers: vi.fn(),
       setLockCustomers: vi.fn(),
       check: vi.fn(),
-      setup: vi.fn(),
-      createTag: vi.fn(),
     },
     products: { list: vi.fn() },
     customers: { list: vi.fn() },
@@ -181,7 +179,6 @@ const tags = vi.mocked(api.access.tags)
 const updateTags = vi.mocked(api.access.updateTags)
 const lockCustomers = vi.mocked(api.access.lockCustomers)
 const setLockCustomers = vi.mocked(api.access.setLockCustomers)
-const setup = vi.mocked(api.access.setup)
 const productsList = vi.mocked(api.products.list)
 const customersList = vi.mocked(api.customers.list)
 
@@ -241,7 +238,6 @@ describe('LocksPage', () => {
     updateTags.mockResolvedValue({ ...WRITE_OK, createdLocks: 0 })
     lockCustomers.mockResolvedValue(customersAnswer())
     setLockCustomers.mockResolvedValue({ message: 'Customers: 1 updated.', tags: [] })
-    setup.mockResolvedValue('Metafield definition created. 2 lock(s) pushing to Shopify.')
     productsList.mockResolvedValue(pageOf(PRODUCTS) as unknown as ProductListResponse)
     customersList.mockResolvedValue(pageOf(CUSTOMERS) as unknown as CustomerListResponse)
   })
@@ -546,21 +542,12 @@ describe('LocksPage', () => {
       expect(await screen.findByText('Locked Product 1')).toBeInTheDocument()
     })
 
-    it('sets the store up after a confirmation, and says what the backend answered', async () => {
-      const user = userEvent.setup()
+    it('has no Set up store button (the server no longer has that call)', async () => {
       renderPage()
       await screen.findByText('Locked Product 1')
-
-      await user.click(screen.getByRole('button', { name: 'Set up store' }))
-      expect(setup).not.toHaveBeenCalled()
-      await user.click(screen.getByRole('button', { name: 'Yes, set up' }))
-
-      await waitFor(() => expect(setup).toHaveBeenCalledWith('polymer-uk'))
       expect(
-        await screen.findByText(
-          'Metafield definition created. 2 lock(s) pushing to Shopify.',
-        ),
-      ).toBeInTheDocument()
+        screen.queryByRole('button', { name: 'Set up store' }),
+      ).not.toBeInTheDocument()
     })
   })
 

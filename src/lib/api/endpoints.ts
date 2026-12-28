@@ -546,12 +546,8 @@ export const ENDPOINTS = {
   access: {
     /** `GET` the locked products (paged); `POST` locks products / gives customers the tags / sets the options. */
     locks: '/access/locks',
-    /** `GET` every tag on products and customers; `POST` adds a lock tag; `PUT` adds / removes tags. */
+    /** `GET` every tag on products and customers; `PUT` adds / removes tags. */
     tags: '/access/tags',
-    /** `GET` would this customer see this product? */
-    check: '/access/check',
-    /** `POST` once per store: the metafield definition, and a push of every pending lock. */
-    setup: '/access/setup',
     /** `product` is a CRM id, Shopify id or handle: `GET` who can see it, `PUT` adds / removes customers. */
     lockCustomers: (product: string) =>
       `/access/locks/${encodeURIComponent(product)}/customers`,
@@ -4884,26 +4880,6 @@ export interface AccessTagsUpdateBody {
   tags_remove?: string[]
 }
 
-const accessCheckResponseSchema = z.object({
-  message: z.string().nullish(),
-  check: z.object({
-    allowed: z.boolean(),
-    /** `not_locked`, `tag_match`, `login_only`, `no_matching_tag` or `lock_disabled`. */
-    reason: z.string(),
-    matched_tags: z.array(z.string()).default([]),
-    customer_tags: z.array(z.string()).default([]),
-    /**
-     * False when the website does not enforce the lock (manual locking is on, so the theme shows
-     * the product to everyone). Absent from older answers.
-     */
-    theme_enforces: z.boolean().nullish(),
-  }),
-})
-
-export type AccessCheck = z.infer<typeof accessCheckResponseSchema>['check'] & {
-  message: string
-}
-
 /** A lock tag with how many locked products share it (giving it changes access to all of them). */
 const lockCustomerTagSchema = z.object({
   tag: z.string(),
@@ -5078,16 +5054,6 @@ const lockCustomersWriteSchema = z
       locked_products: tag.locked_products ?? null,
     })),
   }))
-
-const accessSetupResponseSchema = z.object({
-  message: z.string().nullish(),
-  result: z
-    .object({
-      definition: z.string().nullish(),
-      queued: z.number().nullish(),
-    })
-    .nullish(),
-})
 
 /** A tag change that only adds tags to products (no customers, nothing removed). */
 function addsKeysToProductsOnly(body: AccessTagsUpdateBody): boolean {
@@ -5645,11 +5611,6 @@ export const api = {
       return accessTagListResponseSchema.parse(data)
     },
 
-    /** Adds a lock tag in advance, with a label (an existing one gets its label updated). Never retried. */
-    async createTag(body: { shop: string; tag: string; label?: string }): Promise<void> {
-      await apiClient.post(ENDPOINTS.access.tags, body)
-    },
-
     /**
      * Adds and/or removes tags on products and customers. Never retried — with one exception: when
      * the server answers **405 Method Not Allowed** (it does not take `PUT` on this address) it did
@@ -5678,17 +5639,6 @@ export const api = {
           return toAccessWriteResult(data)
         }
       }
-    },
-
-    /** Would this customer (CRM id, Shopify id or email) see this product (id, Shopify id or handle)? */
-    async check(params: {
-      shop: string
-      customer: string
-      product: string
-    }): Promise<AccessCheck> {
-      const data = await apiClient.get(ENDPOINTS.access.check, { params })
-      const parsed = accessCheckResponseSchema.parse(data)
-      return { ...parsed.check, message: parsed.message ?? '' }
     },
 
     /** One page of the customers who can see a locked product, with the lock's tags and how many products share each. */
@@ -5726,14 +5676,6 @@ export const api = {
     ): Promise<{ message: string; tags: LockCustomerTag[] }> {
       const data = await apiClient.put(ENDPOINTS.access.lockCustomers(product), body)
       return readAnswer(lockCustomersWriteSchema, data, 'lock customers change')
-    },
-
-    /** Once per store: creates the metafield definition and pushes every pending or failed lock. */
-    async setup(shop: string): Promise<string> {
-      const data = await apiClient.post(ENDPOINTS.access.setup, undefined, {
-        params: { shop },
-      })
-      return accessSetupResponseSchema.parse(data).message ?? 'The store is set up.'
     },
   },
 

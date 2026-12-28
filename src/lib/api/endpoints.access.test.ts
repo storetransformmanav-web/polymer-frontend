@@ -139,7 +139,7 @@ describe('api.access', () => {
     })
   })
 
-  it('lists tags (lock tags first) and adds a lock tag with a label', async () => {
+  it('lists tags (lock tags first)', async () => {
     get.mockResolvedValue({
       code: 200,
       status: 'OK',
@@ -168,21 +168,11 @@ describe('api.access', () => {
       total_pages: 1,
       has_next: false,
     })
-    post.mockResolvedValue({
-      tag: 'b2b-credit',
-      label: 'B2B credit account',
-      is_lock_tag: true,
-    })
 
     const tags = await api.access.tags({
       shop: 'polymer-uk',
       search: 'b2b',
       page_size: 50,
-    })
-    await api.access.createTag({
-      shop: 'polymer-uk',
-      tag: 'b2b-credit',
-      label: 'B2B credit account',
     })
 
     expect(get).toHaveBeenCalledWith('/access/tags', {
@@ -190,11 +180,6 @@ describe('api.access', () => {
     })
     expect(tags.tags.map((tag) => tag.tag)).toEqual(['b2b', 'b2b-credit'])
     expect(tags.tags[0]).toMatchObject({ is_lock_tag: true, customers: 2539 })
-    expect(post).toHaveBeenCalledWith('/access/tags', {
-      shop: 'polymer-uk',
-      tag: 'b2b-credit',
-      label: 'B2B credit account',
-    })
   })
 
   it('adds and removes tags with PUT and counts the products it unlocked', async () => {
@@ -399,94 +384,5 @@ describe('api.access', () => {
       message: 'Customers: 1 updated, 1 removed.',
       tags: [{ tag: 'b2b', label: null, locked_products: 3 }],
     })
-  })
-
-  it('checks whether a customer would see a product', async () => {
-    get.mockResolvedValue({
-      code: 200,
-      status: 'OK',
-      message: 'Allowed: customer tag b2b-delivery-in-our-vans matches',
-      check: {
-        allowed: true,
-        reason: 'tag_match',
-        matched_tags: ['b2b-delivery-in-our-vans'],
-        lock: { v: 1, enabled: true },
-        customer_tags: ['b2b', 'b2b-delivery-in-our-vans'],
-      },
-    })
-
-    const check = await api.access.check({
-      shop: 'polymer-uk',
-      customer: 'buyer@example.com',
-      product: 'bulk-storage-container',
-    })
-
-    expect(get).toHaveBeenCalledWith('/access/check', {
-      params: {
-        shop: 'polymer-uk',
-        customer: 'buyer@example.com',
-        product: 'bulk-storage-container',
-      },
-    })
-    expect(check).toMatchObject({
-      allowed: true,
-      reason: 'tag_match',
-      matched_tags: ['b2b-delivery-in-our-vans'],
-      message: 'Allowed: customer tag b2b-delivery-in-our-vans matches',
-    })
-    // An older answer without it says nothing about the theme.
-    expect(check.theme_enforces).toBeUndefined()
-  })
-
-  it('reads whether the website enforces the lock (theme_enforces)', async () => {
-    get.mockResolvedValue({
-      code: 200,
-      status: 'OK',
-      message:
-        'Denied: the customer has none of category_cold food packaging. But Manual locking is on for this product, so the theme shows it to everyone: switch Manual locking off to enforce the lock',
-      check: {
-        allowed: false,
-        reason: 'no_matching_tag',
-        matched_tags: [],
-        lock: {
-          v: 1,
-          enabled: true,
-          tags: ['category_cold food packaging'],
-          lists: true,
-          nav: true,
-          noindex: true,
-          manual: true,
-          msg: null,
-        },
-        customer_tags: ['test'],
-        theme_enforces: false,
-      },
-    })
-
-    const check = await api.access.check({
-      shop: 'polymer-uk',
-      customer: 'buyer@example.com',
-      product: 'cold-box',
-    })
-
-    expect(check.allowed).toBe(false)
-    expect(check.theme_enforces).toBe(false)
-    expect(check.message).toMatch(/^Denied: .*switch Manual locking off/)
-  })
-
-  it('sets a store up with the shop in the query, no body', async () => {
-    post.mockResolvedValue({
-      code: 200,
-      status: 'OK',
-      message: 'Metafield definition created. 45 lock(s) pushing to Shopify.',
-      result: { definition: 'created', queued: 45 },
-    })
-
-    const message = await api.access.setup('polymer-uk')
-
-    expect(post).toHaveBeenCalledWith('/access/setup', undefined, {
-      params: { shop: 'polymer-uk' },
-    })
-    expect(message).toBe('Metafield definition created. 45 lock(s) pushing to Shopify.')
   })
 })

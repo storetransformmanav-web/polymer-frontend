@@ -373,7 +373,7 @@ export function LockDetailsView({
       >
         {lock.sync_status === 'error' && (
           <FormMessage tone="error">
-            {`This lock was saved but could not be sent to the store${lock.sync_error ? `: ${lock.sync_error}` : '.'} Use “Set up store” on the list to push it again.`}
+            {`This lock was saved but could not be sent to the store${lock.sync_error ? `: ${lock.sync_error}` : '.'}`}
           </FormMessage>
         )}
 
