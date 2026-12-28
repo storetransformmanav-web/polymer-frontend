@@ -25,10 +25,10 @@ interface Tab {
 }
 
 /**
- * SparkLayer → Price controlling: the price lists (or customer price sets) from `GET /api/pricing/lists`,
+ * Shopify Management → Price controlling: the price lists (or customer price sets) from `GET /api/pricing/lists`,
  * laid out like the Sage lists — the search row, then the table in its own scrolling box with the
  * pagination under it. A list's code or View button opens its prices in this same page as a tab of its
- * own (`/sparklayer/price-controlling/<code>`); the list stays mounted behind, so Back finds it as it was.
+ * own (`/price-controlling/<code>`); the list stays mounted behind, so Back finds it as it was.
  */
 export function PricingPage() {
   const lists = usePriceLists()

@@ -1,8 +1,8 @@
 import { formatDateTimeAmPm } from '../../../lib/format.ts'
 import type { PriceKind } from '../../../lib/api/pricing.ts'
 
-/** Where the page lives (SparkLayer → Price controlling). */
-export const LIST_PATH = '/sparklayer/price-controlling'
+/** Where the page lives (Shopify Management → Price controlling). */
+export const LIST_PATH = '/price-controlling'
 
 /** The address of one list: `/…/<code>` for a price list, `/…/customer/<code>` for a customer's prices. */
 export function listPath(code: string, kind: PriceKind): string {

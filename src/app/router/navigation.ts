@@ -148,6 +148,15 @@ export const NAV_ENTRIES: NavEntry[] = [
         shopScoped: true,
         fillHeight: true,
       },
+      {
+        to: '/price-controlling',
+        label: 'Price controlling',
+        // The backend's permission area for pricing; an area it doesn't name stays allowed.
+        area: 'pricing',
+        icon: PoundIcon,
+        fillHeight: true,
+        badge: 'In Progress',
+      },
     ],
   },
   {
@@ -185,22 +194,6 @@ export const NAV_ENTRIES: NavEntry[] = [
         area: 'sage_invoices',
         icon: BoxesIcon,
         fillHeight: true,
-      },
-    ],
-  },
-  {
-    // SparkLayer: the pricing tool's own pages (not Shopify's or Sage's).
-    label: 'SparkLayer',
-    icon: SlidersIcon,
-    items: [
-      {
-        to: '/sparklayer/price-controlling',
-        label: 'Price controlling',
-        // The backend's permission area for pricing; an area it doesn't name stays allowed.
-        area: 'pricing',
-        icon: PoundIcon,
-        fillHeight: true,
-        badge: 'In Progress',
       },
     ],
   },

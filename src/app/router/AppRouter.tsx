@@ -93,8 +93,8 @@ const router = createBrowserRouter([
           { path: 'sage/orders/*', element: <SageOrdersPage /> },
           // Sage 50 → Stock. `*` lets SageStockPage also serve /sage/stock/<code>, an item opened as a tab.
           { path: 'sage/stock/*', element: <SageStockPage /> },
-          // SparkLayer → Price controlling. `*` also serves /sparklayer/price-controlling/<code> (a list opened as a tab).
-          { path: 'sparklayer/price-controlling/*', element: <PricingPage /> },
+          // Shopify Management → Price controlling. `*` also serves /price-controlling/<code> (a list opened as a tab).
+          { path: 'price-controlling/*', element: <PricingPage /> },
           // The signed-in person's own profile (opened from "Update profile" in the account menu).
           { path: 'profile', element: <ProfilePage /> },
         ],

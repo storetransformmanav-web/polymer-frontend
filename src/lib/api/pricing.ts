@@ -4,7 +4,7 @@ import { ApiError } from './ApiError.ts'
 import { toNumber } from './invoices.ts'
 
 /**
- * SparkLayer → Price controlling — `/api/pricing/lists…`. The shapes are the backend's documented ones,
+ * Shopify Management → Price controlling — `/api/pricing/lists…`. The shapes are the backend's documented ones,
  * read leniently (amounts may arrive as text and become numbers, a missing field becomes empty) so one
  * odd value never fails a page. **Nothing here is data**: codes, names, prices, flags and messages all
  * come from the answers.
