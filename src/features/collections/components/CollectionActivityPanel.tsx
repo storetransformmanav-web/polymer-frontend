@@ -177,7 +177,11 @@ function ActivityRow({ item }: { item: CollectionActivityItem }) {
   const field = item.field_label || humanize(item.field)
   const title = [field, actionWord(item.action)].filter(Boolean).join(' ')
   const who = changedBy(item)
-  const subtitle = [field, item.variant ? `Product: ${String(item.variant)}` : '']
+  // Beside the numbers: the backend's sentence when it sends one, else the product (the line's
+  // `variant`), so it is clear which product moved.
+  const summary =
+    item.summary?.trim() || (item.variant ? String(item.variant).trim() : '')
+  const subtitle = [field, item.variant ? `Variant: ${String(item.variant)}` : '']
     .filter(Boolean)
     .join(' · ')
 
@@ -237,6 +241,14 @@ function ActivityRow({ item }: { item: CollectionActivityItem }) {
               aria-hidden="true"
             />
             <ValueChip item={item} value={item.new_value} isNew />
+            {summary && (
+              <span
+                className="text-text min-w-0 flex-1 text-[0.8rem] leading-snug font-semibold break-words lg:pl-3"
+                title={summary}
+              >
+                {summary}
+              </span>
+            )}
           </div>
 
           <span className="bg-surface text-text border-border inline-flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1 text-[0.72rem] font-semibold">
@@ -280,7 +292,7 @@ function ActivityRow({ item }: { item: CollectionActivityItem }) {
           <dl className="border-border m-0 grid grid-cols-2 gap-x-5 gap-y-2 border-t px-4 py-2.5 text-[0.74rem] md:grid-cols-4">
             <Fact label="Kind of change">{humanize(item.field_group)}</Fact>
             <Fact label="Field">{item.field}</Fact>
-            <Fact label="Product">{item.variant ? String(item.variant) : ''}</Fact>
+            <Fact label="Variant">{item.variant ? String(item.variant) : ''}</Fact>
             <Fact label="Sent to store">{humanize(item.push_status)}</Fact>
             <Fact label="Changed by">{who}</Fact>
             <Fact label="Source">{sourceLabel(item.source)}</Fact>

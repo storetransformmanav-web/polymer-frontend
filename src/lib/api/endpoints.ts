@@ -3759,6 +3759,11 @@ const productActivityItemSchema = z.object({
   field: z.string().nullish(),
   field_label: z.string().nullish(),
   field_group: z.string().nullish(),
+  /**
+   * A ready sentence for some lines (a collection's "Product position": "'Anchor Miller Box' moved
+   * from place 15 to place 4."); empty for the others. Shown as text.
+   */
+  summary: z.string().nullish(),
   // Before and after can be text, a number, a yes / no or a list: shown as text, never as markup.
   old_value: z.unknown(),
   new_value: z.unknown(),
