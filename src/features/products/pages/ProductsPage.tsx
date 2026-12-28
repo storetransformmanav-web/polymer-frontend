@@ -1,3 +1,4 @@
+import { CustomerDetailsView } from '../../customers/index.ts'
 import { HeaderRefresh } from '../../../components/ui/HeaderRefresh.tsx'
 import { HighlightQuery } from '../../../components/ui/Highlight.tsx'
 import { useCallback, useEffect, useState } from 'react'
@@ -144,6 +145,43 @@ export function ProductsPage() {
   function closeLockTab(id: string) {
     setLockTabs((current) => current.filter((tab) => tab.product_id !== id))
     setActiveLockId((current) => (current === id ? null : current))
+  }
+  // The customers opened from a product's Sales History: a tab each in the same strip, and the one
+  // being looked at takes the list's place (the product's page is left, its tab stays).
+  const [customerTabs, setCustomerTabs] = useState<
+    { id: string; name: string; from: string | null }[]
+  >([])
+  const [activeCustomerId, setActiveCustomerId] = useState<string | null>(null)
+  const customerView = activeCustomerId
+    ? (customerTabs.find((tab) => tab.id === activeCustomerId) ?? null)
+    : null
+  const openCustomer = useCallback(
+    (customer: { id: string; name: string; from: string | null }) => {
+      setCustomerTabs((current) =>
+        current.some((tab) => tab.id === customer.id)
+          ? current.map((tab) => (tab.id === customer.id ? customer : tab))
+          : [...current, customer].slice(-MAX_LOCK_TABS),
+      )
+      setActiveCustomerId(customer.id)
+      setActiveLockId(null)
+      navigate(LIST_PATH)
+    },
+    [navigate],
+  )
+  // Leaving a customer goes back to the product they were opened from (on its Sales History
+  // tab), or to the list when that product's tab is gone or it was opened some other way.
+  const [resumeSalesFor, setResumeSalesFor] = useState<string | null>(null)
+  function leaveCustomer(from: string | null) {
+    setActiveCustomerId(null)
+    if (from && tabs.tabs.some((tab) => tab.id === from)) {
+      setResumeSalesFor(from)
+      navigate(detailsPath(from))
+    }
+  }
+  function closeCustomerTab(id: string) {
+    const customer = customerTabs.find((tab) => tab.id === id)
+    setCustomerTabs((current) => current.filter((tab) => tab.id !== id))
+    if (activeCustomerId === id && !activeId) leaveCustomer(customer?.from ?? null)
   }
   // Products edited this session → the push status their save reported (so the
   // details header can track whether the edit reached the store).
@@ -406,6 +444,7 @@ export function ProductsPage() {
   }, [creatingRoute])
 
   function openProduct(product: ProductListItem) {
+    setResumeSalesFor(null)
     tabs.openTab({ id: product.id, handle: product.handle, title: product.title })
     navigate(detailsPath(product.id))
   }
@@ -427,6 +466,8 @@ export function ProductsPage() {
       tabs.clearTabs()
       setLockTabs([])
       setActiveLockId(null)
+      setCustomerTabs([])
+      setActiveCustomerId(null)
       if (activeId) navigate(LIST_PATH)
     }
     if (creating) discardCreate(clear)
@@ -438,7 +479,11 @@ export function ProductsPage() {
       {/* The stock figures sit above the product tabs; they belong to the list, so a product,
           the bulk editor and the create form take their place (kept mounted, only hidden). */}
       <div
-        className={activeId || bulkItems || showCreate || lockView ? 'hidden' : undefined}
+        className={
+          activeId || bulkItems || showCreate || lockView || customerView
+            ? 'hidden'
+            : undefined
+        }
       >
         <ProductsKpis
           summary={stockFigures.summary}
@@ -459,6 +504,17 @@ export function ProductsPage() {
           label: lock.title,
           title: lock.handle ?? undefined,
         }))}
+        customers={customerTabs.map((customer) => ({
+          id: customer.id,
+          label: customer.name,
+        }))}
+        activeCustomerId={activeId ? null : activeCustomerId}
+        onSelectCustomer={(id) => {
+          setActiveCustomerId(id)
+          setActiveLockId(null)
+          navigate(LIST_PATH)
+        }}
+        onCloseCustomer={closeCustomerTab}
         // A product's page wins while one is open; otherwise the lock being looked at.
         activeLockId={activeId ? null : activeLockId}
         onSelectLock={(id) => {
@@ -468,14 +524,17 @@ export function ProductsPage() {
         onCloseLock={closeLockTab}
         onShowList={() => {
           setActiveLockId(null)
+          setActiveCustomerId(null)
           navigate(LIST_PATH)
         }}
         onSelect={(id) => {
           setActiveLockId(null)
+          setActiveCustomerId(null)
           navigate(detailsPath(id))
         }}
         onSelectDraft={() => {
           setActiveLockId(null)
+          setActiveCustomerId(null)
           navigate(CREATE_PATH)
         }}
         onCloseDraft={() => discardCreate()}
@@ -535,6 +594,8 @@ export function ProductsPage() {
             onBack={() => navigate(LIST_PATH)}
             onSaved={handleSaved}
             savedStatus={savedStatus[activeId] ?? null}
+            initialTab={resumeSalesFor === activeId ? 'sales' : undefined}
+            onOpenCustomer={(customer) => openCustomer({ ...customer, from: activeId })}
           />
         </div>
       )}
@@ -561,18 +622,30 @@ export function ProductsPage() {
         </div>
       )}
 
+      {/* A customer opened from a product's Sales History: its own tab, in place of the list. */}
+      {customerView && !activeId && (
+        <div className={SCROLL_VIEW}>
+          <CustomerDetailsView
+            key={`customer-view-${customerView.id}`}
+            id={customerView.id}
+            backLabel="Back to list"
+            onBack={() => leaveCustomer(customerView.from)}
+          />
+        </div>
+      )}
+
       {/* Kept mounted but hidden while a product is open (display: none also
           removes it from tab order and screen readers). */}
       <div
         className={
-          activeId || bulkItems || showCreate || lockView
+          activeId || bulkItems || showCreate || lockView || customerView
             ? 'hidden'
             : 'flex flex-col gap-4 lg:min-h-0 lg:flex-1'
         }
       >
         {/* Refresh sits in the top bar, right of the clock: it asks for the list again. */}
         <HeaderRefresh
-          visible={!activeId && !bulkItems && !showCreate && !lockView}
+          visible={!activeId && !bulkItems && !showCreate && !lockView && !customerView}
           refreshing={products.isFetching}
           onRefresh={products.retry}
         />
@@ -584,7 +657,8 @@ export function ProductsPage() {
             !activeId &&
             !bulkItems &&
             !showCreate &&
-            !lockView
+            !lockView &&
+            !customerView
           }
         />
 
@@ -599,7 +673,8 @@ export function ProductsPage() {
             !activeId &&
             !bulkItems &&
             !showCreate &&
-            !lockView
+            !lockView &&
+            !customerView
           }
         />
 

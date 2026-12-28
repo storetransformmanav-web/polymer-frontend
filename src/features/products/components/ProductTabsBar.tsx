@@ -16,6 +16,12 @@ interface ProductTabsBarProps {
   activeLockId?: string | null
   onSelectLock?: (id: string) => void
   onCloseLock?: (id: string) => void
+  /** Customers opened from a product's Sales History: a tab each, beside the products'. */
+  customers?: { id: string; label: string; title?: string }[]
+  /** The customer whose page is showing, if any (it wins over `activeId`). */
+  activeCustomerId?: string | null
+  onSelectCustomer?: (id: string) => void
+  onCloseCustomer?: (id: string) => void
   onShowList: () => void
   onSelect: (id: string) => void
   onClose: (id: string) => void
@@ -26,6 +32,7 @@ const label = (tab: ProductTab) => tab.handle ?? `${tab.id.slice(0, 8)}…`
 // Not a product id (those are UUIDs or numbers).
 const DRAFT_ID = '__new-product__'
 const LOCK_PREFIX = 'lock:'
+const CUSTOMER_PREFIX = 'customer:'
 
 /** The strip of opened products: "All Products" returns to the list (see `OpenTabsBar`). */
 export function ProductTabsBar({
@@ -38,6 +45,10 @@ export function ProductTabsBar({
   activeLockId = null,
   onSelectLock,
   onCloseLock,
+  customers = [],
+  activeCustomerId = null,
+  onSelectCustomer,
+  onCloseCustomer,
   onSelect,
   onClose,
   ...rest
@@ -48,23 +59,29 @@ export function ProductTabsBar({
       activeId={
         draft?.active
           ? DRAFT_ID
-          : activeLockId
-            ? `${LOCK_PREFIX}${activeLockId}`
-            : activeId
+          : activeCustomerId
+            ? `${CUSTOMER_PREFIX}${activeCustomerId}`
+            : activeLockId
+              ? `${LOCK_PREFIX}${activeLockId}`
+              : activeId
       }
       onSelect={(id) =>
         id === DRAFT_ID
           ? onSelectDraft()
-          : id.startsWith(LOCK_PREFIX)
-            ? onSelectLock?.(id.slice(LOCK_PREFIX.length))
-            : onSelect(id)
+          : id.startsWith(CUSTOMER_PREFIX)
+            ? onSelectCustomer?.(id.slice(CUSTOMER_PREFIX.length))
+            : id.startsWith(LOCK_PREFIX)
+              ? onSelectLock?.(id.slice(LOCK_PREFIX.length))
+              : onSelect(id)
       }
       onClose={(id) =>
         id === DRAFT_ID
           ? onCloseDraft()
-          : id.startsWith(LOCK_PREFIX)
-            ? onCloseLock?.(id.slice(LOCK_PREFIX.length))
-            : onClose(id)
+          : id.startsWith(CUSTOMER_PREFIX)
+            ? onCloseCustomer?.(id.slice(CUSTOMER_PREFIX.length))
+            : id.startsWith(LOCK_PREFIX)
+              ? onCloseLock?.(id.slice(LOCK_PREFIX.length))
+              : onClose(id)
       }
       tabs={[
         ...tabs.map((tab) => ({
@@ -77,6 +94,12 @@ export function ProductTabsBar({
           label: lock.label,
           title: lock.title,
           kind: 'Lock',
+        })),
+        ...customers.map((customer) => ({
+          id: `${CUSTOMER_PREFIX}${customer.id}`,
+          label: customer.label,
+          title: customer.title,
+          kind: 'Customer',
         })),
         ...(draft
           ? [{ id: DRAFT_ID, label: 'New product', title: 'A product being added' }]

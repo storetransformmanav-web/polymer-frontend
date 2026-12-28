@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { CustomerDetailsView } from '../../customers/index.ts'
 import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import { DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
 import {
@@ -136,7 +136,15 @@ function Figures({ sales }: { sales: ProductSales }) {
   return <KpiCards items={items} compact />
 }
 
-function Tables({ sales, shop }: { sales: ProductSales; shop?: string }) {
+function Tables({
+  sales,
+  shop,
+  onOpenCustomer,
+}: {
+  sales: ProductSales
+  shop?: string
+  onOpenCustomer: (id: string, name: string) => void
+}) {
   // The variant whose orders are open under its row (one at a time).
   const [openVariant, setOpenVariant] = useState('')
   const money = (value: number | null) =>
@@ -267,15 +275,18 @@ function Tables({ sales, shop }: { sales: ProductSales; shop?: string }) {
           <tr key={row.id || index} className="hover:bg-accent-tint/60">
             <td className={TD}>
               {row.id ? (
-                <Link
-                  to={`/customers/${encodeURIComponent(row.id)}`}
-                  className="text-text hover:text-accent block font-semibold hover:underline"
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenCustomer(row.id, row.name || row.email || 'Customer')
+                  }
+                  className="text-text hover:text-accent block cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] font-semibold hover:underline"
                 >
                   <Highlight
                     text={row.name || row.email || 'Customer'}
                     query={customerSearch}
                   />
-                </Link>
+                </button>
               ) : (
                 <span className="text-text block font-semibold">
                   <Highlight
@@ -307,13 +318,30 @@ function Tables({ sales, shop }: { sales: ProductSales; shop?: string }) {
 export function ProductSalesPanel({
   productId,
   shop,
+  onOpenCustomer,
 }: {
   productId: string
   shop?: string
+  /** Opens a top customer as a tab of the page; without it they open inside this tab. */
+  onOpenCustomer?: (customer: { id: string; name: string }) => void
 }) {
   const report = useProductSales(productId, shop)
   const { filters, sales } = report
   const period = sales?.period
+  // A top customer opened in place of the report (this panel stays mounted, so the period,
+  // search boxes and open rows are as they were when "Back" returns).
+  const [customerId, setCustomerId] = useState('')
+
+  if (customerId) {
+    return (
+      <CustomerDetailsView
+        key={customerId}
+        id={customerId}
+        backLabel="Back to sales history"
+        onBack={() => setCustomerId('')}
+      />
+    )
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -414,7 +442,13 @@ export function ProductSalesPanel({
           <div className="flex h-80 min-w-0 flex-col [&>section]:flex-1">
             <SalesChart overview={sales} />
           </div>
-          <Tables sales={sales} shop={shop} />
+          <Tables
+            sales={sales}
+            shop={shop}
+            onOpenCustomer={(id, name) =>
+              onOpenCustomer ? onOpenCustomer({ id, name }) : setCustomerId(id)
+            }
+          />
           <ProductSalesOrders sales={sales} shop={shop} />
         </div>
       )}

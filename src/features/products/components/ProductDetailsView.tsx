@@ -85,6 +85,11 @@ interface ProductDetailsViewProps {
   /** The tab to open on (a page that keeps it in its address); Overview when unknown. */
   initialTab?: string | null
   onTabChange?: (tab: string) => void
+  /**
+   * Opens a Sales History top customer as a tab of the page's strip. Without it the customer's
+   * details open inside the Sales History tab instead.
+   */
+  onOpenCustomer?: (customer: { id: string; name: string }) => void
 }
 
 /**
@@ -101,6 +106,7 @@ export function ProductDetailsView({
   savedStatus = null,
   initialTab,
   onTabChange,
+  onOpenCustomer,
 }: ProductDetailsViewProps) {
   const details = useProductDetails(id)
   const { canManage } = useAccess('products')
@@ -435,6 +441,7 @@ export function ProductDetailsView({
             key={product.id}
             productId={product.id}
             shop={shop ?? undefined}
+            onOpenCustomer={onOpenCustomer}
           />
         )}
         {product && tab === 'activity' && (

@@ -104,9 +104,8 @@ describe('ProductSalesPanel', () => {
 
     const variants = await screen.findByRole('region', { name: 'Sales by variant' })
     expect(within(variants).getByText('Small')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Test Buyer' })).toHaveAttribute(
-      'href',
-      '/customers/c1',
-    )
+    // A top customer is a button that opens their details in this page, not a link away.
+    expect(screen.getByRole('button', { name: 'Test Buyer' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Test Buyer' })).not.toBeInTheDocument()
   })
 })
