@@ -232,7 +232,11 @@ export function TemplateList({ visible }: { visible: boolean }) {
                 setTab('all')
               }}
               disabled={!search && tab === 'all'}
-              className="border-border text-text-muted hover:border-danger hover:text-danger flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
+              className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+                search || tab !== 'all'
+                  ? 'border-danger text-danger hover:bg-danger-bg'
+                  : 'border-border text-text-muted hover:border-danger hover:text-danger'
+              }`}
             >
               <XIcon width={14} height={14} />
               Clear All
