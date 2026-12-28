@@ -20,7 +20,9 @@ import {
   UserPlusIcon,
   UsersIcon,
   XCircleIcon,
+  XIcon,
 } from '../../../components/ui/icons.tsx'
+import { SelectField } from '../../../components/ui/SelectField.tsx'
 import { ROW_ACTION, ROW_ACTION_ICON } from '../../../components/ui/rowActions.ts'
 import { toUserMessage } from '../../../lib/api/ApiError.ts'
 import type { EmailTemplateSummary } from '../../../lib/api/emailTemplates.ts'
@@ -192,39 +194,52 @@ export function TemplateList({ visible }: { visible: boolean }) {
         />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Who gets it" className="flex flex-wrap gap-2">
-          {TABS.map(([id, label]) => (
+      <section
+        aria-label="Email template filters"
+        className={`${CARD} flex flex-col gap-3 p-3`}
+      >
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="border-border bg-surface focus-within:border-accent flex h-11 min-w-0 items-center gap-2.5 rounded-lg border px-3.5 lg:flex-1">
+            <SearchIcon className="text-text-muted shrink-0" />
+            <input
+              type="search"
+              aria-label="Search email templates"
+              placeholder="Search templates..."
+              maxLength={MAX_TEXT}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="text-text placeholder:text-text-muted min-w-0 flex-1 border-none bg-transparent text-[0.9rem] outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="w-52">
+              <SelectField
+                id="email-template-group"
+                label="Who gets it"
+                hideLabel
+                value={tab}
+                options={TABS.map(([id, label]) => ({
+                  value: id,
+                  label: `${label} (${count(id)})`,
+                }))}
+                onChange={(id) => setTab(id as (typeof TABS)[number][0])}
+              />
+            </div>
             <button
-              key={id}
               type="button"
-              aria-pressed={tab === id}
-              onClick={() => setTab(id)}
-              className={`text-text inline-flex h-10 cursor-pointer items-center gap-3 rounded-[10px] border px-4 text-[0.82rem] font-bold transition-colors ${
-                tab === id
-                  ? 'bg-accent-tint border-accent/20 border-b-accent border-b-2'
-                  : 'bg-bg border-border hover:border-accent'
-              }`}
+              onClick={() => {
+                setSearch('')
+                setTab('all')
+              }}
+              disabled={!search && tab === 'all'}
+              className="border-border text-text-muted hover:border-danger hover:text-danger flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
             >
-              {label}
-              <span className="bg-accent-tint rounded-full px-2.5 py-0.5 text-[0.74rem]">
-                {count(id)}
-              </span>
+              <XIcon width={14} height={14} />
+              Clear All
             </button>
-          ))}
+          </div>
         </div>
-        <label className="border-border-strong bg-bg focus-within:border-accent flex h-10 w-full items-center gap-2 rounded-[10px] border px-3 sm:w-80">
-          <SearchIcon width={16} height={16} className="text-text-muted shrink-0" />
-          <span className="sr-only">Search emails</span>
-          <input
-            value={search}
-            maxLength={MAX_TEXT}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search templates..."
-            className="text-text min-w-0 flex-1 border-none bg-transparent text-[0.85rem] outline-none"
-          />
-        </label>
-      </div>
+      </section>
 
       {list.isPending ? (
         <Skeleton label="Loading email templates…" />

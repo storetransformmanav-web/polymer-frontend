@@ -4,9 +4,13 @@ import { ConfirmCancelDialog } from '../../../components/ui/ConfirmCancelDialog.
 import { MailIcon } from '../../../components/ui/icons.tsx'
 import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import { UnsavedChangesGuard } from '../../../components/ui/UnsavedChangesGuard.tsx'
+import { EmailLogPanel } from '../components/EmailLogPanel.tsx'
 import { TemplateEditor } from '../components/TemplateEditor.tsx'
 import { LIST_PATH, TemplateList } from '../components/TemplateList.tsx'
 import { useEmailTemplates } from '../hooks/useEmailTemplates.ts'
+
+/** `/hrms/email-templates/log` is the Email log tab, not an email. */
+const LOG_KEY = 'log'
 
 const emailPath = (key: string) => `${LIST_PATH}/${encodeURIComponent(key)}`
 
@@ -16,7 +20,10 @@ const emailPath = (key: string) => `${LIST_PATH}/${encodeURIComponent(key)}`
  * list and the other tabs stay mounted, hidden, so what was typed is kept).
  */
 export function EmailTemplatesPage() {
-  const key = useParams()['*'] ?? ''
+  const address = useParams()['*'] ?? ''
+  const isLog = address === LOG_KEY
+  // The key of the email on screen; empty on the list and on the Email log.
+  const key = isLog ? '' : address
   const navigate = useNavigate()
   const list = useEmailTemplates()
   const [tabs, setTabs] = useState<string[]>([])
@@ -26,6 +33,8 @@ export function EmailTemplatesPage() {
 
   // A tab is opened when the address arrives at an email, not whenever its tab is missing: closing
   // a tab removes it a moment before the address leaves it.
+  const [logSeen, setLogSeen] = useState(false)
+  if (isLog && !logSeen) setLogSeen(true)
   const [lastKey, setLastKey] = useState('')
   if (key !== lastKey) {
     setLastKey(key)
@@ -77,9 +86,46 @@ export function EmailTemplatesPage() {
           onClear={() => askToClose(tabs)}
         />
 
-        <div className={key ? 'hidden' : 'flex flex-col gap-3 lg:min-h-0 lg:flex-1'}>
-          <TemplateList visible={!key} />
+        {!key && (
+          <div
+            role="tablist"
+            aria-label="Email management"
+            className="border-border-strong flex gap-1 border-b"
+          >
+            {(
+              [
+                [false, 'Email templates', LIST_PATH],
+                [true, 'Email log', `${LIST_PATH}/${LOG_KEY}`],
+              ] as const
+            ).map(([log, label, path]) => (
+              <button
+                key={label}
+                type="button"
+                role="tab"
+                aria-selected={isLog === log}
+                onClick={() => void navigate(path)}
+                className={`-mb-px cursor-pointer border-0 border-b-[3px] bg-transparent px-4 py-2.5 text-[0.85rem] font-bold transition-colors ${
+                  isLog === log
+                    ? 'border-accent text-accent'
+                    : 'text-text-muted hover:text-text border-transparent'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div
+          className={key || isLog ? 'hidden' : 'flex flex-col gap-3 lg:min-h-0 lg:flex-1'}
+        >
+          <TemplateList visible={!key && !isLog} />
         </div>
+        {logSeen && (
+          <div className={isLog ? 'flex flex-col lg:min-h-0 lg:flex-1' : 'hidden'}>
+            <EmailLogPanel visible={isLog} />
+          </div>
+        )}
         {tabs.map((id) => (
           <TemplateEditor
             key={id}

@@ -22,6 +22,15 @@ import {
   type EmailTemplateBody,
   type EmailTemplateList,
 } from './emailTemplates.ts'
+import {
+  emailLogDetailSchema,
+  emailLogListSchema,
+  emailLogTypesSchema,
+  type EmailLogDetail,
+  type EmailLogList,
+  type EmailLogParams,
+  type EmailLogType,
+} from './emailLog.ts'
 import { readInvoiceDetail, type InvoiceDetail } from './invoiceDetail.ts'
 import {
   readCreatedDefinition,
@@ -246,6 +255,14 @@ import {
 export const ENDPOINTS = {
   /** `GET` the labels, groups, types and choices of a product's details and purchasing fields. */
   productDetailFields: '/product-details/fields',
+  emailLog: {
+    /** `GET` one page of every email the CRM sent (or tried to), newest first. */
+    list: '/email-log',
+    /** `GET` the kinds of email, for the type filter. */
+    types: '/email-log/types',
+    /** `GET` one email with its HTML copy (when it has one). */
+    item: (id: string | number) => `/email-log/${encodeURIComponent(String(id))}`,
+  },
   emailTemplates: {
     /** `GET` every email, grouped into those sent to staff and to admin & HR. */
     list: '/email-templates',
@@ -7557,6 +7574,22 @@ export const api = {
       await apiClient.post(ENDPOINTS.auth.logout, undefined, {
         headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined,
       })
+    },
+  },
+  emailLog: {
+    async list(params: EmailLogParams): Promise<EmailLogList> {
+      const data = await apiClient.get(ENDPOINTS.emailLog.list, { params })
+      return emailLogListSchema.parse(data)
+    },
+
+    async types(): Promise<EmailLogType[]> {
+      const data = await apiClient.get(ENDPOINTS.emailLog.types)
+      return emailLogTypesSchema.parse(data).items
+    },
+
+    async detail(id: string | number): Promise<EmailLogDetail> {
+      const data = await apiClient.get(ENDPOINTS.emailLog.item(id))
+      return emailLogDetailSchema.parse(data).email
     },
   },
   emailTemplates: {
