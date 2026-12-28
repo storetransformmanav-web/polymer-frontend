@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import { DetailSkeleton } from '../../../components/ui/DetailSection.tsx'
 import {
   CalendarIcon,
+  ChevronDownIcon,
   OrdersIcon,
   BoxesIcon,
   PoundIcon,
@@ -23,6 +24,7 @@ import { useProductSales } from '../hooks/useProductSales.ts'
 import { matchesSearch } from '../utils/tableSearch.ts'
 import { ProductSalesOrders } from './ProductSalesOrders.tsx'
 import { TableSearch } from './TableSearch.tsx'
+import { VariantOrdersRow } from './VariantOrdersRow.tsx'
 
 const GROUP_LABELS = {
   auto: 'Automatic',
@@ -134,7 +136,9 @@ function Figures({ sales }: { sales: ProductSales }) {
   return <KpiCards items={items} compact />
 }
 
-function Tables({ sales }: { sales: ProductSales }) {
+function Tables({ sales, shop }: { sales: ProductSales; shop?: string }) {
+  // The variant whose orders are open under its row (one at a time).
+  const [openVariant, setOpenVariant] = useState('')
   const money = (value: number | null) =>
     value === null ? '—' : formatPrice(value, sales.currency || 'GBP')
   const profit = !sales.costs_hidden && sales.variants.some((row) => row.profit !== null)
@@ -176,33 +180,67 @@ function Tables({ sales }: { sales: ProductSales }) {
           </>
         }
       >
-        {variants.map((row, index) => (
-          <tr key={row.id || index} className="hover:bg-accent-tint/60">
-            <td className={TD}>
-              <span className="text-text block font-semibold">
-                <Highlight text={row.title || '—'} query={variantSearch} />
-              </span>
-              {row.sku && (
-                <span className="text-text-muted block text-[0.72rem]">
-                  SKU <Highlight text={row.sku} query={variantSearch} />
-                </span>
-              )}
-            </td>
-            <td className={NUMBER}>{formatCount(row.units)}</td>
-            <td className={NUMBER}>{formatCount(row.orders)}</td>
-            <td className={NUMBER}>{money(row.revenue)}</td>
-            {profit && (
-              <td className={NUMBER}>
-                {money(row.profit)}
-                {row.margin !== null && (
-                  <span className="text-text-muted block text-[0.7rem]">
-                    {row.margin.toLocaleString('en-GB')}%
+        {variants.map((row, index) => {
+          const open = Boolean(row.id) && openVariant === row.id
+          const canOpen = Boolean(row.id) && (row.orders ?? 0) > 0
+          return (
+            <Fragment key={row.id || index}>
+              <tr className="hover:bg-accent-tint/60">
+                <td className={TD}>
+                  <span className="text-text block font-semibold">
+                    <Highlight text={row.title || '—'} query={variantSearch} />
                   </span>
+                  {row.sku && (
+                    <span className="text-text-muted block text-[0.72rem]">
+                      SKU <Highlight text={row.sku} query={variantSearch} />
+                    </span>
+                  )}
+                </td>
+                <td className={NUMBER}>{formatCount(row.units)}</td>
+                <td className={NUMBER}>
+                  {canOpen ? (
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-label={`${open ? 'Hide' : 'Show'} orders of ${row.title || row.sku || 'this variant'}`}
+                      onClick={() => setOpenVariant(open ? '' : row.id)}
+                      className="text-text hover:text-accent inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] text-[inherit] tabular-nums hover:underline"
+                    >
+                      {formatCount(row.orders)}
+                      <ChevronDownIcon
+                        width={12}
+                        height={12}
+                        className={`transition-transform ${open ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  ) : (
+                    formatCount(row.orders)
+                  )}
+                </td>
+                <td className={NUMBER}>{money(row.revenue)}</td>
+                {profit && (
+                  <td className={NUMBER}>
+                    {money(row.profit)}
+                    {row.margin !== null && (
+                      <span className="text-text-muted block text-[0.7rem]">
+                        {row.margin.toLocaleString('en-GB')}%
+                      </span>
+                    )}
+                  </td>
                 )}
-              </td>
-            )}
-          </tr>
-        ))}
+              </tr>
+              {open && (
+                <VariantOrdersRow
+                  productId={sales.product_id}
+                  variantId={row.id}
+                  shop={shop}
+                  period={sales.period}
+                  colSpan={profit ? 5 : 4}
+                />
+              )}
+            </Fragment>
+          )
+        })}
       </TableCard>
       <TableCard
         title="Top customers"
@@ -376,7 +414,7 @@ export function ProductSalesPanel({
           <div className="flex h-80 min-w-0 flex-col [&>section]:flex-1">
             <SalesChart overview={sales} />
           </div>
-          <Tables sales={sales} />
+          <Tables sales={sales} shop={shop} />
           <ProductSalesOrders sales={sales} shop={shop} />
         </div>
       )}
