@@ -122,6 +122,20 @@ import {
   type SageStockListResponse,
 } from './sageStock.ts'
 import {
+  readPriceList,
+  readPriceLists,
+  readPrices,
+  readPriceWrite,
+  type PriceInput,
+  type PriceKind,
+  type PriceListParams,
+  type PriceListResponse,
+  type PriceListsResponse,
+  type PricesParams,
+  type PricesResponse,
+  type PriceWriteResponse,
+} from './pricing.ts'
+import {
   readSageContactHistory,
   readSageCustomerDetail,
   readSageCustomerList,
@@ -398,6 +412,14 @@ export const ENDPOINTS = {
     export: '/sage/orders/export',
     /** `GET` one order in full, by its number (`/api/sage/orders/71103`): customer, addresses, lines, amounts and the invoices raised. */
     detail: (orderNumber: string) => `/sage/orders/${encodeURIComponent(orderNumber)}`,
+  },
+  pricing: {
+    /** `GET` price lists / customer price sets (`/api/pricing/lists`); `POST` creates a list. */
+    lists: '/pricing/lists',
+    /** `GET` one list; `PATCH`/`PUT` renames it, sets its note or switches it on or off. */
+    list: (code: string) => `/pricing/lists/${encodeURIComponent(code)}`,
+    /** `GET` a list's prices; `PUT` adds or changes up to 500; `DELETE` ends one. */
+    prices: (code: string) => `/pricing/lists/${encodeURIComponent(code)}/prices`,
   },
   sageStock: {
     /** `GET` one page of the Sage 50 stock items (`/api/sage/stock`), with `totals` and `tab_counts`. */
@@ -7253,6 +7275,88 @@ export const api = {
     async detail(orderNumber: string): Promise<SageOrderDetail> {
       const data = await apiClient.get(ENDPOINTS.sageOrders.detail(orderNumber))
       return readSageOrderDetail(data)
+    },
+  },
+
+  pricing: {
+    /** One page of price lists (or customer price sets). */
+    async lists(params: PriceListParams): Promise<PriceListsResponse> {
+      return readPriceLists(await apiClient.get(ENDPOINTS.pricing.lists, { params }))
+    },
+
+    /** Creates a price list (never retried). */
+    async create(
+      shop: string | undefined,
+      body: { code: string; name: string; note?: string },
+    ): Promise<PriceListResponse> {
+      return readPriceList(
+        await apiClient.post(ENDPOINTS.pricing.lists, {
+          ...(shop ? { shop } : {}),
+          ...body,
+        }),
+      )
+    },
+
+    async list(code: string, kind: PriceKind, shop?: string): Promise<PriceListResponse> {
+      return readPriceList(
+        await apiClient.get(ENDPOINTS.pricing.list(code), {
+          params: { kind, ...(shop ? { shop } : {}) },
+        }),
+      )
+    },
+
+    /** Renames a list, changes its note or switches it on / off (only the fields given are sent). */
+    async update(
+      code: string,
+      kind: PriceKind,
+      shop: string | undefined,
+      body: { name?: string; note?: string; is_active?: boolean },
+    ): Promise<PriceListResponse> {
+      return readPriceList(
+        await apiClient.put(ENDPOINTS.pricing.list(code), body, {
+          params: { kind, ...(shop ? { shop } : {}) },
+        }),
+      )
+    },
+
+    async prices(code: string, params: PricesParams): Promise<PricesResponse> {
+      return readPrices(await apiClient.get(ENDPOINTS.pricing.prices(code), { params }))
+    },
+
+    /** Adds or changes prices (≤ 500 a call). */
+    async savePrices(
+      code: string,
+      kind: PriceKind,
+      shop: string | undefined,
+      prices: PriceInput[],
+    ): Promise<PriceWriteResponse> {
+      return readPriceWrite(
+        await apiClient.put(
+          ENDPOINTS.pricing.prices(code),
+          { prices },
+          { params: { kind, ...(shop ? { shop } : {}) } },
+        ),
+      )
+    },
+
+    /** Ends a price: customers pay their next level; the history keeps it. */
+    async endPrice(
+      code: string,
+      kind: PriceKind,
+      shop: string | undefined,
+      sku: string,
+      minQty?: number,
+    ): Promise<PriceListResponse> {
+      return readPriceList(
+        await apiClient.delete(ENDPOINTS.pricing.prices(code), {
+          params: {
+            kind,
+            sku,
+            ...(minQty !== undefined ? { min_qty: minQty } : {}),
+            ...(shop ? { shop } : {}),
+          },
+        }),
+      )
     },
   },
 

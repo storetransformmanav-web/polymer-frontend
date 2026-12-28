@@ -189,6 +189,22 @@ export const NAV_ENTRIES: NavEntry[] = [
     ],
   },
   {
+    // SparkLayer: the pricing tool's own pages (not Shopify's or Sage's).
+    label: 'SparkLayer',
+    icon: SlidersIcon,
+    items: [
+      {
+        to: '/sparklayer/price-controlling',
+        label: 'Price controlling',
+        // The backend's permission area for pricing; an area it doesn't name stays allowed.
+        area: 'pricing',
+        icon: PoundIcon,
+        fillHeight: true,
+        badge: 'In Progress',
+      },
+    ],
+  },
+  {
     to: '/users',
     label: 'User Management',
     icon: UserCogIcon,

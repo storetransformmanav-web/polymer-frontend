@@ -14,6 +14,7 @@ import { InvoicesPage } from '../../features/invoices/index.ts'
 import { SageCustomersPage } from '../../features/sageCustomers/index.ts'
 import { SageOrdersPage } from '../../features/sageOrders/index.ts'
 import { SageStockPage } from '../../features/sageStock/index.ts'
+import { PricingPage } from '../../features/pricing/index.ts'
 import { LoginPage } from '../../features/auth/index.ts'
 import { LeavePage } from '../../features/leave/index.ts'
 import { MyPayPage, PayrollPage } from '../../features/payroll/index.ts'
@@ -92,6 +93,8 @@ const router = createBrowserRouter([
           { path: 'sage/orders/*', element: <SageOrdersPage /> },
           // Sage 50 → Stock. `*` lets SageStockPage also serve /sage/stock/<code>, an item opened as a tab.
           { path: 'sage/stock/*', element: <SageStockPage /> },
+          // SparkLayer → Price controlling. `*` also serves /sparklayer/price-controlling/<code> (a list opened as a tab).
+          { path: 'sparklayer/price-controlling/*', element: <PricingPage /> },
           // The signed-in person's own profile (opened from "Update profile" in the account menu).
           { path: 'profile', element: <ProfilePage /> },
         ],
