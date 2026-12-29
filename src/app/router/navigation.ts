@@ -162,23 +162,6 @@ export const NAV_ENTRIES: NavEntry[] = [
     ],
   },
   {
-    // Cron: the scheduled jobs. Shown when `permissions.cron_jobs.view` is true (the admin and hr
-    // roles otherwise, as for any `adminOnly` page); `view: false` hides it.
-    label: 'Cron',
-    icon: TimerIcon,
-    items: [
-      {
-        to: '/cron-jobs',
-        label: 'Cron jobs',
-        area: 'cron_jobs',
-        grantArea: 'cron_jobs',
-        adminOnly: true,
-        icon: ClockIcon,
-        fillHeight: true,
-      },
-    ],
-  },
-  {
     // Sage 50: the accounts package's data (not Shopify's), so it is not store-scoped.
     label: 'Sage 50',
     icon: PoundIcon,
@@ -287,6 +270,24 @@ export const NAV_ENTRIES: NavEntry[] = [
         adminOnly: true,
         icon: MailIcon,
         fillHeight: true,
+      },
+    ],
+  },
+  {
+    // Cron: the scheduled jobs. Shown when `permissions.cron_jobs.view` is true (the admin and hr
+    // roles otherwise, as for any `adminOnly` page); `view: false` hides it.
+    label: 'Cron',
+    icon: TimerIcon,
+    items: [
+      {
+        to: '/cron-jobs',
+        label: 'Cron jobs',
+        area: 'cron_jobs',
+        grantArea: 'cron_jobs',
+        adminOnly: true,
+        icon: ClockIcon,
+        fillHeight: true,
+        badge: 'In Progress',
       },
     ],
   },
