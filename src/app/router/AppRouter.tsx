@@ -63,7 +63,7 @@ const router = createBrowserRouter([
           { path: 'users/*', element: <UsersPage /> },
           // `*` lets LocksPage also serve /locks/new (Add lock) and /locks/:handle (one lock).
           { path: 'locks/*', element: <LocksPage /> },
-          // `*` lets ActivityPage also serve /activity/:id (one entry's details).
+          // `*` lets ActivityPage redirect an old /activity/<id> address to the list.
           { path: 'activity/*', element: <ActivityPage /> },
           // HRMS → Attendance (the month's grid); `*` lets AttendancePage also serve
           // /hrms/attendance/<user id> (one employee's days).

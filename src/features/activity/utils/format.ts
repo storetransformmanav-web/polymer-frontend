@@ -87,3 +87,30 @@ export function toJson(value: unknown): string {
 export function hasEntries(value: Record<string, unknown> | null | undefined): boolean {
   return value !== null && value !== undefined && Object.keys(value).length > 0
 }
+
+/** "page_size" → "page size": a key as a person would say it. */
+const keyWords = (key: string) => key.replace(/[_-]+/g, ' ').trim()
+
+/**
+ * An entry's `details` as readable lines instead of JSON: nested keys are joined with " · "
+ * (`query` / `page_size` → "query · page size"), values are text, lists are joined with commas.
+ * At most 40 lines and 4 levels deep; the result is plain text, never markup.
+ */
+export function detailLines(
+  value: unknown,
+  path: string[] = [],
+): { label: string; value: string }[] {
+  if (value === null || value === undefined || path.length > 4) return []
+  if (Array.isArray(value)) {
+    const simple = value.every((item) => item === null || typeof item !== 'object')
+    if (simple)
+      return [{ label: path.map(keyWords).join(' · '), value: value.join(', ') }]
+    return value.flatMap((item, index) => detailLines(item, [...path, String(index + 1)]))
+  }
+  if (typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .flatMap(([key, inner]) => detailLines(inner, [...path, key]))
+      .slice(0, 40)
+  }
+  return [{ label: path.map(keyWords).join(' · '), value: String(value) }]
+}

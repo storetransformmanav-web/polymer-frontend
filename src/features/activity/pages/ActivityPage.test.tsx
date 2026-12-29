@@ -160,7 +160,7 @@ describe('ActivityPage', () => {
       )
     })
 
-    it('shows time, user, action, summary, method, status and duration — not the API path', async () => {
+    it('shows time, user, action, summary and what changed in the row — the rest is under it', async () => {
       renderWithProviders(<ActivityPage />)
       await screen.findByText('Manav viewed product 1')
 
@@ -172,11 +172,9 @@ describe('ActivityPage', () => {
         'User',
         'Action',
         'Summary',
-        'Method',
-        'Status',
-        'Duration',
+        'What changed',
         'Device',
-        'View',
+        'Details',
       ])
 
       const created = within(
@@ -186,16 +184,8 @@ describe('ActivityPage', () => {
       )
       expect(created.getByText('Create user')).toBeInTheDocument()
       expect(created.queryByText('/api/users')).toBeNull()
-      expect(created.getByText('POST')).toBeInTheDocument()
-      expect(created.getByText('201')).toBeInTheDocument()
-      expect(created.getByText('1.3 s')).toBeInTheDocument()
-      expect(created.getByText(/14 Oct 2026, \d\d:\d\d:\d\d/)).toBeInTheDocument()
-
-      const failed = within(
-        screen.getByText('Manav updated a user').closest('tr') as HTMLElement,
-      )
-      expect(failed.getByText('PATCH')).toBeInTheDocument()
-      expect(failed.getByText('403')).toBeInTheDocument()
+      expect(created.queryByText('POST')).toBeNull()
+      expect(created.getByText(/14 Oct 2026, \d\d:\d\d (AM|PM)/)).toBeInTheDocument()
 
       // An entry with no acting user is attributed to the system.
       const system = within(
@@ -493,31 +483,40 @@ describe('ActivityPage', () => {
   })
 
   describe('details', () => {
-    it('opens the full record in a side panel, with the changes and request details as JSON', async () => {
+    it('opens an entry under its row with the email, the entity fields and the details — one at a time', async () => {
       const user = userEvent.setup()
       renderWithProviders(<ActivityPage />)
       await screen.findByText('Manav viewed product 1')
+      list.mockClear()
 
-      await user.click(screen.getByRole('button', { name: 'View activity 3' }))
+      await user.click(screen.getByRole('button', { name: 'Show details of activity 3' }))
 
-      const panel = await screen.findByRole('dialog', { name: 'Activity 3 details' })
+      const panel = within(
+        await screen.findByRole('region', { name: 'Details of activity 3' }),
+      )
+      expect(panel.getByText('admin@example.com')).toBeInTheDocument()
+      expect(panel.getByText('user')).toBeInTheDocument()
+      expect(panel.getByText('Jane Doe')).toBeInTheDocument()
+      // Entity ID is empty for this entry; the details are lines, not JSON.
+      expect(panel.getByText('Entity ID')).toBeInTheDocument()
+      expect(panel.getByText('query · include raw')).toBeInTheDocument()
+      expect(panel.getByText('false')).toBeInTheDocument()
+      expect(panel.queryByText('POST')).toBeNull()
+      expect(panel.queryByText('183.82.198.229')).toBeNull()
+      expect(list).not.toHaveBeenCalled()
+
+      await user.click(screen.getByRole('button', { name: 'Show details of activity 5' }))
       expect(
-        within(panel).getByText('Manav created user jane@company.com'),
-      ).toBeInTheDocument()
-      expect(within(panel).getByText('admin@example.com')).toBeInTheDocument()
-      expect(within(panel).getByText('create_user')).toBeInTheDocument()
-      expect(within(panel).getByText('POST /api/users')).toBeInTheDocument()
-      expect(within(panel).getByText('user · Jane Doe')).toBeInTheDocument()
-      expect(within(panel).getByText('183.82.198.229')).toBeInTheDocument()
-      expect(within(panel).getByText('Chrome on Windows')).toBeInTheDocument()
-      const changes = within(within(panel).getByRole('region', { name: 'Changes' }))
-      expect(changes.getByText(/"to": "office"/)).toBeInTheDocument()
+        screen.queryByRole('region', { name: 'Details of activity 3' }),
+      ).not.toBeInTheDocument()
       expect(
-        within(panel).getByRole('region', { name: 'Request details' }),
+        screen.getByRole('region', { name: 'Details of activity 5' }),
       ).toBeInTheDocument()
 
-      await user.keyboard('{Escape}')
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Hide details of activity 5' }))
+      expect(
+        screen.queryByRole('region', { name: /^Details of activity/ }),
+      ).not.toBeInTheDocument()
     })
 
     it('shows markup from the API as inert text — it never becomes elements or runs', async () => {
@@ -525,31 +524,27 @@ describe('ActivityPage', () => {
       renderWithProviders(<ActivityPage />)
       await screen.findByText('Manav viewed product 1')
 
-      // In the table...
       const summary = screen.getByText('Viewed <img src=x onerror=alert(1)> product')
       expect(summary.querySelector('img')).toBeNull()
 
-      // ...and in the JSON of the panel.
-      await user.click(screen.getByRole('button', { name: 'View activity 7' }))
-      const panel = await screen.findByRole('dialog')
-      expect(within(panel).getByText(/<script>alert\(1\)<\/script>/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Show details of activity 7' }))
+      const panel = await screen.findByRole('region', { name: 'Details of activity 7' })
       expect(panel.querySelector('script, img')).toBeNull()
+      expect(within(panel).getByText('<script>alert(1)</script>')).toBeInTheDocument()
     })
 
-    it('does not show an empty Changes block for entries that changed nothing', async () => {
+    it('shows a dash for the fields an entry leaves empty', async () => {
       const user = userEvent.setup()
       renderWithProviders(<ActivityPage />)
-      await screen.findByText('Manav viewed product 1')
+      await screen.findByText('A system job ran')
 
-      await user.click(screen.getByRole('button', { name: 'View activity 1' }))
+      await user.click(screen.getByRole('button', { name: 'Show details of activity 8' }))
 
-      const panel = await screen.findByRole('dialog')
-      expect(
-        within(panel).queryByRole('region', { name: 'Changes' }),
-      ).not.toBeInTheDocument()
-      expect(
-        within(panel).getByRole('region', { name: 'Request details' }),
-      ).toBeInTheDocument()
+      const panel = within(
+        await screen.findByRole('region', { name: 'Details of activity 8' }),
+      )
+      expect(panel.getByText('Entity type')).toBeInTheDocument()
+      expect(panel.getAllByText('—').length).toBeGreaterThanOrEqual(4)
     })
   })
 })
