@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
+import { CalledDateFilter } from './CalledDateFilter.tsx'
 import { KpiCards } from '../../../components/ui/KpiCards.tsx'
-import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import {
   DetailsHeader,
   HeaderChip,
@@ -20,7 +20,6 @@ import {
   PhoneIcon,
   PlayIcon,
   RefreshIcon,
-  XIcon,
 } from '../../../components/ui/icons.tsx'
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField.tsx'
 import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
@@ -327,60 +326,55 @@ export function CronJobDetailsView({
             <>
               <hr className="border-border m-0" />
               <section aria-label="Calls of this job" className={`${CARD} flex flex-col`}>
-                <h3 className="border-border m-0 flex items-center gap-2 border-b px-3 py-2 text-[0.9rem] font-bold">
-                  <PhoneIcon width={16} height={16} className="text-accent" />
-                  Calls ({(counts?.all ?? 0).toLocaleString('en-GB')})
-                </h3>
-                <div className="border-border flex flex-wrap items-center gap-3 border-b p-3 sm:px-4">
-                  <div className="border-border bg-bg focus-within:border-accent hover:border-accent flex h-10 w-full items-center rounded-lg border pl-3 transition-colors sm:w-72 [&_select]:border-transparent [&_select]:bg-transparent">
-                    <SelectField
-                      id="cron-run-status"
-                      label="Status"
-                      icon={ListChecksIcon}
-                      inline
-                      value={filters.status}
-                      options={statusOptions}
-                      onChange={(status) =>
-                        view.setFilters({ status: status as typeof filters.status })
-                      }
-                    />
-                  </div>
-                  <div className="border-border bg-bg hover:border-accent focus-within:border-accent flex h-10 min-w-0 items-center gap-2 rounded-lg border pl-3 transition-colors [&_[role=group]>div:first-child]:border-transparent! [&_[role=group]>div:first-child]:outline-none!">
-                    <span className="text-text flex items-center gap-1.5 text-[0.82rem] font-semibold whitespace-nowrap">
-                      <CalendarIcon width={16} height={16} className="text-text-muted" />
-                      Called date:
-                    </span>
-                    <DateRangePicker
-                      label="Called date (UK time)"
+                <div className="border-border flex flex-wrap items-center gap-2 border-b px-3 py-2">
+                  <h3 className="m-0 flex items-center gap-2 text-[0.9rem] font-bold">
+                    <PhoneIcon width={16} height={16} className="text-accent" />
+                    Calls ({(counts?.all ?? 0).toLocaleString('en-GB')})
+                  </h3>
+                  <div className="ml-auto flex flex-wrap items-center gap-2">
+                    <div className="border-border bg-bg hover:border-accent focus-within:border-accent flex h-8 w-full items-center rounded-lg border pl-2.5 text-[0.76rem] transition-colors sm:w-auto">
+                      <SelectField
+                        compact
+                        bare
+                        inline
+                        id="cron-run-status"
+                        label="Status"
+                        value={filters.status}
+                        options={statusOptions}
+                        onChange={(status) =>
+                          view.setFilters({ status: status as typeof filters.status })
+                        }
+                      />
+                    </div>
+                    <CalledDateFilter
                       from={filters.from}
                       to={filters.to}
                       onChange={({ from, to }) => view.setFilters({ from, to })}
                     />
+                    <label className="border-border bg-bg hover:border-accent flex h-8 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-[0.76rem] font-medium transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={!filters.includeTests}
+                        onChange={(event) =>
+                          view.setFilters({ includeTests: !event.target.checked })
+                        }
+                        className="accent-accent h-3.5 w-3.5"
+                      />
+                      Hide manual test calls
+                    </label>
+                    <button
+                      type="button"
+                      onClick={view.resetFilters}
+                      disabled={!view.hasFilters}
+                      className={`flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.76rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-60 ${
+                        view.hasFilters
+                          ? 'border-danger text-danger hover:bg-danger-bg'
+                          : 'border-border text-text hover:border-accent'
+                      }`}
+                    >
+                      Clear All
+                    </button>
                   </div>
-                  <label className="flex cursor-pointer items-center gap-2 text-[0.84rem]">
-                    <input
-                      type="checkbox"
-                      checked={!filters.includeTests}
-                      onChange={(event) =>
-                        view.setFilters({ includeTests: !event.target.checked })
-                      }
-                      className="accent-accent h-4 w-4"
-                    />
-                    Hide manual test calls
-                  </label>
-                  <button
-                    type="button"
-                    onClick={view.resetFilters}
-                    disabled={!view.hasFilters}
-                    className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
-                      view.hasFilters
-                        ? 'border-danger text-danger hover:bg-danger-bg'
-                        : 'border-border text-text-muted hover:border-danger hover:text-danger'
-                    }`}
-                  >
-                    <XIcon width={14} height={14} />
-                    Clear All
-                  </button>
                 </div>
 
                 {view.error ? (

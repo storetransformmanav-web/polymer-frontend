@@ -124,7 +124,7 @@ describe('CronJobsPage', () => {
 
     expect(await screen.findByText('Finished fine.')).toBeInTheDocument()
     expect(screen.getByText('Test')).toBeInTheDocument()
-    expect(screen.getByLabelText('Status:')).toHaveDisplayValue('All calls (1)')
+    expect(screen.getByLabelText(/^Status/)).toHaveDisplayValue('All calls (1)')
     expect(screen.getByRole('navigation', { name: 'Open cron jobs' })).toBeInTheDocument()
   })
 
@@ -135,7 +135,7 @@ describe('CronJobsPage', () => {
     await screen.findByText('Finished fine.')
     get.mockClear()
 
-    await user.selectOptions(screen.getByLabelText('Status:'), 'done')
+    await user.selectOptions(screen.getByLabelText(/^Status/), 'done')
     await waitFor(() =>
       expect(get).toHaveBeenCalledWith('/cron-jobs/products', {
         params: { page: 1, page_size: 25, status: 'done' },
