@@ -12,8 +12,18 @@ import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import { SearchableSelectField } from '../../../components/ui/SearchableSelectField.tsx'
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField.tsx'
 import { useDebouncedField } from '../../../hooks/useDebouncedField.ts'
-import { type Role, type UserItem } from '../../../lib/api/endpoints.ts'
+import {
+  type ActivityKind,
+  type Role,
+  type UserItem,
+} from '../../../lib/api/endpoints.ts'
 import { toDateFilters, type ActivityFilters } from '../hooks/activityQueries.ts'
+
+const KIND_OPTIONS: SelectOption[] = [
+  { value: 'all', label: 'All' },
+  { value: 'changes', label: 'Changes only' },
+  { value: 'views', label: 'Views only' },
+]
 
 const FIELD_LABEL = 'text-text flex items-center gap-1.5 text-[0.82rem] font-semibold'
 /** A person as the User dropdown shows them: name, then email. */
@@ -119,6 +129,17 @@ export function ActivityToolbar({
               from={filters.from.slice(0, 10)}
               to={filters.to.slice(0, 10)}
               onChange={(range) => onChange(toDateFilters(range))}
+            />
+          </div>
+          <div className="w-40">
+            <SelectField
+              id="filter-kind"
+              label="Show"
+              hideLabel
+              compact
+              value={filters.kind}
+              options={KIND_OPTIONS}
+              onChange={(kind) => onChange({ kind: kind as ActivityKind })}
             />
           </div>
           <button

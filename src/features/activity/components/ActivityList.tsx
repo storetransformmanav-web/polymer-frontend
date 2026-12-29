@@ -1,3 +1,4 @@
+import { ChangeLine } from './ChangeLine.tsx'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
 import type { ReactNode } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
@@ -59,6 +60,28 @@ function StatusBadge({ code }: { code: number | null | undefined }) {
   if (code === null || code === undefined)
     return <span className="text-text-muted">—</span>
   return <Badge tone={statusTone(code)}>{code}</Badge>
+}
+
+/** The "What changed" column: up to two changes as label / old → new, "+N more" for the rest. */
+function ChangeCell({ lines }: { lines: string[] | null | undefined }) {
+  const all = (lines ?? []).filter((line) => line.trim() !== '')
+  if (all.length === 0) return <span className="text-text-muted">—</span>
+  const shown = all.slice(0, 2)
+  return (
+    <span className="flex w-72 flex-col gap-1.5 whitespace-normal 2xl:w-96">
+      {shown.map((line, index) => (
+        <ChangeLine key={index} line={line} />
+      ))}
+      {all.length > shown.length && (
+        <span
+          className="text-text-muted text-[0.72rem] font-semibold"
+          title={all.join('\n')}
+        >
+          +{all.length - shown.length} more — open to see all
+        </span>
+      )}
+    </span>
+  )
 }
 
 function Message({ children }: { children: ReactNode }) {
@@ -161,6 +184,7 @@ export function ActivityList({
                       <span className="line-clamp-2 text-[0.88rem] font-semibold">
                         <Highlight text={readableSummary(item.summary, item.action)} />
                       </span>
+                      <ChangeCell lines={item.change_lines} />
                       <span className="text-text-muted truncate text-[0.78rem]">
                         {name} · {formatTimestamp(item.time)}
                       </span>
@@ -186,7 +210,7 @@ export function ActivityList({
       className="relative max-h-[min(68svh,760px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1"
     >
       <table
-        className={`w-full min-w-[720px] border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
+        className={`w-full min-w-[960px] border-collapse text-[0.85rem] transition-opacity duration-150 ${dim}`}
       >
         <thead>
           <tr>
@@ -194,6 +218,7 @@ export function ActivityList({
             <th className={TH}>User</th>
             <th className={TH}>Action</th>
             <th className={TH}>Summary</th>
+            <th className={TH}>What changed</th>
             <th className={`${TH} ${FROM_2XL}`}>Device</th>
             <th className={TH_CENTER}>View</th>
           </tr>
@@ -207,7 +232,7 @@ export function ActivityList({
           {isPending
             ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
                 <tr key={row} aria-hidden="true" className="border-border border-b">
-                  {Array.from({ length: 5 }, (_, cell) => (
+                  {Array.from({ length: 6 }, (_, cell) => (
                     <td key={cell} className={TD}>
                       <div className="bg-border/70 h-4 w-full max-w-24 animate-pulse rounded" />
                     </td>
@@ -249,6 +274,9 @@ export function ActivityList({
                       >
                         <Highlight text={readableSummary(item.summary, item.action)} />
                       </span>
+                    </td>
+                    <td className={`${TD} align-top`}>
+                      <ChangeCell lines={item.change_lines} />
                     </td>
                     <td className={`${TD} ${FROM_2XL}`}>
                       <span className="flex min-w-0 flex-col">

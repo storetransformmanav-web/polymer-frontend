@@ -1273,6 +1273,8 @@ const activityItemSchema = z.object({
   entity_type: z.string().nullish(),
   entity_id: z.string().nullish(),
   entity_label: z.string().nullish(),
+  /** Ready-to-show sentences of what changed ("Title: A → B"); empty for a page view. */
+  change_lines: z.array(z.string()).nullish(),
   details: z.record(z.string(), z.unknown()).nullish(),
   changes: z.record(z.string(), z.unknown()).nullish(),
   status_code: z.number().nullish(),
@@ -1724,6 +1726,9 @@ export type ActivityItem = z.infer<typeof activityItemSchema>
 export type ActivityListResponse = z.infer<typeof activityListResponseSchema>
 export type ActivityActionCount = z.infer<typeof activityActionSchema>
 
+export const ACTIVITY_KINDS = ['all', 'changes', 'views'] as const
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
+
 /** Query parameters accepted by `GET /activity` (all optional). */
 export interface ActivityListParams {
   /** Only this user (omit for everyone). */
@@ -1741,6 +1746,8 @@ export interface ActivityListParams {
   from?: string
   /** ISO date-time, end. */
   to?: string
+  /** `changes` = adds, edits and deletes only; `views` = pages opened only; omitted = all. */
+  kind?: ActivityKind
   page?: number
   /** 1–200. */
   page_size?: number

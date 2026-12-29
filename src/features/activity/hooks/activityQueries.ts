@@ -1,5 +1,9 @@
 import { queryOptions } from '@tanstack/react-query'
-import { api, type ActivityListParams } from '../../../lib/api/endpoints.ts'
+import {
+  api,
+  type ActivityKind,
+  type ActivityListParams,
+} from '../../../lib/api/endpoints.ts'
 import { storeTimeToIso } from '../../../lib/storeTime.ts'
 
 /**
@@ -19,6 +23,8 @@ export interface ActivityFilters {
   userId: string
   /** A role name from `GET /roles` ('' = every role). */
   role: string
+  /** All entries, only changes (adds, edits, deletes) or only pages opened. */
+  kind: ActivityKind
   /** `datetime-local` values ("2026-10-14T09:30", the browser's local time) or ''. */
   from: string
   to: string
@@ -30,6 +36,7 @@ export const DEFAULT_ACTIVITY_FILTERS: ActivityFilters = {
   search: '',
   userId: '',
   role: '',
+  kind: 'all',
   from: '',
   to: '',
   page: 1,
@@ -72,6 +79,7 @@ export function toActivityParams(filters: ActivityFilters): ActivityListParams {
   if (search) params.search = search
   if (filters.userId) params.user_id = filters.userId
   if (filters.role) params.role = filters.role
+  if (filters.kind !== 'all') params.kind = filters.kind
   const from = toIso(filters.from)
   if (from) params.from = from
   const to = toIso(filters.to)
@@ -86,6 +94,7 @@ export function hasActiveActivityFilters(filters: ActivityFilters): boolean {
     filters.search.trim() !== '' ||
     filters.userId !== '' ||
     filters.role !== '' ||
+    filters.kind !== 'all' ||
     filters.from !== '' ||
     filters.to !== ''
   )

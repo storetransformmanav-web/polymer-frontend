@@ -22,6 +22,7 @@ import {
   ListChecksIcon,
   UsersIcon,
 } from '../../../components/ui/icons.tsx'
+import { ChangeLine } from './ChangeLine.tsx'
 import type { ActivityItem } from '../../../lib/api/endpoints.ts'
 import { formatDateTimeAmPm } from '../../../lib/format.ts'
 import { storeTimeZoneAbbreviation } from '../../../lib/storeTime.ts'
@@ -181,6 +182,7 @@ export function ActivityDetailsView({
   const zone = storeTimeZoneAbbreviation(item.time)
   const when = `${formatDateTimeAmPm(item.time)} ${zone}`.trim()
   const summary = readableSummary(item.summary, item.action)
+  const changeLines = (item.change_lines ?? []).filter((line) => line.trim() !== '')
   const hasChanges = hasEntries(item.changes) && !!item.changes
   const hasDetails = hasEntries(item.details) && !!item.details
 
@@ -228,6 +230,28 @@ export function ActivityDetailsView({
             <p className="m-0 mb-5 text-[1rem] leading-snug font-semibold break-words">
               {summary}
             </p>
+            {changeLines.length > 0 && (
+              <div className="mb-5">
+                <h3 className="text-text-muted m-0 mb-1.5 text-[0.7rem] font-bold tracking-wide uppercase">
+                  What changed
+                </h3>
+                <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                  {changeLines.map((line, index) => (
+                    <li
+                      key={index}
+                      className="border-border bg-bg rounded-lg border px-3 py-2"
+                    >
+                      <ChangeLine line={line} roomy />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {item.entity_label && (
+              <div className="mb-5">
+                <Field label="Record">{item.entity_label}</Field>
+              </div>
+            )}
             <FieldGrid>
               <Field label="Action">
                 <span className="font-mono text-[0.85rem]">{item.action}</span>

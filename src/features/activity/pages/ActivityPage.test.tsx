@@ -61,6 +61,11 @@ function makeItem(n: number): ActivityItem {
       entity_type: 'user',
       entity_label: 'Jane Doe',
       changes: { role: { from: null, to: 'office' } },
+      change_lines: [
+        'Role: none → office',
+        'Store: Main (added)',
+        'Third line never shown in the table',
+      ],
     }
   }
   if (n === 5) {
@@ -390,6 +395,37 @@ describe('ActivityPage', () => {
 
       await user.click(screen.getByRole('button', { name: 'Clear All' }))
       await waitFor(() => expect(screen.getByLabelText('Method')).toHaveValue(''))
+    })
+  })
+
+  describe('what changed', () => {
+    it('shows the first two changes as label, old and new value, and counts the rest', async () => {
+      renderWithProviders(<ActivityPage />)
+      await screen.findByText('Manav viewed product 1')
+
+      const table = within(screen.getByRole('table'))
+      expect(table.getByText('Role')).toBeInTheDocument()
+      expect(table.getByText('none')).toBeInTheDocument()
+      expect(table.getByText('office')).toBeInTheDocument()
+      expect(screen.getByText('Store')).toBeInTheDocument()
+      expect(screen.getByText('Main (added)')).toBeInTheDocument()
+      expect(screen.queryByText('Third line never shown in the table')).toBeNull()
+      expect(screen.getByText(/\+1 more/)).toBeInTheDocument()
+    })
+
+    it('sends kind only when Changes only or Views only is chosen, and Clear All goes back to All', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<ActivityPage />)
+      await screen.findByText('Manav viewed product 1')
+      list.mockClear()
+
+      await user.selectOptions(screen.getByLabelText('Show'), 'changes')
+      await waitFor(() =>
+        expect(list).toHaveBeenCalledWith({ page: 1, page_size: 25, kind: 'changes' }),
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Clear All' }))
+      await waitFor(() => expect(screen.getByLabelText('Show')).toHaveValue('all'))
     })
   })
 
