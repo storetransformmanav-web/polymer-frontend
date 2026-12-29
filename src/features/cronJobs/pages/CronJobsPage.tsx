@@ -7,6 +7,7 @@ import { OpenTabsBar } from '../../../components/ui/OpenTabsBar.tsx'
 import type { CronHealth } from '../../../lib/api/cronJobs.ts'
 import { CronJobDetailsView } from '../components/CronJobDetailsView.tsx'
 import { CronJobsKpis } from '../components/CronJobsKpis.tsx'
+import { PaginationFooter } from '../../../components/ui/PaginationFooter.tsx'
 import { CronJobsList } from '../components/CronJobsList.tsx'
 import { useCronJobs } from '../hooks/useCronJobs.ts'
 import { jobPath, LIST_PATH } from '../utils/format.ts'
@@ -47,6 +48,8 @@ export function CronJobsPage() {
 
   // A figure card pressed = only the jobs of that health (the API has no such filter; the list is small).
   const [health, setHealth] = useState<CronHealth | null>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
   const [tabs, setTabs] = useState<JobTab[]>([])
   // A tab opens when the address *arrives* at a job, not whenever its tab is missing: closing a tab
   // removes it a moment before the address leaves it, and that gap must not open it again.
@@ -77,6 +80,9 @@ export function CronJobsPage() {
   }
 
   const shownJobs = health ? cron.jobs.filter((job) => job.health === health) : cron.jobs
+  const totalPages = Math.max(1, Math.ceil(shownJobs.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const pageJobs = shownJobs.slice((safePage - 1) * pageSize, safePage * pageSize)
   const preview = key ? (cron.jobs.find((job) => job.key === key) ?? null) : null
 
   return (
@@ -101,7 +107,10 @@ export function CronJobsPage() {
         <CronJobsKpis
           summary={cron.data?.summary ?? null}
           active={health}
-          onPick={(next) => setHealth(next === health ? null : next)}
+          onPick={(next) => {
+            setHealth(next === health ? null : next)
+            setPage(1)
+          }}
         />
       </div>
 
@@ -143,12 +152,25 @@ export function CronJobsPage() {
         }
       >
         <CronJobsList
-          jobs={shownJobs}
+          jobs={pageJobs}
           filtered={health !== null}
           isPending={cron.isPending}
           error={cron.error}
           onRetry={cron.retry}
         />
+        {!cron.isPending && !cron.error && shownJobs.length > 0 && (
+          <PaginationFooter
+            page={safePage}
+            pageSize={pageSize}
+            total={shownJobs.length}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+          />
+        )}
       </section>
     </div>
   )

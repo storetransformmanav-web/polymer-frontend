@@ -9,9 +9,13 @@ import {
 } from '../../../components/ui/DetailsHeader.tsx'
 import {
   AlertTriangleIcon,
+  BarChartIcon,
   CalendarIcon,
+  CheckCircleIcon,
   ClockIcon,
+  LayersIcon,
   ListChecksIcon,
+  PlayIcon,
   RefreshIcon,
   XIcon,
 } from '../../../components/ui/icons.tsx'
@@ -36,7 +40,6 @@ const CARD = 'border-border bg-bg overflow-hidden rounded-2xl border'
 const TH =
   'bg-table-head text-text border-border-strong border-b px-3.5 py-3 text-left text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase'
 const TD = 'border-border border-b px-3.5 py-2.5 align-top'
-const LABEL = 'text-text-muted text-[0.7rem] font-bold tracking-wide uppercase'
 
 const TAB_LABELS: Record<string, string> = {
   '': 'All',
@@ -46,13 +49,35 @@ const TAB_LABELS: Record<string, string> = {
   failed: 'Failed',
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({
+  label,
+  icon: Icon,
+  children,
+}: {
+  label: string
+  icon: (props: { width?: number; height?: number }) => ReactNode
+  children: ReactNode
+}) {
   return (
-    <div className="border-border bg-bg min-w-0 border p-3">
-      <div className={LABEL}>{label}</div>
-      <div className="mt-1 text-[0.9rem] break-words">{children}</div>
+    <div className="border-border bg-bg flex min-w-0 items-start gap-3 rounded-xl border p-4">
+      <span className="bg-accent-tint text-accent flex size-11 shrink-0 items-center justify-center rounded-lg">
+        <Icon width={22} height={22} />
+      </span>
+      <div className="min-w-0">
+        <div className="text-text-muted text-[0.82rem]">{label}</div>
+        <div className="mt-0.5 text-[0.95rem] font-bold break-words">{children}</div>
+      </div>
     </div>
   )
+}
+
+/** "0 6 * * *" → "06:00"; anything that isn't a plain daily time is left as the backend wrote it. */
+function timeOfSchedule(schedule: string | null | undefined): string {
+  const parts = (schedule ?? '').trim().split(/\s+/)
+  if (parts.length >= 2 && /^\d{1,2}$/.test(parts[0]) && /^\d{1,2}$/.test(parts[1])) {
+    return `${parts[1].padStart(2, '0')}:${parts[0].padStart(2, '0')}`
+  }
+  return schedule?.trim() || '—'
 }
 
 function Numbers({ items }: { items: unknown[] | null | undefined }) {
@@ -111,6 +136,8 @@ export function CronJobDetailsView({
 }: CronJobDetailsViewProps) {
   const view = useCronJobDetail(jobKey)
   const [tab, setTab] = useState<'overview' | 'calls' | 'sync'>('overview')
+  const [syncPage, setSyncPage] = useState(1)
+  const [syncPageSize, setSyncPageSize] = useState(10)
   const isDesktop = useMediaQuery('(min-width: 768px)')
   const { detail, filters } = view
   const job = detail?.job ?? preview
@@ -163,6 +190,12 @@ export function CronJobDetailsView({
   const countOf = (tab: string) => (tab === '' ? counts?.all : counts?.[tab as 'done'])
   const runs = detail?.runs ?? []
   const syncRuns = detail?.sync_runs ?? []
+  const syncPages = Math.max(1, Math.ceil(syncRuns.length / syncPageSize))
+  const syncShown = Math.min(syncPage, syncPages)
+  const syncRows = syncRuns.slice(
+    (syncShown - 1) * syncPageSize,
+    syncShown * syncPageSize,
+  )
   const statusOptions: SelectOption[] = tabs.map((tab) => {
     const count = countOf(tab)
     const suffix =
@@ -241,11 +274,7 @@ export function CronJobDetailsView({
               >
                 {item.label}
                 {item.count !== null && (
-                  <span
-                    className={`rounded-full px-2 py-px text-[0.72rem] ${
-                      selected ? 'bg-accent text-white' : 'bg-surface text-text-muted'
-                    }`}
-                  >
+                  <span className="text-text-muted text-[0.85rem] font-semibold">
                     {item.count.toLocaleString('en-GB')}
                   </span>
                 )}
@@ -263,12 +292,18 @@ export function CronJobDetailsView({
           {tab === 'overview' && (
             <>
               {job.switched_on === false && job.off_reasons?.length ? (
-                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                <ul className="m-0 flex list-none flex-col gap-2 p-0">
                   {job.off_reasons.map((reason, index) => (
                     <li
                       key={index}
-                      className="bg-warning-bg text-warning w-fit max-w-full px-2.5 py-1 text-[0.82rem] font-medium"
+                      role="alert"
+                      className="border-warning/30 bg-warning-bg text-warning flex items-center gap-3 rounded-xl border px-4 py-3 text-[0.92rem] font-semibold"
                     >
+                      <AlertTriangleIcon
+                        width={22}
+                        height={22}
+                        className="text-danger shrink-0"
+                      />
                       {reason}
                     </li>
                   ))}
@@ -276,16 +311,27 @@ export function CronJobDetailsView({
               ) : null}
 
               {job.what && (
-                <div className="max-w-3xl">
-                  <div className={LABEL}>What this job does</div>
-                  <p className="m-0 mt-1 text-[0.92rem] leading-relaxed">{job.what}</p>
+                <div className="flex items-start gap-3">
+                  <span className="bg-accent-tint text-accent flex size-12 shrink-0 items-center justify-center rounded-lg">
+                    <LayersIcon width={24} height={24} />
+                  </span>
+                  <div className="max-w-3xl">
+                    <h3 className="m-0 text-[1.05rem] font-bold">What this job does</h3>
+                    <p className="text-text-muted m-0 mt-1 text-[0.92rem] leading-relaxed">
+                      {job.what}
+                    </p>
+                  </div>
                 </div>
               )}
 
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
-                <Fact label="Schedule">{job.when || '—'}</Fact>
-                <Fact label="Next run">{when(job.next_run_local)}</Fact>
-                <Fact label="Last called">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
+                <Fact label="Schedule" icon={CalendarIcon}>
+                  {job.when || '—'}
+                </Fact>
+                <Fact label="Next run" icon={PlayIcon}>
+                  {when(job.next_run_local)}
+                </Fact>
+                <Fact label="Last called" icon={ClockIcon}>
                   <span className="flex flex-wrap items-center gap-2">
                     {when(job.last_called_at)}
                     {job.last_status && (
@@ -295,32 +341,48 @@ export function CronJobDetailsView({
                     )}
                   </span>
                   {job.last_message && (
-                    <span className="text-text-muted mt-1 block text-[0.82rem]">
+                    <span className="text-text-muted mt-1 block text-[0.82rem] font-normal">
                       {job.last_message}
                     </span>
                   )}
                 </Fact>
-                <Fact label="Last success">{when(job.last_success_at)}</Fact>
-                <Fact label="Last 7 days">{sevenDaysText(job)}</Fact>
+                <Fact label="Last success" icon={CheckCircleIcon}>
+                  {when(job.last_success_at)}
+                </Fact>
+                <Fact label="Last 7 days" icon={BarChartIcon}>
+                  {sevenDaysText(job)}
+                </Fact>
               </div>
 
               {job.entries && job.entries.length > 0 && (
-                <div>
-                  <div className={LABEL}>Scheduled times</div>
-                  <ul className="m-0 mt-2 flex list-none flex-wrap gap-2 p-0">
+                <section
+                  aria-label="Scheduled times"
+                  className="border-border bg-bg rounded-xl border p-4"
+                >
+                  <h3 className="m-0 flex items-center gap-2 text-[1.05rem] font-bold">
+                    <CalendarIcon width={20} height={20} />
+                    Scheduled times ({job.entries.length})
+                  </h3>
+                  <ul className="m-0 mt-3 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3 p-0">
                     {job.entries.map((entry, index) => (
                       <li
                         key={index}
-                        className="border-border bg-bg flex max-w-full items-center gap-2 border px-2.5 py-1 text-[0.78rem]"
+                        title={entry.path ?? undefined}
+                        className="bg-surface flex items-center gap-3 rounded-lg px-4 py-3"
                       >
-                        <span className="font-mono break-all">{entry.path}</span>
-                        <span className="text-accent font-mono font-bold whitespace-nowrap">
-                          {entry.schedule}
+                        <ClockIcon
+                          width={20}
+                          height={20}
+                          className="text-accent shrink-0"
+                        />
+                        <span className="text-[0.95rem] font-bold">
+                          {timeOfSchedule(entry.schedule)}
+                          {/UTC/i.test(job.when ?? '') ? ' UTC' : ''}
                         </span>
                       </li>
                     ))}
                   </ul>
-                </div>
+                </section>
               )}
             </>
           )}
@@ -514,7 +576,7 @@ export function CronJobDetailsView({
                       </tr>
                     </thead>
                     <tbody>
-                      {syncRuns.map((run, index) => (
+                      {syncRows.map((run, index) => (
                         <tr
                           key={run.id ?? index}
                           className="even:bg-surface hover:bg-accent-tint/60"
@@ -549,6 +611,18 @@ export function CronJobDetailsView({
                     </tbody>
                   </table>
                 </div>
+                <PaginationFooter
+                  compact
+                  page={syncShown}
+                  pageSize={syncPageSize}
+                  total={syncRuns.length}
+                  totalPages={syncPages}
+                  onPageChange={setSyncPage}
+                  onPageSizeChange={(size) => {
+                    setSyncPageSize(size)
+                    setSyncPage(1)
+                  }}
+                />
               </section>
             </>
           )}

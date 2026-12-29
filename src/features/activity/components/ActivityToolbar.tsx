@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   CalendarIcon,
   ChevronDownIcon,
+  ListChecksIcon,
   SearchIcon,
   SlidersIcon,
   UserCogIcon,
@@ -131,17 +132,6 @@ export function ActivityToolbar({
               onChange={(range) => onChange(toDateFilters(range))}
             />
           </div>
-          <div className="w-40">
-            <SelectField
-              id="filter-kind"
-              label="Show"
-              hideLabel
-              compact
-              value={filters.kind}
-              options={KIND_OPTIONS}
-              onChange={(kind) => onChange({ kind: kind as ActivityKind })}
-            />
-          </div>
           <button
             type="button"
             aria-expanded={filtersOpen}
@@ -190,7 +180,15 @@ export function ActivityToolbar({
         }`}
       >
         <div className="-m-1 overflow-hidden p-1">
-          <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-3">
+            <SelectField
+              id="filter-kind"
+              label="Show"
+              icon={ListChecksIcon}
+              value={filters.kind}
+              options={KIND_OPTIONS}
+              onChange={(kind) => onChange({ kind: kind as ActivityKind })}
+            />
             <SearchableSelectField
               id="filter-user"
               label="User"

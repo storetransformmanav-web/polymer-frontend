@@ -419,6 +419,7 @@ describe('ActivityPage', () => {
       await screen.findByText('Manav viewed product 1')
       list.mockClear()
 
+      await user.click(screen.getByRole('button', { name: 'Filters' }))
       await user.selectOptions(screen.getByLabelText('Show'), 'changes')
       await waitFor(() =>
         expect(list).toHaveBeenCalledWith({ page: 1, page_size: 25, kind: 'changes' }),
