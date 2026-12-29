@@ -190,8 +190,12 @@ export function CronJobDetailsView({
   const offReasons = job.switched_on === false ? (job.off_reasons ?? []) : []
 
   return (
-    <div className="flex flex-col gap-4">
-      <article className={CARD}>
+    <div
+      className={`flex flex-col gap-4 ${tab === 'sync' ? 'lg:h-full lg:min-h-0' : ''}`}
+    >
+      <article
+        className={`${CARD} ${tab === 'sync' ? 'flex flex-col lg:min-h-0 lg:flex-1' : ''}`}
+      >
         <DetailsHeader
           visual={
             <HeaderTile>
@@ -224,14 +228,16 @@ export function CronJobDetailsView({
             offReasons.length > 0 ? (
               <p
                 role="alert"
-                className="border-warning/30 bg-warning-bg text-warning m-0 flex max-w-md items-center gap-2 rounded-lg border px-3 py-1.5 text-[0.76rem] leading-snug font-semibold"
+                className="border-warning/30 bg-warning-bg text-warning m-0 flex max-w-full min-w-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-[0.76rem] leading-snug font-semibold whitespace-nowrap"
               >
                 <AlertTriangleIcon
                   width={14}
                   height={14}
                   className="text-danger shrink-0"
                 />
-                <span>{offReasons.join(' ')}</span>
+                <span className="truncate" title={offReasons.join(' ')}>
+                  {offReasons.join(' ')}
+                </span>
               </p>
             ) : undefined
           }
@@ -275,7 +281,7 @@ export function CronJobDetailsView({
           id="cron-tabpanel"
           role="tabpanel"
           aria-labelledby={`cron-tab-${tab}`}
-          className="bg-surface flex flex-col gap-3 p-3 sm:p-4"
+          className={`bg-surface flex flex-col gap-3 p-3 sm:p-4 ${tab === 'sync' ? 'lg:min-h-0 lg:flex-1' : ''}`}
         >
           {tab === 'overview' && (
             <>
@@ -504,7 +510,10 @@ export function CronJobDetailsView({
 
           {tab === 'sync' && showSync && (
             <>
-              <section aria-label="Recent sync runs" className={`${CARD} flex flex-col`}>
+              <section
+                aria-label="Recent sync runs"
+                className={`${CARD} flex flex-col lg:min-h-0 lg:flex-1`}
+              >
                 <div className="border-border bg-accent-tint/40 border-b px-4 py-3">
                   <h2 className="m-0 text-[1rem]">Recent sync runs</h2>
                   <p className="text-text-muted m-0 mt-0.5 text-[0.78rem]">
@@ -512,17 +521,19 @@ export function CronJobDetailsView({
                     started.
                   </p>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="max-h-[min(70svh,720px)] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1">
                   <table className="w-full min-w-[760px] border-collapse text-[0.85rem]">
                     <thead>
                       <tr>
-                        <th className={TH}>Started at</th>
-                        <th className={TH}>Took</th>
-                        <th className={TH}>Status</th>
-                        <th className={TH}>Started by</th>
-                        <th className={`${TH} text-right`}>Records read</th>
-                        <th className={`${TH} text-right`}>Records written</th>
-                        <th className={TH}>Note</th>
+                        <th className={`${TH} sticky top-0`}>Started at</th>
+                        <th className={`${TH} sticky top-0`}>Took</th>
+                        <th className={`${TH} sticky top-0`}>Status</th>
+                        <th className={`${TH} sticky top-0`}>Started by</th>
+                        <th className={`${TH} sticky top-0 text-right`}>Records read</th>
+                        <th className={`${TH} sticky top-0 text-right`}>
+                          Records written
+                        </th>
+                        <th className={`${TH} sticky top-0`}>Note</th>
                       </tr>
                     </thead>
                     <tbody>
