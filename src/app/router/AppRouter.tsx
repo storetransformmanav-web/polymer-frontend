@@ -5,6 +5,7 @@ import { ActivityPage } from '../../features/activity/index.ts'
 import { AnalyticsPage } from '../../features/analytics/index.ts'
 import { AttendancePage } from '../../features/attendance/index.ts'
 import { CollectionsPage } from '../../features/collections/index.ts'
+import { CronJobsPage } from '../../features/cronJobs/index.ts'
 import { CustomersPage } from '../../features/customers/index.ts'
 import { DashboardPage } from '../../features/dashboard/index.ts'
 import { EmailTemplatesPage } from '../../features/emailTemplates/index.ts'
@@ -83,6 +84,8 @@ const router = createBrowserRouter([
           { path: 'hrms/settings', element: <HrSettingsPage /> },
           // HRMS → Email templates; `*` also serves /hrms/email-templates/<key> (one email).
           { path: 'hrms/email-templates/*', element: <EmailTemplatesPage /> },
+          // Cron → Cron jobs; `*` also serves /cron-jobs/<key> (one job, as a tab).
+          { path: 'cron-jobs/*', element: <CronJobsPage /> },
           // Sage 50 → Invoices (a group in the sidebar; more Sage pages can sit beside it). `*` lets
           // InvoicesPage also serve /sage/invoices/<number> and /sage/invoices/customer/<ref>.
           { path: 'sage/invoices/*', element: <InvoicesPage /> },

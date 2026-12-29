@@ -23,6 +23,13 @@ import {
   type EmailTemplateList,
 } from './emailTemplates.ts'
 import {
+  cronJobDetailSchema,
+  cronJobListSchema,
+  type CronJobDetail,
+  type CronJobDetailParams,
+  type CronJobList,
+} from './cronJobs.ts'
+import {
   emailLogDetailSchema,
   emailLogListSchema,
   emailLogTypesSchema,
@@ -255,6 +262,12 @@ import {
 export const ENDPOINTS = {
   /** `GET` the labels, groups, types and choices of a product's details and purchasing fields. */
   productDetailFields: '/product-details/fields',
+  cronJobs: {
+    /** `GET` every scheduled job: switched on or off, working or not. */
+    list: '/cron-jobs',
+    /** `GET` one job and the log of its calls. */
+    detail: (key: string) => `/cron-jobs/${encodeURIComponent(key)}`,
+  },
   emailLog: {
     /** `GET` one page of every email the CRM sent (or tried to), newest first. */
     list: '/email-log',
@@ -7581,6 +7594,16 @@ export const api = {
       await apiClient.post(ENDPOINTS.auth.logout, undefined, {
         headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined,
       })
+    },
+  },
+  cronJobs: {
+    async list(): Promise<CronJobList> {
+      return cronJobListSchema.parse(await apiClient.get(ENDPOINTS.cronJobs.list))
+    },
+
+    async detail(key: string, params: CronJobDetailParams): Promise<CronJobDetail> {
+      const data = await apiClient.get(ENDPOINTS.cronJobs.detail(key), { params })
+      return cronJobDetailSchema.parse(data).cron_job
     },
   },
   emailLog: {

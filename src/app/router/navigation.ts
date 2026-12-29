@@ -5,6 +5,7 @@ import {
   BoxesIcon,
   CalendarCheckIcon,
   CalendarIcon,
+  ClockIcon,
   DashboardIcon,
   FileTextIcon,
   InventoryIcon,
@@ -17,6 +18,7 @@ import {
   ProductsIcon,
   SlidersIcon,
   StoreIcon,
+  TimerIcon,
   UserCogIcon,
   UsersIcon,
   type IconProps,
@@ -156,6 +158,23 @@ export const NAV_ENTRIES: NavEntry[] = [
         icon: PoundIcon,
         fillHeight: true,
         badge: 'In Progress',
+      },
+    ],
+  },
+  {
+    // Cron: the scheduled jobs. Shown when `permissions.cron_jobs.view` is true (the admin and hr
+    // roles otherwise, as for any `adminOnly` page); `view: false` hides it.
+    label: 'Cron',
+    icon: TimerIcon,
+    items: [
+      {
+        to: '/cron-jobs',
+        label: 'Cron jobs',
+        area: 'cron_jobs',
+        grantArea: 'cron_jobs',
+        adminOnly: true,
+        icon: ClockIcon,
+        fillHeight: true,
       },
     ],
   },

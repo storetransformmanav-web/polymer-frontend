@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router-dom'
-import { AppBarSlot, RefreshSlot } from '../../components/ui/AppBarSlot.tsx'
+import { AppBarSlot, RefreshSlot, TitleSlot } from '../../components/ui/AppBarSlot.tsx'
 import { InfoIcon } from '../../components/ui/icons.tsx'
 import { SyncCollectionsButton } from '../../features/collections/index.ts'
 import { SyncCustomersButton } from '../../features/customers/index.ts'
@@ -81,6 +81,7 @@ export function AppBar() {
           </>
         )}
         {activeItem?.to === '/orders' && <OrdersDataNote />}
+        <TitleSlot />
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-3">
         <StoreClock />

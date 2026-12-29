@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 
 const SLOT_ID = 'app-bar-actions'
 export const REFRESH_SLOT_ID = 'app-bar-refresh'
+export const TITLE_SLOT_ID = 'app-bar-title'
 
 /**
  * The spot in the top bar, just before the global actions, where a page can put its own
@@ -18,6 +19,14 @@ export function AppBarSlot() {
  */
 export function RefreshSlot() {
   return <div id={REFRESH_SLOT_ID} className="flex items-center empty:hidden" />
+}
+
+/**
+ * The spot in the top bar right after the page's name, where a page can put a short notice (see
+ * `InAppBar`). It takes no room while nothing is in it.
+ */
+export function TitleSlot() {
+  return <div id={TITLE_SLOT_ID} className="flex min-w-0 items-center empty:hidden" />
 }
 
 /**
