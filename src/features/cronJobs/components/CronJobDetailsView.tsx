@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Badge } from '../../../components/ui/Badge.tsx'
+import { KpiCards } from '../../../components/ui/KpiCards.tsx'
 import { DateRangePicker } from '../../../components/ui/DateRangePicker.tsx'
 import {
   DetailsHeader,
@@ -15,6 +16,8 @@ import {
   ClockIcon,
   LayersIcon,
   ListChecksIcon,
+  MailIcon,
+  PhoneIcon,
   PlayIcon,
   RefreshIcon,
   XIcon,
@@ -47,37 +50,6 @@ const TAB_LABELS: Record<string, string> = {
   partial: 'Partly done',
   skipped: 'Skipped',
   failed: 'Failed',
-}
-
-function Fact({
-  label,
-  icon: Icon,
-  children,
-}: {
-  label: string
-  icon: (props: { width?: number; height?: number }) => ReactNode
-  children: ReactNode
-}) {
-  return (
-    <div className="border-border bg-bg flex min-w-0 items-start gap-3 rounded-xl border p-4">
-      <span className="bg-accent-tint text-accent flex size-11 shrink-0 items-center justify-center rounded-lg">
-        <Icon width={22} height={22} />
-      </span>
-      <div className="min-w-0">
-        <div className="text-text-muted text-[0.82rem]">{label}</div>
-        <div className="mt-0.5 text-[0.95rem] font-bold break-words">{children}</div>
-      </div>
-    </div>
-  )
-}
-
-/** "0 6 * * *" → "06:00"; anything that isn't a plain daily time is left as the backend wrote it. */
-function timeOfSchedule(schedule: string | null | undefined): string {
-  const parts = (schedule ?? '').trim().split(/\s+/)
-  if (parts.length >= 2 && /^\d{1,2}$/.test(parts[0]) && /^\d{1,2}$/.test(parts[1])) {
-    return `${parts[1].padStart(2, '0')}:${parts[0].padStart(2, '0')}`
-  }
-  return schedule?.trim() || '—'
 }
 
 function Numbers({ items }: { items: unknown[] | null | undefined }) {
@@ -135,7 +107,7 @@ export function CronJobDetailsView({
   onLoaded,
 }: CronJobDetailsViewProps) {
   const view = useCronJobDetail(jobKey)
-  const [tab, setTab] = useState<'overview' | 'calls' | 'sync'>('overview')
+  const [tab, setTab] = useState<'overview' | 'sync'>('overview')
   const [syncPage, setSyncPage] = useState(1)
   const [syncPageSize, setSyncPageSize] = useState(10)
   const isDesktop = useMediaQuery('(min-width: 768px)')
@@ -209,12 +181,13 @@ export function CronJobDetailsView({
 
   const showSync = job.group === 'shopify_sync' || syncRuns.length > 0
   const tabList = [
-    { id: 'overview' as const, label: 'Overview', count: null as number | null },
-    { id: 'calls' as const, label: 'Calls', count: counts?.all ?? null },
+    { id: 'overview' as const, label: 'Overview', count: counts?.all ?? null },
     ...(showSync
       ? [{ id: 'sync' as const, label: 'Sync runs', count: syncRuns.length }]
       : []),
   ]
+
+  const offReasons = job.switched_on === false ? (job.off_reasons ?? []) : []
 
   return (
     <div className="flex flex-col gap-4">
@@ -246,6 +219,21 @@ export function CronJobDetailsView({
                 </HeaderChip>
               )}
             </>
+          }
+          actions={
+            offReasons.length > 0 ? (
+              <p
+                role="alert"
+                className="border-warning/30 bg-warning-bg text-warning m-0 flex max-w-md items-center gap-2 rounded-lg border px-3 py-1.5 text-[0.76rem] leading-snug font-semibold"
+              >
+                <AlertTriangleIcon
+                  width={14}
+                  height={14}
+                  className="text-danger shrink-0"
+                />
+                <span>{offReasons.join(' ')}</span>
+              </p>
+            ) : undefined
           }
           onBack={onBack}
         />
@@ -287,269 +275,231 @@ export function CronJobDetailsView({
           id="cron-tabpanel"
           role="tabpanel"
           aria-labelledby={`cron-tab-${tab}`}
-          className="bg-surface flex flex-col gap-5 p-4 sm:p-5"
+          className="bg-surface flex flex-col gap-3 p-3 sm:p-4"
         >
           {tab === 'overview' && (
             <>
-              {job.switched_on === false && job.off_reasons?.length ? (
-                <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                  {job.off_reasons.map((reason, index) => (
-                    <li
-                      key={index}
-                      role="alert"
-                      className="border-warning/30 bg-warning-bg text-warning flex items-center gap-3 rounded-xl border px-4 py-3 text-[0.92rem] font-semibold"
-                    >
-                      <AlertTriangleIcon
-                        width={22}
-                        height={22}
-                        className="text-danger shrink-0"
-                      />
-                      {reason}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-
               {job.what && (
-                <div className="flex items-start gap-3">
-                  <span className="bg-accent-tint text-accent flex size-12 shrink-0 items-center justify-center rounded-lg">
-                    <LayersIcon width={24} height={24} />
+                <div className="border-border bg-bg flex items-center gap-2.5 rounded-xl border px-3 py-2">
+                  <span className="bg-accent-tint text-accent flex size-8 shrink-0 items-center justify-center rounded-lg">
+                    <LayersIcon width={16} height={16} />
                   </span>
-                  <div className="max-w-3xl">
-                    <h3 className="m-0 text-[1.05rem] font-bold">What this job does</h3>
-                    <p className="text-text-muted m-0 mt-1 text-[0.92rem] leading-relaxed">
+                  <div className="min-w-0">
+                    <h3 className="m-0 text-[0.88rem] font-bold">What this job does</h3>
+                    <p className="text-text-muted m-0 text-[0.78rem] leading-snug">
                       {job.what}
                     </p>
                   </div>
                 </div>
               )}
 
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
-                <Fact label="Schedule" icon={CalendarIcon}>
-                  {job.when || '—'}
-                </Fact>
-                <Fact label="Next run" icon={PlayIcon}>
-                  {when(job.next_run_local)}
-                </Fact>
-                <Fact label="Last called" icon={ClockIcon}>
-                  <span className="flex flex-wrap items-center gap-2">
-                    {when(job.last_called_at)}
-                    {job.last_status && (
-                      <Badge tone={runTone(job.last_status)}>
-                        {plainWord(job.last_status)}
-                      </Badge>
-                    )}
-                  </span>
-                  {job.last_message && (
-                    <span className="text-text-muted mt-1 block text-[0.82rem] font-normal">
-                      {job.last_message}
-                    </span>
-                  )}
-                </Fact>
-                <Fact label="Last success" icon={CheckCircleIcon}>
-                  {when(job.last_success_at)}
-                </Fact>
-                <Fact label="Last 7 days" icon={BarChartIcon}>
-                  {sevenDaysText(job)}
-                </Fact>
-              </div>
-
-              {job.entries && job.entries.length > 0 && (
-                <section
-                  aria-label="Scheduled times"
-                  className="border-border bg-bg rounded-xl border p-4"
-                >
-                  <h3 className="m-0 flex items-center gap-2 text-[1.05rem] font-bold">
-                    <CalendarIcon width={20} height={20} />
-                    Scheduled times ({job.entries.length})
-                  </h3>
-                  <ul className="m-0 mt-3 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3 p-0">
-                    {job.entries.map((entry, index) => (
-                      <li
-                        key={index}
-                        title={entry.path ?? undefined}
-                        className="bg-surface flex items-center gap-3 rounded-lg px-4 py-3"
-                      >
-                        <ClockIcon
-                          width={20}
-                          height={20}
-                          className="text-accent shrink-0"
-                        />
-                        <span className="text-[0.95rem] font-bold">
-                          {timeOfSchedule(entry.schedule)}
-                          {/UTC/i.test(job.when ?? '') ? ' UTC' : ''}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
+              <KpiCards
+                compact
+                oneRowFromLg
+                items={[
+                  { label: 'Schedule', value: job.when || '—', icon: CalendarIcon },
+                  { label: 'Next run', value: when(job.next_run_local), icon: PlayIcon },
+                  {
+                    label: 'Last called',
+                    value: when(job.last_called_at),
+                    note: job.last_status ? plainWord(job.last_status) : undefined,
+                    hint: job.last_message || undefined,
+                    icon: ClockIcon,
+                  },
+                  {
+                    label: 'Last success',
+                    value: when(job.last_success_at),
+                    icon: CheckCircleIcon,
+                  },
+                  { label: 'Last 7 days', value: sevenDaysText(job), icon: BarChartIcon },
+                ]}
+              />
             </>
           )}
 
-          {tab === 'calls' && (
-            <section aria-label="Calls of this job" className={`${CARD} flex flex-col`}>
-              <div className="border-border flex flex-wrap items-center gap-3 border-b p-3 sm:px-4">
-                <div className="w-full sm:w-56">
-                  <SelectField
-                    id="cron-run-status"
-                    label="Status"
-                    hideLabel
-                    compact
-                    value={filters.status}
-                    options={statusOptions}
-                    onChange={(status) =>
-                      view.setFilters({ status: status as typeof filters.status })
-                    }
-                  />
-                </div>
-                <span className="text-text flex items-center gap-1.5 text-[0.82rem] font-semibold whitespace-nowrap">
-                  <CalendarIcon width={16} height={16} className="text-text-muted" />
-                  Called date
-                </span>
-                <div className="min-w-0">
-                  <DateRangePicker
-                    label="Called date (UK time)"
-                    from={filters.from}
-                    to={filters.to}
-                    onChange={({ from, to }) => view.setFilters({ from, to })}
-                  />
-                </div>
-                <label className="flex cursor-pointer items-center gap-2 text-[0.84rem]">
-                  <input
-                    type="checkbox"
-                    checked={!filters.includeTests}
-                    onChange={(event) =>
-                      view.setFilters({ includeTests: !event.target.checked })
-                    }
-                    className="accent-accent h-4 w-4"
-                  />
-                  Hide manual test calls
-                </label>
-                <button
-                  type="button"
-                  onClick={view.resetFilters}
-                  disabled={!view.hasFilters}
-                  className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
-                    view.hasFilters
-                      ? 'border-danger text-danger hover:bg-danger-bg'
-                      : 'border-border text-text-muted hover:border-danger hover:text-danger'
-                  }`}
-                >
-                  <XIcon width={14} height={14} />
-                  Clear All
-                </button>
-              </div>
-
-              {view.error ? (
-                <div className="text-text-muted flex flex-col items-center gap-3 px-4 py-12 text-center text-[0.9rem]">
-                  <p className="text-text m-0 font-semibold">
-                    Couldn&apos;t load the calls
-                  </p>
-                  <p className="m-0">{view.error}</p>
+          {tab === 'overview' && (
+            <>
+              <hr className="border-border m-0" />
+              <section aria-label="Calls of this job" className={`${CARD} flex flex-col`}>
+                <h3 className="border-border m-0 flex items-center gap-2 border-b px-3 py-2 text-[0.9rem] font-bold">
+                  <PhoneIcon width={16} height={16} className="text-accent" />
+                  Calls ({(counts?.all ?? 0).toLocaleString('en-GB')})
+                </h3>
+                <div className="border-border flex flex-wrap items-center gap-3 border-b p-3 sm:px-4">
+                  <div className="border-border bg-bg focus-within:border-accent hover:border-accent flex h-10 w-full items-center rounded-lg border pl-3 transition-colors sm:w-72 [&_select]:border-transparent [&_select]:bg-transparent">
+                    <SelectField
+                      id="cron-run-status"
+                      label="Status"
+                      icon={ListChecksIcon}
+                      inline
+                      value={filters.status}
+                      options={statusOptions}
+                      onChange={(status) =>
+                        view.setFilters({ status: status as typeof filters.status })
+                      }
+                    />
+                  </div>
+                  <div className="border-border bg-bg hover:border-accent focus-within:border-accent flex h-10 min-w-0 items-center gap-2 rounded-lg border pl-3 transition-colors [&_[role=group]>div:first-child]:border-transparent! [&_[role=group]>div:first-child]:outline-none!">
+                    <span className="text-text flex items-center gap-1.5 text-[0.82rem] font-semibold whitespace-nowrap">
+                      <CalendarIcon width={16} height={16} className="text-text-muted" />
+                      Called date:
+                    </span>
+                    <DateRangePicker
+                      label="Called date (UK time)"
+                      from={filters.from}
+                      to={filters.to}
+                      onChange={({ from, to }) => view.setFilters({ from, to })}
+                    />
+                  </div>
+                  <label className="flex cursor-pointer items-center gap-2 text-[0.84rem]">
+                    <input
+                      type="checkbox"
+                      checked={!filters.includeTests}
+                      onChange={(event) =>
+                        view.setFilters({ includeTests: !event.target.checked })
+                      }
+                      className="accent-accent h-4 w-4"
+                    />
+                    Hide manual test calls
+                  </label>
                   <button
                     type="button"
-                    onClick={view.retry}
-                    className="border-border bg-bg text-text hover:border-accent cursor-pointer rounded-lg border px-4 py-2 text-[0.82rem] font-semibold"
+                    onClick={view.resetFilters}
+                    disabled={!view.hasFilters}
+                    className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+                      view.hasFilters
+                        ? 'border-danger text-danger hover:bg-danger-bg'
+                        : 'border-border text-text-muted hover:border-danger hover:text-danger'
+                    }`}
                   >
-                    Try again
+                    <XIcon width={14} height={14} />
+                    Clear All
                   </button>
                 </div>
-              ) : !view.isPending && runs.length === 0 ? (
-                <p className="text-text-muted m-0 px-4 py-12 text-center text-[0.9rem]">
-                  {view.hasFilters
-                    ? 'No calls match these filters.'
-                    : 'This job has not been called yet.'}
-                </p>
-              ) : isDesktop ? (
-                <div
-                  aria-busy={view.isPending}
-                  className="max-h-[min(70svh,720px)] overflow-auto"
-                >
-                  <table
-                    className={`w-full min-w-[860px] border-collapse text-[0.85rem] transition-opacity ${dim}`}
-                  >
-                    <thead>
-                      <tr>
-                        <th className={`${TH} sticky top-0`}>Called at</th>
-                        <th className={`${TH} sticky top-0`}>Took</th>
-                        <th className={`${TH} sticky top-0`}>Status</th>
-                        <th className={`${TH} sticky top-0`}>Message</th>
-                        <th className={`${TH} sticky top-0`}>Numbers</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {view.isPending
-                        ? Array.from({ length: 6 }, (_, row) => (
-                            <tr key={row} aria-hidden="true">
-                              {Array.from({ length: 5 }, (_, cell) => (
-                                <td key={cell} className={TD}>
-                                  <div className="bg-border/70 h-4 w-full max-w-28 animate-pulse rounded" />
-                                </td>
-                              ))}
-                            </tr>
-                          ))
-                        : runs.map((run) => (
-                            <tr
-                              key={run.id}
-                              className="even:bg-surface hover:bg-accent-tint/60"
-                            >
-                              <td className={`${TD} whitespace-nowrap`}>
-                                {when(run.called_at)}
-                                {run.test && <TestTag />}
-                              </td>
-                              <td className={`${TD} whitespace-nowrap`}>
-                                {took(run.seconds)}
-                              </td>
-                              <td className={TD}>
-                                <Badge tone={runTone(run.status)}>{runLabel(run)}</Badge>
-                              </td>
-                              <td className={`${TD} max-w-md`}>{run.message || '—'}</td>
-                              <td className={TD}>
-                                <Numbers items={run.numbers} />
-                              </td>
-                            </tr>
-                          ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <ul className={`flex flex-col gap-2.5 p-3 ${dim}`}>
-                  {runs.map((run) => (
-                    <li
-                      key={run.id}
-                      className="border-border bg-bg flex flex-col gap-1.5 rounded-xl border p-3"
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="text-[0.85rem] font-semibold">
-                          {when(run.called_at)}
-                          {run.test && <TestTag />}
-                        </span>
-                        <Badge tone={runTone(run.status)}>{runLabel(run)}</Badge>
-                      </span>
-                      <span className="text-text-muted text-[0.78rem]">
-                        Took {took(run.seconds)}
-                      </span>
-                      {run.message && (
-                        <span className="text-[0.85rem]">{run.message}</span>
-                      )}
-                      <Numbers items={run.numbers} />
-                    </li>
-                  ))}
-                </ul>
-              )}
 
-              {detail && detail.total > 0 && (
-                <PaginationFooter
-                  page={detail.page}
-                  pageSize={filters.pageSize}
-                  total={detail.total}
-                  totalPages={detail.total_pages}
-                  onPageChange={(page) => view.setFilters({ page })}
-                  onPageSizeChange={(pageSize) => view.setFilters({ pageSize })}
-                />
-              )}
-            </section>
+                {view.error ? (
+                  <div className="text-text-muted flex flex-col items-center gap-3 px-4 py-12 text-center text-[0.9rem]">
+                    <p className="text-text m-0 font-semibold">
+                      Couldn&apos;t load the calls
+                    </p>
+                    <p className="m-0">{view.error}</p>
+                    <button
+                      type="button"
+                      onClick={view.retry}
+                      className="border-border bg-bg text-text hover:border-accent cursor-pointer rounded-lg border px-4 py-2 text-[0.82rem] font-semibold"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : !view.isPending && runs.length === 0 ? (
+                  <div className="bg-accent-tint/40 flex flex-col items-center gap-2 px-4 py-12 text-center">
+                    <span className="bg-accent-tint text-accent flex size-16 items-center justify-center rounded-2xl">
+                      <MailIcon width={32} height={32} />
+                    </span>
+                    <p className="m-0 mt-1 text-[1.05rem] font-bold">
+                      {view.hasFilters
+                        ? 'No calls match these filters.'
+                        : 'This job has not been called yet.'}
+                    </p>
+                    {!view.hasFilters && (
+                      <p className="text-text-muted m-0 text-[0.88rem]">
+                        When the cron job runs (manually or on schedule), the call details
+                        will appear here.
+                      </p>
+                    )}
+                  </div>
+                ) : isDesktop ? (
+                  <div
+                    aria-busy={view.isPending}
+                    className="max-h-[min(70svh,720px)] overflow-auto"
+                  >
+                    <table
+                      className={`w-full min-w-[860px] border-collapse text-[0.85rem] transition-opacity ${dim}`}
+                    >
+                      <thead>
+                        <tr>
+                          <th className={`${TH} sticky top-0`}>Called at</th>
+                          <th className={`${TH} sticky top-0`}>Took</th>
+                          <th className={`${TH} sticky top-0`}>Status</th>
+                          <th className={`${TH} sticky top-0`}>Message</th>
+                          <th className={`${TH} sticky top-0`}>Numbers</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {view.isPending
+                          ? Array.from({ length: 6 }, (_, row) => (
+                              <tr key={row} aria-hidden="true">
+                                {Array.from({ length: 5 }, (_, cell) => (
+                                  <td key={cell} className={TD}>
+                                    <div className="bg-border/70 h-4 w-full max-w-28 animate-pulse rounded" />
+                                  </td>
+                                ))}
+                              </tr>
+                            ))
+                          : runs.map((run) => (
+                              <tr
+                                key={run.id}
+                                className="even:bg-surface hover:bg-accent-tint/60"
+                              >
+                                <td className={`${TD} whitespace-nowrap`}>
+                                  {when(run.called_at)}
+                                  {run.test && <TestTag />}
+                                </td>
+                                <td className={`${TD} whitespace-nowrap`}>
+                                  {took(run.seconds)}
+                                </td>
+                                <td className={TD}>
+                                  <Badge tone={runTone(run.status)}>
+                                    {runLabel(run)}
+                                  </Badge>
+                                </td>
+                                <td className={`${TD} max-w-md`}>{run.message || '—'}</td>
+                                <td className={TD}>
+                                  <Numbers items={run.numbers} />
+                                </td>
+                              </tr>
+                            ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <ul className={`flex flex-col gap-2.5 p-3 ${dim}`}>
+                    {runs.map((run) => (
+                      <li
+                        key={run.id}
+                        className="border-border bg-bg flex flex-col gap-1.5 rounded-xl border p-3"
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-[0.85rem] font-semibold">
+                            {when(run.called_at)}
+                            {run.test && <TestTag />}
+                          </span>
+                          <Badge tone={runTone(run.status)}>{runLabel(run)}</Badge>
+                        </span>
+                        <span className="text-text-muted text-[0.78rem]">
+                          Took {took(run.seconds)}
+                        </span>
+                        {run.message && (
+                          <span className="text-[0.85rem]">{run.message}</span>
+                        )}
+                        <Numbers items={run.numbers} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {detail && detail.total > 0 && (
+                  <PaginationFooter
+                    page={detail.page}
+                    pageSize={filters.pageSize}
+                    total={detail.total}
+                    totalPages={detail.total_pages}
+                    onPageChange={(page) => view.setFilters({ page })}
+                    onPageSizeChange={(pageSize) => view.setFilters({ pageSize })}
+                  />
+                )}
+              </section>
+            </>
           )}
 
           {tab === 'sync' && showSync && (

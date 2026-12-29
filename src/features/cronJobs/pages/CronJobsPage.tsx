@@ -17,7 +17,7 @@ const PASSWORD_MESSAGE =
   'Scheduled jobs are refused: the cron password is not set on the server.'
 // From `lg` the page fills the window (`fillHeight`): the table scrolls in its own box and an opened
 // job's page scrolls inside this one.
-const SCROLL_VIEW = 'relative flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto'
+const SCROLL_VIEW = 'relative lg:min-h-0 lg:flex-1 lg:overflow-y-auto'
 
 interface JobTab {
   key: string
