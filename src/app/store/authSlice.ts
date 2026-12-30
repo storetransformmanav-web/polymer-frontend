@@ -461,6 +461,13 @@ const authSlice = createSlice({
         state.session.user = { ...state.session.user, pin_change_required: false }
       }
     },
+    /** The person saved their own name on My profile: the sidebar and top bar follow at once. */
+    sessionNameChanged(state, action: PayloadAction<{ full_name: string }>) {
+      const name = action.payload.full_name.trim()
+      if (state.session && name) {
+        state.session.user = { ...state.session.user, full_name: name }
+      }
+    },
     /** The server's idle limit (in minutes) changed — `GET /auth/csrf` said so while signed in. */
     idleTimeoutUpdated(state, action: PayloadAction<number>) {
       if (state.session && state.session.idleTimeoutMinutes !== action.payload) {
@@ -535,6 +542,7 @@ export const {
   rememberMeChanged,
   sessionCleared,
   sessionEnded,
+  sessionNameChanged,
   sessionSwitched,
 } = authSlice.actions
 export const authReducer = authSlice.reducer

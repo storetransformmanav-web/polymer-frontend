@@ -141,3 +141,22 @@ describe('the session date', () => {
     expect(await sessionExpiry('soon')).toBe(new Date(NOW).toISOString())
   })
 })
+
+describe('sessionNameChanged', () => {
+  it('puts a saved profile name into the signed-in user', async () => {
+    const { authReducer, sessionNameChanged } = await import('./authSlice.ts')
+    const base = authReducer(undefined, { type: 'init' })
+    const state = {
+      ...base,
+      session: {
+        expiresAt: '2099-01-01T00:00:00Z',
+        user: { id: 'u1', email: 'a@example.com', full_name: 'Old Name', role: 'admin' },
+      },
+    } as unknown as typeof base
+    const next = authReducer(state, sessionNameChanged({ full_name: ' New Name ' }))
+    expect(next.session?.user.full_name).toBe('New Name')
+    expect(
+      authReducer(state, sessionNameChanged({ full_name: '  ' })).session?.user.full_name,
+    ).toBe('Old Name')
+  })
+})
