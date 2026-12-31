@@ -1,4 +1,5 @@
 import { ChangeLine } from './ChangeLine.tsx'
+import { ImageStrip } from './ChangedImages.tsx'
 import { Highlight } from '../../../components/ui/Highlight.tsx'
 import { Fragment, useState, type ReactNode } from 'react'
 import { ActivityDetailsPanel } from './ActivityDetailsPanel.tsx'
@@ -11,7 +12,12 @@ import { ROW_ACTION, ROW_ACTION_ICON } from '../../../components/ui/rowActions.t
 import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
 import type { ActivityItem } from '../../../lib/api/endpoints.ts'
 import { formatDateTimeAmPm, formatTimestamp, initials } from '../../../lib/format.ts'
-import { actionLabel, readableSummary, actorName } from '../utils/format.ts'
+import {
+  actionLabel,
+  changedImages,
+  readableSummary,
+  actorName,
+} from '../utils/format.ts'
 
 const TH_BASE =
   'text-text border-border-strong bg-table-head sticky top-0 z-[1] border-b px-3.5 py-3 text-[0.7rem] font-bold tracking-wide whitespace-nowrap uppercase backdrop-blur'
@@ -47,9 +53,23 @@ function Avatar({ name }: { name: string }) {
 }
 
 /** The "What changed" column: up to two changes as label / old → new, "+N more" for the rest. */
-function ChangeCell({ lines }: { lines: string[] | null | undefined }) {
-  const all = (lines ?? []).filter((line) => line.trim() !== '')
-  if (all.length === 0) return <span className="text-text-muted">—</span>
+function ChangeCell({
+  lines,
+  changes,
+  interactive = true,
+}: {
+  lines: string[] | null | undefined
+  changes?: unknown
+  interactive?: boolean
+}) {
+  const images = changedImages(changes)
+  const pictureUrls = [...images.added, ...images.removed]
+  // A sentence that only repeats picture addresses is replaced by the small pictures.
+  const all = (lines ?? []).filter(
+    (line) => line.trim() !== '' && !pictureUrls.some((url) => line.includes(url)),
+  )
+  if (all.length === 0 && pictureUrls.length === 0)
+    return <span className="text-text-muted">—</span>
   const shown = all.slice(0, 2)
   return (
     <span className="flex w-72 flex-col gap-1.5 whitespace-normal 2xl:w-96">
@@ -64,6 +84,18 @@ function ChangeCell({ lines }: { lines: string[] | null | undefined }) {
           +{all.length - shown.length} more
         </span>
       )}
+      <ImageStrip
+        label="Added"
+        urls={images.added}
+        tone="text-success"
+        interactive={interactive}
+      />
+      <ImageStrip
+        label="Removed"
+        urls={images.removed}
+        tone="text-danger"
+        interactive={interactive}
+      />
     </span>
   )
 }
@@ -177,7 +209,11 @@ export function ActivityList({
                         <span className="line-clamp-2 text-[0.88rem] font-semibold">
                           <Highlight text={readableSummary(item.summary, item.action)} />
                         </span>
-                        <ChangeCell lines={item.change_lines} />
+                        <ChangeCell
+                          lines={item.change_lines}
+                          changes={item.changes}
+                          interactive={false}
+                        />
                         <span className="text-text-muted truncate text-[0.78rem]">
                           {name} · {formatTimestamp(item.time)}
                         </span>
@@ -284,7 +320,7 @@ export function ActivityList({
                         </span>
                       </td>
                       <td className={`${TD} align-top`}>
-                        <ChangeCell lines={item.change_lines} />
+                        <ChangeCell lines={item.change_lines} changes={item.changes} />
                       </td>
                       <td className={`${TD} ${FROM_2XL}`}>
                         <span className="flex min-w-0 flex-col">

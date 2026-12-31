@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { PictureDialog } from './ChangedImages.tsx'
 import type { ActivityItem } from '../../../lib/api/endpoints.ts'
-import { detailLines } from '../utils/format.ts'
+import { changedImages, detailLines } from '../utils/format.ts'
 
 const DASH = <span className="text-text-muted">—</span>
 
@@ -27,6 +28,45 @@ function Block({
   )
 }
 
+function Thumbs({ label, urls, tone }: { label: string; urls: string[]; tone: string }) {
+  const [open, setOpen] = useState<string | null>(null)
+  if (urls.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className={`text-[0.72rem] font-semibold ${tone}`}>
+        {label} ({urls.length})
+      </span>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {urls.map((url, index) => (
+          <li key={url}>
+            <button
+              type="button"
+              onClick={() => setOpen(url)}
+              aria-label={`View ${label.toLowerCase()} picture ${index + 1}`}
+              className="focus-visible:outline-accent cursor-zoom-in rounded-md focus-visible:outline-2"
+            >
+              <img
+                src={url}
+                alt=""
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="border-border bg-surface size-12 rounded-md border object-contain"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {open ? (
+        <PictureDialog
+          title={`${label} picture`}
+          url={open}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
 const text = (value: string | null | undefined) =>
   value && value.trim() !== '' ? (
     <span className="text-[0.85rem] font-medium break-words">{value}</span>
@@ -41,6 +81,8 @@ const text = (value: string | null | undefined) =>
  */
 export function ActivityDetailsPanel({ item, id }: { item: ActivityItem; id: string }) {
   const lines = detailLines(item.details)
+  const images = changedImages(item.changes)
+  const hasImages = images.added.length > 0 || images.removed.length > 0
 
   return (
     <div
@@ -54,6 +96,12 @@ export function ActivityDetailsPanel({ item, id }: { item: ActivityItem; id: str
         <Block label="Entity type">{text(item.entity_type)}</Block>
         <Block label="Entity ID">{text(item.entity_id)}</Block>
         <Block label="Entity label">{text(item.entity_label)}</Block>
+        {hasImages ? (
+          <Block label="Images" wide>
+            <Thumbs label="Added" urls={images.added} tone="text-success" />
+            <Thumbs label="Removed" urls={images.removed} tone="text-danger" />
+          </Block>
+        ) : null}
         <Block label="Details" wide>
           {lines.length === 0 ? (
             DASH

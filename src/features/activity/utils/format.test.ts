@@ -50,3 +50,21 @@ describe('readableSummary', () => {
     expect(readableSummary('4add01767c7d-1228e801-88b1-4b0d-a4ec', 'sync')).not.toBe('')
   })
 })
+
+describe('changedImages', () => {
+  it('lists the pictures added and removed, safe addresses only, each once', async () => {
+    const { changedImages } = await import('./format.ts')
+    const shot = 'https://cdn.example.com/files/a.png?v=1'
+    expect(
+      changedImages({
+        media_add: {
+          from: null,
+          to: [shot, shot, 'javascript:alert(1).png', 'https://x.example/doc.pdf'],
+        },
+        media_remove: { from: ['https://cdn.example.com/b.jpg'], to: null },
+        title: { from: 'Old', to: 'New' },
+      }),
+    ).toEqual({ added: [shot], removed: ['https://cdn.example.com/b.jpg'] })
+    expect(changedImages(null)).toEqual({ added: [], removed: [] })
+  })
+})

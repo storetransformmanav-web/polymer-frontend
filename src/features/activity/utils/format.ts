@@ -1,3 +1,4 @@
+import { safeUrl } from '../../../lib/safeUrl.ts'
 import type { BadgeTone } from '../../../components/ui/Badge.tsx'
 import type { ActivityItem } from '../../../lib/api/endpoints.ts'
 
@@ -113,4 +114,51 @@ export function detailLines(
       .slice(0, 40)
   }
   return [{ label: path.map(keyWords).join(' · '), value: String(value) }]
+}
+
+export interface ChangedImages {
+  added: string[]
+  removed: string[]
+}
+
+const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|avif|bmp|svg)$/i
+
+/** Every http(s) address in a value (text, list or object) whose file is a picture. */
+function imageAddresses(value: unknown, depth = 0): string[] {
+  if (depth > 4 || value === null || value === undefined) return []
+  if (typeof value === 'string') {
+    const url = safeUrl(value.trim())
+    if (!url) return []
+    try {
+      return IMAGE_FILE.test(new URL(url).pathname) ? [url] : []
+    } catch {
+      return []
+    }
+  }
+  if (Array.isArray(value))
+    return value.flatMap((entry) => imageAddresses(entry, depth + 1))
+  if (typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).flatMap((entry) =>
+      imageAddresses(entry, depth + 1),
+    )
+  }
+  return []
+}
+
+/**
+ * The pictures an entry's `changes` added (the `to` side) or took away (the `from` side), each
+ * address once, safe http(s) only — so the accordion can show them as small pictures.
+ */
+export function changedImages(changes: unknown): ChangedImages {
+  const added: string[] = []
+  const removed: string[] = []
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes))
+    return { added, removed }
+  for (const change of Object.values(changes as Record<string, unknown>)) {
+    if (!change || typeof change !== 'object' || Array.isArray(change)) continue
+    const { to, from } = change as { to?: unknown; from?: unknown }
+    for (const url of imageAddresses(to)) if (!added.includes(url)) added.push(url)
+    for (const url of imageAddresses(from)) if (!removed.includes(url)) removed.push(url)
+  }
+  return { added: added.slice(0, 20), removed: removed.slice(0, 20) }
 }
