@@ -72,7 +72,7 @@ function ChangeCell({
     return <span className="text-text-muted">—</span>
   const shown = all.slice(0, 2)
   return (
-    <span className="flex w-72 flex-col gap-1.5 whitespace-normal 2xl:w-96">
+    <span className="flex w-72 flex-col gap-1.5 whitespace-normal 2xl:w-80">
       {shown.map((line, index) => (
         <ChangeLine key={index} line={line} />
       ))}
@@ -253,7 +253,7 @@ export function ActivityList({
             <th className={TH}>Time</th>
             <th className={TH}>User</th>
             <th className={TH}>Action</th>
-            <th className={TH}>Summary</th>
+            <th className={`${TH} w-full min-w-48`}>Summary</th>
             <th className={TH}>What changed</th>
             <th className={`${TH} ${FROM_2XL}`}>Device</th>
             <th className={TH_CENTER}>Details</th>
@@ -311,15 +311,15 @@ export function ActivityList({
                           {actionLabel(item.action)}
                         </span>
                       </td>
-                      <td className={TD}>
+                      <td className={`${TD} w-full max-w-0 min-w-48`}>
                         <span
-                          className="block max-w-72 truncate 2xl:max-w-md"
+                          className="block truncate"
                           title={readableSummary(item.summary, item.action)}
                         >
                           <Highlight text={readableSummary(item.summary, item.action)} />
                         </span>
                       </td>
-                      <td className={`${TD} align-top`}>
+                      <td className={TD}>
                         <ChangeCell lines={item.change_lines} changes={item.changes} />
                       </td>
                       <td className={`${TD} ${FROM_2XL}`}>
