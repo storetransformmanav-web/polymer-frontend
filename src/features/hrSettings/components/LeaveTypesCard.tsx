@@ -21,7 +21,7 @@ import { DeleteLeaveTypeDialog } from './DeleteLeaveTypeDialog.tsx'
 import { EditLeaveTypeDialog } from './EditLeaveTypeDialog.tsx'
 import { ADD_BUTTON, CARD, CARD_TITLE, HeadingTile, MUTED } from './SettingsCard.tsx'
 
-const TH = 'bg-table-head px-4 py-[9px] text-left'
+const TH = 'bg-table-head sticky top-0 z-[1] px-4 py-[9px] text-left'
 const TD = 'px-4 py-[9px]'
 
 /** The leave types and their yearly allowances, with a button to add one. */
@@ -89,7 +89,7 @@ export function LeaveTypesCard({ fromSettings }: { fromSettings?: LeaveTypeSetti
           </p>
         )
       ) : (
-        <div className="relative overflow-x-auto">
+        <div className="relative max-h-[19rem] [scrollbar-width:thin] [scrollbar-color:var(--color-border-strong)_transparent] overflow-auto [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full">
           <table className="w-full border-collapse">
             <thead className="text-text text-[11px] font-bold uppercase">
               <tr>
@@ -126,12 +126,15 @@ export function LeaveTypesCard({ fromSettings }: { fromSettings?: LeaveTypeSetti
                     </span>
                   </td>
                   <td className={TD}>
-                    {type.name}
-                    {type.allowanceRule ? (
-                      <p className="text-text-muted m-0 mt-0.5 max-w-md text-[0.7rem] leading-snug font-normal">
-                        {type.allowanceRule}
-                      </p>
-                    ) : null}
+                    <span className="inline-flex items-center gap-1.5">
+                      {type.name}
+                      {type.allowanceRule ? (
+                        <InfoTip
+                          label={`${type.name} allowance rules`}
+                          text={type.allowanceRule}
+                        />
+                      ) : null}
+                    </span>
                   </td>
                   <td className={`${TD} tabular-nums`}>
                     {type.daysPerYear === null ? 'No limit' : type.daysPerYear}

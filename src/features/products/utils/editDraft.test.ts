@@ -1182,3 +1182,69 @@ describe('variantPreviewUrl', () => {
     expect(pick({ removeImage: true, imageId: 'i2' })).toBeNull()
   })
 })
+
+describe('variant metafields from the store fields', () => {
+  const field = (over: Record<string, unknown> = {}) => ({
+    ...blankMetafieldEdit(),
+    namespace: 'my_fields',
+    metaKey: 'unit_of_sale',
+    type: 'number_integer',
+    value: '150',
+    ...over,
+  })
+
+  it('sends a new variant its metafields, and skips blank ones', () => {
+    const product = makeProduct()
+    const draft = draftFromProduct(product)
+    draft.newVariants = [
+      {
+        ...blankNewVariant(),
+        optionValues: ['750cc'],
+        price: '24.00',
+        metafields: [field(), field({ metaKey: 'empty', value: '  ' })],
+      },
+    ]
+    const body = buildUpdateBody(product, draft)
+    const created = body.variants?.find((variant) => !variant.id)
+    expect(created?.metafields).toEqual([
+      {
+        namespace: 'my_fields',
+        key: 'unit_of_sale',
+        type: 'number_integer',
+        value: '150',
+      },
+    ])
+  })
+
+  it('checks a new variant metafield that was filled in', () => {
+    const product = makeProduct()
+    const draft = draftFromProduct(product)
+    draft.newVariants = [
+      {
+        ...blankNewVariant(),
+        optionValues: ['750cc'],
+        price: '24.00',
+        metafields: [field({ value: 'abc' })],
+      },
+    ]
+    expect(validateDraft(product, draft)['newVariants.0.metafields.0.value']).toBeTruthy()
+  })
+
+  it('puts an added field of an existing variant inside that variant', () => {
+    const product = makeProduct()
+    const draft = draftFromProduct(product)
+    draft.metafields = [...draft.metafields, field({ variantId: VARIANT_A })]
+    const body = buildUpdateBody(product, draft)
+    expect(body.metafields).toBeUndefined()
+    expect(
+      body.variants?.find((variant) => variant.id === VARIANT_A)?.metafields,
+    ).toEqual([
+      {
+        namespace: 'my_fields',
+        key: 'unit_of_sale',
+        type: 'number_integer',
+        value: '150',
+      },
+    ])
+  })
+})

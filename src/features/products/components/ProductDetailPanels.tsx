@@ -76,6 +76,9 @@ import {
   VendorField,
 } from './edit/BasicsSection.tsx'
 import { AddCollectionDialog } from './AddCollectionDialog.tsx'
+import { CustomFieldForm } from './CustomFieldForm.tsx'
+import { isCrmOnlyNamespace } from '../utils/editDraft.ts'
+import { useShopifyFields } from '../hooks/useShopifyFields.ts'
 import { CollectionAdder } from './CollectionAdder.tsx'
 import { DescriptionSectionsSection as DescriptionSectionsEditor } from './edit/DescriptionSectionsSection.tsx'
 import {
@@ -1200,7 +1203,7 @@ function getMetafieldRows(product: ProductDetail): MetafieldRow[] {
         ...field,
       })),
     ),
-  ]
+  ].filter((row) => !isCrmOnlyNamespace(row.namespace))
 }
 
 /** A metafield's value, laid out by what it is (see `formatMetafieldValue`). */
@@ -1375,16 +1378,40 @@ function MetafieldsHeader({
 
 /** The Metafields tab: every detail in plain words, and a pencil to change, add or remove them. */
 export function MetafieldsPanel({ product, onSaved }: TabProps) {
+  const [adding, setAdding] = useState(false)
+  const store = useShopifyFields(product.shop?.key ?? undefined, adding)
   return (
-    <EditableTab
-      product={product}
-      what="metafields"
-      errorPrefixes={METAFIELD_ERRORS}
-      onSaved={onSaved}
-      header={(edit) => <MetafieldsHeader product={product} edit={edit} />}
-      view={<MetafieldsView product={product} />}
-      editor={(section) => <MetafieldsEditor {...section} />}
-    />
+    <>
+      <EditableTab
+        product={product}
+        what="metafields"
+        errorPrefixes={METAFIELD_ERRORS}
+        onSaved={onSaved}
+        header={(edit) => <MetafieldsHeader product={product} edit={edit} />}
+        view={<MetafieldsView product={product} />}
+        editor={(section) => <MetafieldsEditor {...section} />}
+      />
+      {adding ? (
+        <CustomFieldForm
+          idPrefix="product-custom-field"
+          product={product}
+          definitions={store.fields.product}
+          onSaved={onSaved}
+          onClose={() => setAdding(false)}
+        />
+      ) : (
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="text-accent inline-flex h-8 cursor-pointer items-center gap-1.5 border-none bg-transparent px-0 text-[0.82rem] font-semibold hover:underline"
+          >
+            <PlusIcon width={15} height={15} />
+            Add custom field
+          </button>
+        </div>
+      )}
+    </>
   )
 }
 

@@ -742,6 +742,16 @@ const productsSlice = createSlice({
       if (cached) state.lastData = cached
     },
     /** A product was created: show it in the cached lists at once. */
+    /** Puts a product the backend just answered with (a custom field was added) into the details cache. */
+    productDetailsReplaced(state, action: PayloadAction<ProductDetail>) {
+      const data = action.payload
+      state.details[detailsKey(data.id)] = {
+        data,
+        fetchedAt: Date.now(),
+        error: null,
+        isFetching: false,
+      }
+    },
     productCreated(state, action: PayloadAction<ProductListItem>) {
       insertCreatedProduct(state, action.payload)
     },
@@ -1110,6 +1120,7 @@ export const {
   filtersChanged,
   filtersReset,
   productCreated,
+  productDetailsReplaced,
   productTagsSynced,
   tabOpened,
   tabClosed,

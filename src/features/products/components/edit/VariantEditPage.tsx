@@ -22,6 +22,9 @@ import { ConfirmUpdateDialog } from '../ConfirmUpdateDialog.tsx'
 import { ProductImage } from '../ProductImage.tsx'
 import { ImagePicker, NO_PICTURE } from './ImagePicker.tsx'
 import { PageCard } from './PageCard.tsx'
+import { VariantMetafields } from './VariantMetafields.tsx'
+import { CustomFieldForm } from '../CustomFieldForm.tsx'
+import { useShopifyFields } from '../../hooks/useShopifyFields.ts'
 import { CheckField, EditField, FIELD_INPUT, MoneyInput } from './fields.tsx'
 
 const UNIT_OPTIONS = WEIGHT_UNITS.map((unit) => ({
@@ -71,7 +74,7 @@ export function VariantEditPage({
 }) {
   const index = product.variants.findIndex((variant) => variant.id === variantId)
   // Only this variant's problems can block its save.
-  const errorPrefixes = useMemo(() => [`variants.${index}`], [index])
+  const errorPrefixes = useMemo(() => [`variants.${index}`, 'metafields'], [index])
   const edit = useSectionEdit(product, {
     errorPrefixes,
     onSaved: (result, saved, body) => {
@@ -80,6 +83,7 @@ export function VariantEditPage({
     },
   })
   const [cancelling, setCancelling] = useState(false)
+  const shopifyFields = useShopifyFields(product.shop?.key ?? undefined, true)
   // The edit starts as the page opens (once: after a save the page closes).
   const [begun, setBegun] = useState(false)
   if (!begun) {
@@ -99,6 +103,12 @@ export function VariantEditPage({
       ),
     })
   const at = (field: string) => edit.errors[`variants.${index}.${field}`]
+  // This variant's share of the product's metafield drafts (existing ones and ones added here).
+  const variantFields = draft.metafields.filter(
+    (field) => field.variantId === original.id,
+  )
+  const updateFields = (next: typeof draft.metafields) =>
+    edit.change({ metafields: next })
   const title = original.title ?? 'Variant'
   const id = `edit-variant-${original.id}`
   const symbol = currencySymbol(product.currency ?? null)
@@ -516,6 +526,65 @@ export function VariantEditPage({
                   )
                 }
                 error={at('imageUrl')}
+              />
+            </PageCard>
+
+            <PageCard
+              title="Metafields"
+              count={variantFields.filter((field) => !field.removed).length}
+              problem={Object.keys(edit.errors).some((key) => {
+                const match = /^metafields\.(\d+)\./.exec(key)
+                return match
+                  ? draft.metafields[Number(match[1])]?.variantId === original.id
+                  : false
+              })}
+            >
+              <VariantMetafields
+                idPrefix={`${id}-metafield`}
+                fields={variantFields}
+                definitions={shopifyFields.fields.variant}
+                loading={shopifyFields.isLoading}
+                variantId={original.id}
+                errorAt={(field, name) =>
+                  edit.errors[`metafields.${draft.metafields.indexOf(field)}.${name}`]
+                }
+                onUpdate={(key, patch) =>
+                  updateFields(
+                    draft.metafields.map((field) =>
+                      field.key === key ? { ...field, ...patch } : field,
+                    ),
+                  )
+                }
+                onDrop={(key) =>
+                  updateFields(draft.metafields.filter((field) => field.key !== key))
+                }
+                onAdd={(field) => updateFields([...draft.metafields, field])}
+                renderCustom={(close) => (
+                  <CustomFieldForm
+                    idPrefix={`${id}-custom-field`}
+                    product={product}
+                    variantId={original.id}
+                    definitions={shopifyFields.fields.variant}
+                    onSaved={onSaved}
+                    onAdded={(answer, value) =>
+                      // Shown in the list at once as an existing field (it is already saved).
+                      updateFields([
+                        ...draft.metafields,
+                        {
+                          key: `${original.id}:${answer.namespace}.${answer.key}`,
+                          variantId: original.id,
+                          namespace: answer.namespace,
+                          metaKey: answer.key,
+                          type: answer.type || 'single_line_text_field',
+                          value,
+                          isNew: false,
+                          removed: false,
+                        },
+                      ])
+                    }
+                    onClose={close}
+                  />
+                )}
               />
             </PageCard>
 

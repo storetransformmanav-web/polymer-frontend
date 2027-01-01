@@ -24,6 +24,8 @@ import {
 } from '../../utils/editDraft.ts'
 import { ConfirmUpdateDialog } from '../ConfirmUpdateDialog.tsx'
 import { DialogAccordion } from './DialogAccordion.tsx'
+import { VariantMetafields } from './VariantMetafields.tsx'
+import { useShopifyFields } from '../../hooks/useShopifyFields.ts'
 import { ImagePicker } from './ImagePicker.tsx'
 import { StockFields } from './StockFields.tsx'
 import { TagsInput } from './TagsSection.tsx'
@@ -78,6 +80,7 @@ export function AddVariantDialog({
     },
   })
   const locations = useProductStockLocations(product)
+  const shopifyFields = useShopifyFields(product.shop?.key ?? undefined, true)
   const [cancelling, setCancelling] = useState(false)
   // The edit starts as the window opens, with one blank new variant to fill in.
   const [begun, setBegun] = useState(false)
@@ -453,6 +456,36 @@ export function AddVariantDialog({
               error={at('imageUrl')}
               hint="A public https:// link. It is added to the product's pictures."
               folder={{ productId: product.id, shop: product.shop?.key }}
+            />
+          </DialogAccordion>
+
+          <DialogAccordion
+            title="Metafields (optional)"
+            defaultOpen={false}
+            forceOpen={inSection(edit.errors, /^newVariants\.0\.metafields/)}
+          >
+            <VariantMetafields
+              idPrefix={`${id}-metafield`}
+              fields={created.metafields}
+              definitions={shopifyFields.fields.variant}
+              loading={shopifyFields.isLoading}
+              variantId={null}
+              errorAt={(field, name) =>
+                at(`metafields.${created.metafields.indexOf(field)}.${name}`)
+              }
+              onUpdate={(key, change) =>
+                patch({
+                  metafields: created.metafields.map((field) =>
+                    field.key === key ? { ...field, ...change } : field,
+                  ),
+                })
+              }
+              onDrop={(key) =>
+                patch({
+                  metafields: created.metafields.filter((field) => field.key !== key),
+                })
+              }
+              onAdd={(field) => patch({ metafields: [...created.metafields, field] })}
             />
           </DialogAccordion>
 

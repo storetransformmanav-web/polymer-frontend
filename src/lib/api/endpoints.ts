@@ -1,3 +1,4 @@
+import { readShopifyFields, type ShopifyFields } from './shopifyFields.ts'
 import { schemaDetail } from '../errorDetail.ts'
 import { z } from 'zod'
 import { authUserSchema, featureAccessSchema, switchedBySchema } from './authSchemas.ts'
@@ -262,6 +263,7 @@ import {
 export const ENDPOINTS = {
   /** `GET` the labels, groups, types and choices of a product's details and purchasing fields. */
   productDetailFields: '/product-details/fields',
+  productShopifyFields: '/product-details/shopify-fields',
   cronJobs: {
     /** `GET` every scheduled job: switched on or off, working or not. */
     list: '/cron-jobs',
@@ -661,6 +663,8 @@ export const ENDPOINTS = {
     remove: (id: string) => `/products/${encodeURIComponent(id)}`,
     /** `POST` creates a product (in Shopify first, then read back into the CRM). */
     create: '/products',
+    /** `POST` adds a custom field (metafield) by name and value, on the product or one variant. */
+    customFields: (id: string) => `/products/${encodeURIComponent(id)}/custom-fields`,
     /** `POST` attaches images/videos by public URL (`id` is the product's CRM UUID). */
     media: (id: string) => `/products/${encodeURIComponent(id)}/media`,
     /**
@@ -3028,6 +3032,62 @@ const productWriteResponseSchema = z.union([
   productWriteResultSchema,
   z.object({ result: productWriteResultSchema }).transform((body) => body.result),
 ])
+
+/** The body of `POST /products/{id}/custom-fields`: `variant_id` left out = on the product itself. */
+export interface CustomFieldBody {
+  variant_id?: string
+  /** 2–60 characters. */
+  name: string
+  /** Up to 5,000 characters. */
+  value: string
+}
+
+export const CUSTOM_FIELD_NAME = { min: 2, max: 60 } as const
+export const CUSTOM_FIELD_VALUE_MAX = 5000
+
+/** What adding a custom field answered. */
+export interface CustomFieldAnswer {
+  message: string
+  namespace: string
+  key: string
+  type: string
+  /** The field was also set up in Shopify (it did not exist there before). */
+  newField: boolean
+  /** The write result, like an edit's. */
+  write: ProductWriteResult
+  /** The updated product, when the answer carries it. */
+  product: ProductDetail | null
+}
+
+const rawObject = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+const wordOf = (value: unknown): string => (typeof value === 'string' ? value : '')
+
+/** Reads the answer leniently: the fields may sit at the top or inside `result`. */
+export function readCustomFieldAnswer(id: string, data: unknown): CustomFieldAnswer {
+  const top = rawObject(data)
+  const inner = rawObject(top.result)
+  const pick = (name: string) => inner[name] ?? top[name]
+  const message = wordOf(top.message) || wordOf(inner.message)
+  const product = productDetailSchema.safeParse(pick('product'))
+  return {
+    message,
+    namespace: wordOf(pick('namespace')),
+    key: wordOf(pick('key')),
+    type: wordOf(pick('type')),
+    newField: pick('new_field') === true,
+    write: {
+      product_id: wordOf(pick('product_id')) || id,
+      sync_status: wordOf(pick('sync_status')) || 'pending',
+      push_id: wordOf(pick('push_id')) || null,
+      changes: null,
+      message,
+    },
+    product: product.success ? product.data : null,
+  }
+}
 
 /** What saving the images' order answered (`PUT /products/{id}/media/order`). */
 export interface MediaOrderAnswer {
@@ -6211,6 +6271,23 @@ export const api = {
     },
 
     /**
+     * Adds a custom field by name and value (`POST /products/{id}/custom-fields`): on the product,
+     * or on one variant with `variant_id`. The backend picks the namespace, key and type, sets the
+     * field up in Shopify when it is new, and answers like an edit with the updated `product`.
+     * Never retried.
+     */
+    async addCustomField(
+      id: string,
+      body: CustomFieldBody,
+      shop?: string | null,
+    ): Promise<CustomFieldAnswer> {
+      const data = await apiClient.post(ENDPOINTS.products.customFields(id), body, {
+        params: shop ? { shop } : undefined,
+      })
+      return readCustomFieldAnswer(id, data)
+    },
+
+    /**
      * Deletes a product: `mode` `archive` (the backend's default, reversible — the product stays
      * as Archived) or `delete` (permanent in Shopify); left out, the backend's default applies.
      * The answer is the same as for an edit, and the change is pushed to the store right after.
@@ -6387,6 +6464,15 @@ export const api = {
         { params: shop ? { shop } : undefined },
       )
       return readProductRevise(data)
+    },
+
+    /** The store's custom fields for the dropdowns (`GET /product-details/shopify-fields?shop=`). */
+    async shopifyFields(shop?: string): Promise<ShopifyFields> {
+      return readShopifyFields(
+        await apiClient.get(ENDPOINTS.productShopifyFields, {
+          params: shop ? { shop } : undefined,
+        }),
+      )
     },
 
     /** Labels, groups, types and choices of the details / purchasing fields (`GET /product-details/fields`). */

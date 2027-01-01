@@ -138,6 +138,8 @@ export interface NewVariantDraft {
   stock: StockRowDraft[]
   /** A public https address of a picture for it ('' = none). */
   imageUrl: string
+  /** Optional metafields for the new variant (all new: `variantId` null, `isNew` true). */
+  metafields: MetafieldEditDraft[]
 }
 
 /**
@@ -172,12 +174,21 @@ export interface MetafieldEditDraft {
 }
 
 /**
+ * The website specification (`crm_specs`) and product locks (`crm_access`) are written by the CRM
+ * only; the backend no longer returns them and refuses saving them, so they are never shown or edited.
+ */
+export function isCrmOnlyNamespace(namespace: string): boolean {
+  return namespace.startsWith('crm_specs') || namespace.startsWith('crm_access')
+}
+
+/**
  * Metafields that are edited somewhere else on the page, so the Metafields tab only shows
  * them: the description sections (their own editor) and the SEO title / description (the
  * SEO card, which sends `seo`). Editing them in two places would fight.
  */
 export function isManagedElsewhere(namespace: string, metaKey: string): boolean {
   return (
+    isCrmOnlyNamespace(namespace) ||
     (namespace === APD_NAMESPACE && metaKey === APD_KEY) ||
     (namespace === 'global' && (metaKey === 'title_tag' || metaKey === 'description_tag'))
   )
@@ -404,6 +415,7 @@ export function blankNewVariant(weightUnit: WeightUnit = 'GRAMS'): NewVariantDra
     weightUnit,
     stock: [],
     imageUrl: '',
+    metafields: [],
   }
 }
 
@@ -783,6 +795,15 @@ export function buildUpdateBody(
     const stock = stockToSend(created.stock, false)
     if (stock.length) input.stock = stock
     if (created.imageUrl.trim()) input.image_url = created.imageUrl.trim()
+    const created_metafields: ProductMetafieldInput[] = created.metafields
+      .filter((field) => !field.removed && field.value.trim() !== '')
+      .map((field) => ({
+        namespace: field.namespace.trim(),
+        key: field.metaKey.trim(),
+        type: field.type.trim(),
+        value: field.value,
+      }))
+    if (created_metafields.length) input.metafields = created_metafields
     variantEdits.push(input)
   }
 
@@ -1087,6 +1108,28 @@ function validateOptionsAndNewVariants(
       )
     }
     validateStockRows(created.stock, at('stock'), errors)
+    const seen = new Set<string>()
+    created.metafields.forEach((field, position) => {
+      // A blank one is simply not sent; only a field with something typed is checked.
+      if (field.value.trim() === '') return
+      const where = (name: string) =>
+        `newVariants.${index}.metafields.${position}.${name}`
+      const name = `${field.namespace.trim()}.${field.metaKey.trim()}`
+      put(where('namespace'), namespaceProblem(field.namespace))
+      put(
+        where('metaKey'),
+        field.metaKey.trim()
+          ? (keyProblem(field.metaKey) ??
+              (seen.has(name) ? 'This variant already has this detail' : null))
+          : 'Enter a key',
+      )
+      seen.add(name)
+      put(
+        where('value'),
+        tooLong('The value', field.value, LIMITS.metafieldValue) ??
+          validateMetafieldValue(field.type, field.value),
+      )
+    })
   })
 }
 

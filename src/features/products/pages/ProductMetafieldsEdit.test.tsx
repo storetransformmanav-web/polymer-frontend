@@ -270,47 +270,54 @@ describe('editing metafields and the variant tax code on the product page', () =
       )
     })
 
-    it('adds a new metafield, even to a product that has none yet', async () => {
+    it('adds a custom field by name and value, on the product', async () => {
+      const addCustomField = vi.fn().mockResolvedValue({
+        message: 'Custom field added.',
+        namespace: 'custom',
+        key: 'material',
+        type: 'single_line_text_field',
+        newField: true,
+        write: {
+          product_id: 'id-1',
+          sync_status: 'pending',
+          push_id: null,
+          changes: null,
+          message: 'Custom field added.',
+        },
+        product: null,
+      })
+      ;(api.products as unknown as Record<string, unknown>).addCustomField =
+        addCustomField
       const user = await openTab(/^Metafields/, false)
-      expect(screen.getByText('No metafields yet.')).toBeInTheDocument()
 
-      await user.click(screen.getByRole('button', { name: 'Edit metafields' }))
-      await user.click(screen.getByRole('button', { name: 'Add a metafield' }))
-      await user.type(screen.getByLabelText('Key'), 'unit_of_sale')
-      await user.click(screen.getByRole('combobox', { name: 'Kind' }))
-      await user.click(screen.getByRole('option', { name: 'Whole number' }))
-      await user.type(screen.getByLabelText('Value'), '12')
-      await user.click(screen.getByRole('button', { name: 'Save metafields' }))
+      await user.click(screen.getByRole('button', { name: 'Add custom field' }))
+      await user.type(screen.getByLabelText('Name'), 'Material')
+      await user.type(screen.getByLabelText('Value'), 'Recycled PET')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
       await confirmUpdate(user)
 
       await waitFor(() =>
-        expect(update).toHaveBeenCalledWith(
+        expect(addCustomField).toHaveBeenCalledWith(
           'id-1',
-          {
-            metafields: [
-              {
-                namespace: 'custom',
-                key: 'unit_of_sale',
-                type: 'number_integer',
-                value: '12',
-              },
-            ],
-          },
+          { name: 'Material', value: 'Recycled PET' },
           'polymer-uk',
         ),
       )
     })
 
-    it('does not send an incomplete new detail, and says what is missing', async () => {
+    it('does not send an incomplete custom field, and says what is missing', async () => {
+      const addCustomField = vi.fn()
+      ;(api.products as unknown as Record<string, unknown>).addCustomField =
+        addCustomField
       const user = await openTab(/^Metafields/)
-      await user.click(screen.getByRole('button', { name: 'Edit metafields' }))
-      await user.click(screen.getByRole('button', { name: 'Add a metafield' }))
+      await user.click(screen.getByRole('button', { name: 'Add custom field' }))
+      await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      await user.click(screen.getByRole('button', { name: 'Save metafields' }))
-
-      expect(await screen.findByText('Enter a key')).toBeInTheDocument()
-      expect(screen.getByText('Fix the highlighted fields to save.')).toBeInTheDocument()
-      expect(update).not.toHaveBeenCalled()
+      expect(
+        await screen.findByText(/Enter a name of 2 to 60 characters/),
+      ).toBeInTheDocument()
+      expect(screen.getByText('Enter a value')).toBeInTheDocument()
+      expect(addCustomField).not.toHaveBeenCalled()
     })
 
     it('Discard throws the changes away without asking the server', async () => {
