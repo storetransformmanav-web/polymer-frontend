@@ -1,3 +1,4 @@
+import { readMatchingItems } from '../../../lib/api/matchingItems.ts'
 import type {
   DetailField,
   DetailFields,
@@ -28,6 +29,8 @@ export function startDraft(field: DetailField, raw: unknown): DraftValue {
     return SIZE_PARTS.map((part) => text(size[part]))
   }
   if (field.type === 'yes_no') return raw === true ? 'yes' : raw === false ? 'no' : ''
+  // The matching items: the ids of the chosen variants ([] = "No").
+  if (field.type === 'items') return readMatchingItems(raw).map((item) => item.id)
   return text(raw)
 }
 
@@ -41,6 +44,7 @@ const DECIMAL = /^\d+(\.\d+)?$/
 export function fieldError(field: DetailField, draft: DraftValue): string {
   const { limits } = field
   const label = field.label || field.key
+  if (field.type === 'items') return ''
   if (field.type === 'size') {
     const parts = Array.isArray(draft) ? draft : ['', '', '']
     const filled = parts.filter((part) => part !== '')
@@ -91,6 +95,8 @@ export function fieldError(field: DetailField, draft: DraftValue): string {
 
 /** The value to send for a box: `null` empties the field (the Sage value then shows again). */
 export function valueToSend(field: DetailField, draft: DraftValue): unknown {
+  // The full list of chosen variant ids; an empty list ([]) is how "No" is saved, never null.
+  if (field.type === 'items') return Array.isArray(draft) ? draft : []
   if (field.type === 'size') {
     const parts = Array.isArray(draft) ? draft : []
     if (parts.every((part) => part === '')) return null
@@ -131,13 +137,23 @@ export function changedFields(
 export function buildPatchBody(changes: DetailChange[]): Record<string, unknown> {
   const body: Record<string, unknown> = {}
   for (const { field, to } of changes) {
-    body[field.patchKey || field.key] = valueToSend(field, to)
+    const name =
+      field.patchKey || (field.type === 'items' ? 'matching_variant_ids' : field.key)
+    body[name] = valueToSend(field, to)
   }
   return body
 }
 
 /** A draft in words for the "are you sure" question ("260 units", "400 × 300 × 250 mm", "Yes", "—"). */
-export function draftText(field: DetailField, draft: DraftValue): string {
+export function draftText(
+  field: DetailField,
+  draft: DraftValue,
+  labels: Record<string, string> = {},
+): string {
+  if (field.type === 'items') {
+    const ids = Array.isArray(draft) ? draft : []
+    return ids.length === 0 ? 'No' : ids.map((id) => labels[id] ?? id).join(', ')
+  }
   if (Array.isArray(draft)) {
     return draft.every((part) => part === '') ? '—' : `${draft.join(' × ')} mm`
   }

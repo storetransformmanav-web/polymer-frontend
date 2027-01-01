@@ -104,3 +104,40 @@ describe('detail editing', () => {
     expect(packNotNeeded({ sold_as: 'pack', packs_per_case: null })).toBe(false)
   })
 })
+
+describe('the matching items field', () => {
+  const items: DetailField = {
+    ...base,
+    key: 'matching_items',
+    label: 'Does product have a matching item?',
+    type: 'items',
+    patchKey: 'matching_variant_ids',
+  }
+
+  it('starts from the chosen variants and sends the full list of ids', () => {
+    const start = startDraft(items, [
+      { variant_id: 'v1', title: 'Lid' },
+      { id: 'v2', title: 'Base' },
+    ])
+    expect(start).toEqual(['v1', 'v2'])
+    const body = buildPatchBody(
+      changedFields([items], { matching_items: start }, { matching_items: ['v1'] }),
+    )
+    expect(body).toEqual({ matching_variant_ids: ['v1'] })
+  })
+
+  it('sends [] for "No", never null', () => {
+    const body = buildPatchBody(
+      changedFields([items], { matching_items: ['v1'] }, { matching_items: [] }),
+    )
+    expect(body).toEqual({ matching_variant_ids: [] })
+    expect(valueToSend(items, [])).toEqual([])
+  })
+
+  it('never sends the removed has_matching_item or item_part', () => {
+    const body = buildPatchBody(
+      changedFields([items], { matching_items: [] }, { matching_items: ['v9'] }),
+    )
+    expect(Object.keys(body)).toEqual(['matching_variant_ids'])
+  })
+})

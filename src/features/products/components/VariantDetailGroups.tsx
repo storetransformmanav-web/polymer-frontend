@@ -31,7 +31,9 @@ import {
   type DraftValue,
 } from '../utils/detailEdit.ts'
 import { fieldValue } from '../utils/operationsFormat.ts'
+import { readMatchingItems } from '../../../lib/api/matchingItems.ts'
 import { ConfirmUpdateDialog } from './ConfirmUpdateDialog.tsx'
+import { MatchingItemsPicker } from './MatchingItemsPicker.tsx'
 
 /** The three columns of the card: left, middle, right. A group the backend adds later goes in the last one. */
 const COLUMNS: string[][] = [
@@ -60,21 +62,40 @@ function hoverText(field: DetailField): string {
   return [client, field.help].filter(Boolean).join('\n')
 }
 
-const editable = (field: DetailField) =>
-  field.editable && field.editedIn === 'operations' && field.type !== 'items'
+const editable = (field: DetailField) => field.editable && field.editedIn === 'operations'
 
 function Box({
   field,
   value,
   invalid,
+  selfId,
+  names,
   onChange,
+  onNames,
 }: {
   field: DetailField
   value: DraftValue
   invalid: boolean
+  selfId: string
+  names: Record<string, string>
   onChange: (value: DraftValue) => void
+  onNames: (names: Record<string, string>) => void
 }) {
   const border = invalid ? ' border-danger' : ''
+  if (field.type === 'items') {
+    return (
+      <MatchingItemsPicker
+        label={field.label}
+        ids={Array.isArray(value) ? value : []}
+        names={names}
+        selfId={selfId}
+        onChange={(ids, next) => {
+          onNames(next)
+          onChange(ids)
+        }}
+      />
+    )
+  }
   if (field.type === 'size') {
     const parts = Array.isArray(value) ? value : ['', '', '']
     return (
@@ -139,6 +160,12 @@ function Box({
   )
 }
 
+/** The chosen matching products in words, or "No" when there are none. */
+function matchingText(value: unknown): string {
+  const items = readMatchingItems(value)
+  return items.length === 0 ? 'No' : items.map((item) => item.label).join(', ')
+}
+
 /**
  * **Stock & details as one panel**: the details section's groups (the backend's order and notes) laid out in
  * three columns inside one card, each group a light heading strip over its fields. For people who may
@@ -172,6 +199,8 @@ export function VariantDetailGroups({
   const [asking, setAsking] = useState(false)
   const [done, setDone] = useState('')
   const [showPack, setShowPack] = useState(false)
+  // The names of the matching items (by variant id), for the chips and the question.
+  const [names, setNames] = useState<Record<string, string>>({})
 
   const facts = new Map(variant.details.map((fact) => [fact.key, fact]))
   const reasons = new Map(
@@ -194,6 +223,14 @@ export function VariantDetailGroups({
     reset()
     setDone('')
     setProblems([])
+    const known: Record<string, string> = {}
+    for (const field of editList) {
+      if (field.type !== 'items') continue
+      for (const item of readMatchingItems(variant.values[field.key])) {
+        known[item.id] = item.label
+      }
+    }
+    setNames(known)
     setStart(initial)
     setDraft(initial)
     setEditing(true)
@@ -349,6 +386,9 @@ export function VariantDetailGroups({
                                     <Box
                                       field={field}
                                       value={draft[field.key] ?? ''}
+                                      selfId={variant.id}
+                                      names={names}
+                                      onNames={setNames}
                                       invalid={problems.some((p) =>
                                         p.startsWith(`${field.label}:`),
                                       )}
@@ -365,7 +405,11 @@ export function VariantDetailGroups({
                                     title={fact ? undefined : reasons.get(field.key)}
                                     className={`m-0 text-[0.84rem] leading-snug break-words ${fact ? 'text-text font-semibold' : 'text-text-muted text-[0.78rem] italic'}`}
                                   >
-                                    {fact ? fieldValue(field, fact) : 'Not set'}
+                                    {field.type === 'items'
+                                      ? matchingText(variant.values[field.key])
+                                      : fact
+                                        ? fieldValue(field, fact)
+                                        : 'Not set'}
                                     {fact && fact.source !== '' && (
                                       <span className="text-text-muted ml-1.5 text-[0.68rem] font-normal">
                                         · {sourceName(fact.source)}
@@ -411,10 +455,10 @@ export function VariantDetailGroups({
           change={{
             label: 'Stock & details',
             from: changes
-              .map(({ field, from }) => `${field.label} ${draftText(field, from)}`)
+              .map(({ field, from }) => `${field.label} ${draftText(field, from, names)}`)
               .join(' · '),
             to: changes
-              .map(({ field, to }) => `${field.label} ${draftText(field, to)}`)
+              .map(({ field, to }) => `${field.label} ${draftText(field, to, names)}`)
               .join(' · '),
           }}
           onConfirm={() => void confirm()}

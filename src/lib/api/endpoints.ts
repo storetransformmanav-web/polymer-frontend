@@ -1,3 +1,4 @@
+import { readMatchingOptions, type MatchingItem } from './matchingItems.ts'
 import { readShopifyFields, type ShopifyFields } from './shopifyFields.ts'
 import { schemaDetail } from '../errorDetail.ts'
 import { z } from 'zod'
@@ -263,6 +264,7 @@ import {
 export const ENDPOINTS = {
   /** `GET` the labels, groups, types and choices of a product's details and purchasing fields. */
   productDetailFields: '/product-details/fields',
+  productDetailVariants: '/product-details/variants',
   productShopifyFields: '/product-details/shopify-fields',
   cronJobs: {
     /** `GET` every scheduled job: switched on or off, working or not. */
@@ -6471,6 +6473,15 @@ export const api = {
       return readShopifyFields(
         await apiClient.get(ENDPOINTS.productShopifyFields, {
           params: shop ? { shop } : undefined,
+        }),
+      )
+    },
+
+    /** The variants the matching-item picker offers (`GET /product-details/variants?search=`). */
+    async matchingVariants(search: string): Promise<MatchingItem[]> {
+      return readMatchingOptions(
+        await apiClient.get(ENDPOINTS.productDetailVariants, {
+          params: search.trim() ? { search: search.trim() } : undefined,
         }),
       )
     },

@@ -48,6 +48,27 @@ export function useDetailFields() {
   return query.data ?? null
 }
 
+/**
+ * The variants the matching-item picker lists (`GET /product-details/variants?search=`), asked for only
+ * while the picker is open and once something is typed (or for the first page when empty); the
+ * previous list stays while the next loads.
+ */
+export function useMatchingVariants(search: string, enabled: boolean) {
+  const query = useQuery({
+    queryKey: ['product-detail-variants', search],
+    queryFn: () => api.products.matchingVariants(search),
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+    placeholderData: keepPreviousData,
+  })
+  return {
+    options: query.data ?? [],
+    isLoading: query.isFetching,
+    error: query.isError ? toUserMessage(query.error) : null,
+  }
+}
+
 export const DELIVERY_PAGE_SIZE = 25
 
 /** The product's deliveries for one status tab and, optionally, one variant. */
