@@ -54,6 +54,8 @@ export interface LeaveType {
   name: string
   color: string
   paid: boolean | null
+  /** Read-only words, only on Annual Leave, when the leave answer carries them. */
+  allowanceRule: string
 }
 
 export interface LeaveBalance {
@@ -67,6 +69,14 @@ export interface LeaveBalance {
   remaining: number | null
   /** The backend's own words: "12 of 20 days left". */
   label: string
+  /** Holiday for the year before bank holidays are taken off (e.g. 28 or 22.4), not rounded. */
+  entitlement: number | null
+  /** Bank holidays that fall on the person's working days (e.g. 8). */
+  bankHolidays: number | null
+  /** Working days a week (e.g. 5). */
+  daysPerWeek: number | null
+  /** Plain words: "5.6 weeks × 5 working days a week = 28 days − 8 bank holidays = 20 days to book". */
+  allowanceNote: string
 }
 
 export interface LeaveItem {
@@ -165,6 +175,7 @@ function readType(raw: unknown): LeaveType | null {
     name: text(raw.name ?? raw.leave_name ?? raw.label) || code,
     color: color(raw.color ?? raw.colour),
     paid: raw.paid === undefined || raw.paid === null ? null : flag(raw.paid),
+    allowanceRule: text(raw.allowance_rule),
   }
 }
 
@@ -182,6 +193,10 @@ function readBalance(raw: unknown): LeaveBalance | null {
     pending: num(raw.pending),
     remaining: num(raw.remaining),
     label: text(raw.label),
+    entitlement: num(raw.entitlement),
+    bankHolidays: num(raw.bank_holidays),
+    daysPerWeek: num(raw.days_per_week),
+    allowanceNote: text(raw.allowance_note),
   }
 }
 
@@ -396,6 +411,11 @@ export interface LeaveTypeSetting {
   /** `null` when the type has no yearly allowance. */
   daysPerYear: number | null
   active: boolean | null
+  /**
+   * Read-only words from the backend, only on Annual Leave — why the allowance is what it is
+   * (e.g. that 28 is the full-time figure). Empty when it sends none.
+   */
+  allowanceRule: string
 }
 
 /** The body of `POST /hr/settings/leave-types` (a new leave type). */
@@ -429,7 +449,24 @@ function readTypeSetting(raw: unknown): LeaveTypeSetting | null {
     paid: raw.paid === undefined || raw.paid === null ? null : flag(raw.paid),
     daysPerYear: num(raw.days_per_year ?? raw.allowance),
     active: active === undefined || active === null ? null : flag(active),
+    allowanceRule: text(raw.allowance_rule),
   }
+}
+
+/**
+ * `GET /hr/settings/leave-types`: the types (a list at the top, or under `leave_types` / `items` /
+ * `types`). `days_per_year: null` means no yearly limit. A row with no code is dropped.
+ */
+export function readLeaveTypeSettings(data: unknown): LeaveTypeSetting[] {
+  const rows = Array.isArray(data)
+    ? data
+    : isRaw(data)
+      ? list(data.leave_types ?? data.items ?? data.types)
+      : []
+  return rows.flatMap((raw) => {
+    const row = readTypeSetting(raw)
+    return row ? [row] : []
+  })
 }
 
 /** The answer of the add call: the new type when it is sent back, and the backend's message. */

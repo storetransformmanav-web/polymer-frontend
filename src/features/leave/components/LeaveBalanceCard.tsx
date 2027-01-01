@@ -80,6 +80,11 @@ function BalanceRow({ balance }: { balance: LeaveBalance }) {
         <Figure label="Used" value={days(balance.taken)} />
         <Figure label="Remaining" value={days(balance.remaining)} danger={empty} />
       </dl>
+      {balance.allowanceNote ? (
+        <p className="text-text-muted m-0 text-[0.7rem] leading-snug">
+          {balance.allowanceNote}
+        </p>
+      ) : null}
     </li>
   )
 }

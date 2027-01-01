@@ -4,6 +4,7 @@ import {
   restoreSession,
   sessionCleared,
   SESSION_STORAGE_KEY,
+  sinceSessionCheck,
 } from '../app/store/authSlice.ts'
 import { useAppDispatch, useAppSelector } from '../app/store/hooks.ts'
 import { lastRequestAt, refreshCsrfSession } from '../lib/api/client.ts'
@@ -30,6 +31,8 @@ const MAX_TIMER_MS = 2 ** 31 - 1
 const EXPIRY_MARGIN_MS = 1_000
 /** When the server could not be reached at expiry, it is asked again after this long. */
 const RETRY_CHECK_MS = 60_000
+/** A session the backend confirmed this recently (the page load) is not asked about again. */
+const RECENTLY_CHECKED_MS = 30_000
 
 /** Tells the server someone is here, and keeps the limit it answers with. */
 function pingServer(onLimit: (minutes: number) => void) {
@@ -93,7 +96,11 @@ export function useSessionGuard() {
 
     function arm() {
       const wait = expiry + EXPIRY_MARGIN_MS - Date.now()
-      if (wait <= 0) void verify()
+      if (wait <= 0 && sinceSessionCheck() < RECENTLY_CHECKED_MS) {
+        // The page load has just asked the backend and it still accepts this session: asking
+        // again now would only repeat `GET /auth/me` and `GET /auth/csrf`.
+        checkedExpiry.current = expiresAt
+      } else if (wait <= 0) void verify()
       else
         timer = window.setTimeout(
           wait > MAX_TIMER_MS ? arm : () => void verify(),

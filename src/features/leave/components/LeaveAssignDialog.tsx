@@ -416,7 +416,7 @@ export function LeaveAssignDialog({
                   {status.data?.balances.map((balance) => (
                     <li
                       key={balance.code || balance.name}
-                      className="flex items-center justify-between gap-3 text-[0.82rem]"
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[0.82rem]"
                     >
                       <span className="flex min-w-0 items-center gap-2 font-semibold">
                         <span
@@ -434,6 +434,11 @@ export function LeaveAssignDialog({
                         {balance.label ||
                           (balance.remaining !== null ? String(balance.remaining) : '—')}
                       </span>
+                      {balance.allowanceNote ? (
+                        <span className="text-text-muted basis-full text-[0.7rem] leading-snug">
+                          {balance.allowanceNote}
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

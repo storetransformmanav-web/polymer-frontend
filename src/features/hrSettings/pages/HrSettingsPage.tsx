@@ -4,6 +4,7 @@ import { useIsAdmin } from '../../../hooks/useAccess.ts'
 import { AddRoleDialog } from '../components/AddRoleDialog.tsx'
 import { RolesSection } from '../components/RolesSection.tsx'
 import { HolidaysCard } from '../components/HolidaysCard.tsx'
+import { readLeaveTypeSettings } from '../../../lib/api/leave.ts'
 import { LeaveTypesCard } from '../components/LeaveTypesCard.tsx'
 import { OvertimeCard } from '../components/OvertimeCard.tsx'
 import { FixedRulesCard } from '../components/RuleCards.tsx'
@@ -71,7 +72,11 @@ export function HrSettingsPage() {
 
             {/* As in the design: leave types beside holidays, then overtime beside the fixed rules. */}
             <div className="grid items-stretch gap-3 @[64rem]:grid-cols-2">
-              <LeaveTypesCard />
+              <LeaveTypesCard
+                fromSettings={
+                  data.leave_types ? readLeaveTypeSettings(data.leave_types) : undefined
+                }
+              />
               <HolidaysCard
                 holidays={data.holidays}
                 year={settings.year}

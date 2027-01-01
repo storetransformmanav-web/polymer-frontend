@@ -1647,6 +1647,8 @@ const hrSettingsSchema = z.object({
   ready: z.boolean(),
   general: hrGeneralSettingsSchema.nullish(),
   roles: z.array(hrRoleSettingsSchema).nullish(),
+  /** The leave types (each with `allowance_rule`), read by `readLeaveTypeSettings`. */
+  leave_types: z.array(z.unknown()).nullish(),
   holidays: z
     .object({
       year: z.number().nullish(),
@@ -6779,8 +6781,8 @@ export const api = {
     },
 
     /**
-     * The leave types and their yearly allowances. `/hr/settings/leave-types` answered 405 to a GET
-     * (it is for saving, not reading), so the list is read from `GET /hr/leave/me`, whose
+     * The leave types and their yearly allowances (`GET /hr/settings/leave-types` answers 405, so they are
+     * read from `GET /hr/leave/me`, whose
      * `leave_types` (code, name, colour, paid) and `balances` (days per year) carry everything.
      */
     async leaveTypes(): Promise<LeaveTypeSetting[]> {
@@ -6797,6 +6799,7 @@ export const api = {
           paid: type.paid,
           daysPerYear: balance?.daysPerYear ?? null,
           active: null,
+          allowanceRule: type.allowanceRule,
         })
       }
       for (const balance of me.balances) {
@@ -6808,6 +6811,7 @@ export const api = {
           paid: null,
           daysPerYear: balance.daysPerYear,
           active: null,
+          allowanceRule: '',
         })
       }
       return rows

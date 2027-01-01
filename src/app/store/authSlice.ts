@@ -356,48 +356,68 @@ export const googleSignIn = createAsyncThunk<
  * means show the login page. Any other failure (the network, a server error) keeps what was stored,
  * so a blip does not sign anyone out: the next request tells the truth.
  */
+/** `true` while a session check is on its way: a second one asks nothing and waits for the first. */
+let restoring = false
+/** When the backend last answered a session check (`Date.now()`), 0 before the first. */
+let lastSessionCheckAt = 0
+/** How long ago the backend last answered a session check, in ms (`Infinity` when it never has). */
+export const sinceSessionCheck = () =>
+  lastSessionCheckAt === 0 ? Infinity : Date.now() - lastSessionCheckAt
+
 export const restoreSession = createAsyncThunk<
   Session,
   void,
   { state: AuthRootState; rejectValue: 'unauthorized' | 'unreachable' }
->('auth/restoreSession', async (_arg, { getState, rejectWithValue }) => {
-  try {
-    const me = await api.auth.me()
-    // The CSRF token is not kept anywhere: after a reload it is asked for again. If this fails the
-    // first change that needs it gets a 403 and fetches it then (see the API client). The same
-    // answer says how long the session may sit idle, which is what the idle timer follows.
-    const fromCsrf = await api.auth.csrf().catch(() => undefined)
-    const stored = getState().auth.session
-    // `null` says "not switched". An answer that doesn't mention it at all keeps the switch this
-    // browser made for the same user, so the "Switch back" bar can't be lost on a reload.
-    const remembered = stored?.user.id === me.user.id ? stored.switchedBy : undefined
-    const switchedBy =
-      me.switched_by === undefined ? remembered : (me.switched_by ?? undefined)
-    // The backend's current token expiry when it sends one (it may have been extended); else the
-    // expiry the sign-in set — a switch that has ended gives the admin their own expiry back — or,
-    // for a session found only by its cookie, the time of this check.
-    const kept =
-      stored?.switchedBy && !switchedBy ? stored.adminExpiresAt : stored?.expiresAt
-    const current = Number.isFinite(Date.parse(me.expires_at ?? ''))
-      ? sessionExpiry(me.expires_at)
-      : undefined
-    const expiresAt = current ?? kept ?? sessionExpiry(me.expires_at)
-    const idleTimeoutMinutes =
-      fromCsrf?.idleTimeoutMinutes ??
-      readIdleTimeoutMinutes(me.idle_timeout_minutes) ??
-      stored?.idleTimeoutMinutes
-    return {
-      user: me.user,
-      expiresAt: switchedBy ? sooner(expiresAt, switchedBy.expires_at) : expiresAt,
-      ...(switchedBy ? { switchedBy, adminExpiresAt: stored?.adminExpiresAt } : {}),
-      ...(idleTimeoutMinutes !== undefined ? { idleTimeoutMinutes } : {}),
+>(
+  'auth/restoreSession',
+  async (_arg, { getState, rejectWithValue }) => {
+    restoring = true
+    try {
+      const me = await api.auth.me()
+      // The CSRF token is not kept anywhere: after a reload it is asked for again. If this fails the
+      // first change that needs it gets a 403 and fetches it then (see the API client). The same
+      // answer says how long the session may sit idle, which is what the idle timer follows.
+      const fromCsrf = await api.auth.csrf().catch(() => undefined)
+      lastSessionCheckAt = Date.now()
+      const stored = getState().auth.session
+      // `null` says "not switched". An answer that doesn't mention it at all keeps the switch this
+      // browser made for the same user, so the "Switch back" bar can't be lost on a reload.
+      const remembered = stored?.user.id === me.user.id ? stored.switchedBy : undefined
+      const switchedBy =
+        me.switched_by === undefined ? remembered : (me.switched_by ?? undefined)
+      // The backend's current token expiry when it sends one (it may have been extended); else the
+      // expiry the sign-in set — a switch that has ended gives the admin their own expiry back — or,
+      // for a session found only by its cookie, the time of this check.
+      const kept =
+        stored?.switchedBy && !switchedBy ? stored.adminExpiresAt : stored?.expiresAt
+      const current = Number.isFinite(Date.parse(me.expires_at ?? ''))
+        ? sessionExpiry(me.expires_at)
+        : undefined
+      const expiresAt = current ?? kept ?? sessionExpiry(me.expires_at)
+      const idleTimeoutMinutes =
+        fromCsrf?.idleTimeoutMinutes ??
+        readIdleTimeoutMinutes(me.idle_timeout_minutes) ??
+        stored?.idleTimeoutMinutes
+      return {
+        user: me.user,
+        expiresAt: switchedBy ? sooner(expiresAt, switchedBy.expires_at) : expiresAt,
+        ...(switchedBy ? { switchedBy, adminExpiresAt: stored?.adminExpiresAt } : {}),
+        ...(idleTimeoutMinutes !== undefined ? { idleTimeoutMinutes } : {}),
+      }
+    } catch (error) {
+      return rejectWithValue(
+        error instanceof ApiError && error.status === 401
+          ? 'unauthorized'
+          : 'unreachable',
+      )
+    } finally {
+      restoring = false
     }
-  } catch (error) {
-    return rejectWithValue(
-      error instanceof ApiError && error.status === 401 ? 'unauthorized' : 'unreachable',
-    )
-  }
-})
+  },
+  // Two checks at once (Strict Mode's second effect run, the bootstrap and the expiry timer) send
+  // one `GET /auth/me` and one `GET /auth/csrf`, not two of each.
+  { condition: () => !restoring },
+)
 
 /** Stores a fresh session and resets the login flow for next time. */
 function signedIn(state: AuthState, session: Session) {

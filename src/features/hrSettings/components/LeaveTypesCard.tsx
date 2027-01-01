@@ -25,8 +25,8 @@ const TH = 'bg-table-head px-4 py-[9px] text-left'
 const TD = 'px-4 py-[9px]'
 
 /** The leave types and their yearly allowances, with a button to add one. */
-export function LeaveTypesCard() {
-  const leaveTypes = useLeaveTypes()
+export function LeaveTypesCard({ fromSettings }: { fromSettings?: LeaveTypeSetting[] }) {
+  const leaveTypes = useLeaveTypes(fromSettings)
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState<string | null>(null)
   const [editing, setEditing] = useState<LeaveTypeSetting | null>(null)
@@ -125,9 +125,16 @@ export function LeaveTypesCard() {
                       {type.code}
                     </span>
                   </td>
-                  <td className={TD}>{type.name}</td>
+                  <td className={TD}>
+                    {type.name}
+                    {type.allowanceRule ? (
+                      <p className="text-text-muted m-0 mt-0.5 max-w-md text-[0.7rem] leading-snug font-normal">
+                        {type.allowanceRule}
+                      </p>
+                    ) : null}
+                  </td>
                   <td className={`${TD} tabular-nums`}>
-                    {type.daysPerYear === null ? '—' : type.daysPerYear}
+                    {type.daysPerYear === null ? 'No limit' : type.daysPerYear}
                   </td>
                   <td className={TD}>
                     {type.paid === null ? '—' : type.paid ? 'Paid' : 'Unpaid'}
